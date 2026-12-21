@@ -1,0 +1,37 @@
+.skeleton {
+  display: block;
+  max-width: 100%;
+  background: var(--openholm-color-skeleton);
+}
+
+.line {
+  height: var(--openholm-space-12);
+  border-radius: var(--openholm-radius-xs);
+}
+
+.block {
+  height: var(--openholm-size-row-lg);
+  border-radius: var(--openholm-radius-md);
+}
+
+.circle {
+  width: var(--openholm-size-avatar-md);
+  height: var(--openholm-size-avatar-md);
+  border-radius: var(--openholm-radius-pill);
+}
+
+/* Pulses only when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1400ms var(--openholm-ease-out) infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  from {
+    background: var(--openholm-color-skeleton);
+  }
+  to {
+    background: var(--openholm-color-skeleton-2);
+  }
+}

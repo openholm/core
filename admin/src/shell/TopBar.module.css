@@ -1,0 +1,331 @@
+/* Header: 48px, Openholm + site on the left, search centred (max 480px), language, bell, help, account. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: var(--openholm-size-header);
+  padding: 0 var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+  box-sizing: border-box;
+}
+
+.left,
+.right {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.center {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  width: 160px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.brandMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.siteMark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 700;
+}
+
+.siteName,
+.siteButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--openholm-space-8);
+  color: var(--openholm-color-text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.siteButton,
+.iconButton,
+.search,
+.ctlButton {
+  border: var(--openholm-border-hairline) solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.siteButton:hover,
+.siteButton[aria-expanded="true"],
+.iconButton:hover,
+.iconButton[aria-expanded="true"] {
+  background: var(--openholm-color-hover);
+}
+
+.siteButton:focus-visible,
+.iconButton:focus-visible,
+.search:focus-visible,
+.ctlButton:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 480px;
+  height: 32px;
+  padding: 0 var(--openholm-space-12);
+  border-color: var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  color: var(--openholm-color-text-3);
+  font-size: 14px;
+  text-align: left;
+}
+
+.search:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* A bordered top-bar button (content language). */
+.ctlButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: 32px;
+  padding: 0 var(--openholm-space-12);
+  border-color: var(--openholm-color-line-ctl);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.iconButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--openholm-color-text-2);
+}
+
+.grow {
+  flex: 1;
+}
+
+.kbd {
+  padding: 0 5px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: 4px;
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono, ui-monospace, monospace);
+  font-size: var(--openholm-font-size-11);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+/* Popovers under top-bar buttons (site menu, bell). */
+.popWrap {
+  position: relative;
+}
+
+.pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--openholm-z-menu, 40);
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-raised, var(--openholm-color-surface));
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.popEnd {
+  right: 0;
+  left: auto;
+}
+
+.find {
+  margin: var(--openholm-space-8);
+  height: 32px;
+  padding: 0 var(--openholm-space-8);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.options {
+  margin: 0;
+  padding: 0 var(--openholm-space-4) var(--openholm-space-4);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 32px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-sm);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.optionOn {
+  background: var(--openholm-color-hover);
+}
+
+.none {
+  padding: var(--openholm-space-8);
+  color: var(--openholm-color-text-3);
+  font-size: 13px;
+}
+
+/* The shortcuts sheet. */
+.keys {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.keys th {
+  padding: 0 0 var(--openholm-space-8);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.keys td {
+  padding: 6px var(--openholm-space-12) 6px 0;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+}
+
+.where {
+  color: var(--openholm-color-text-3);
+}
+
+.mono {
+  font-family: var(--openholm-font-mono, ui-monospace, monospace);
+  font-size: 13px;
+}
+
+.langNote {
+  color: var(--openholm-color-text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Below 1100px the language shows its code only. */
+@media (max-width: 1099px) {
+  .langNote {
+    display: none;
+  }
+}
+
+/* The bell: a dot on the icon while something is new; rows open their objects. */
+.dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--openholm-color-surface);
+  border-radius: 50%;
+  background: var(--openholm-color-error);
+}
+
+.bellHead {
+  padding: var(--openholm-space-12) var(--openholm-space-12) var(--openholm-space-4);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bellRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--openholm-space-8);
+  border-radius: var(--openholm-radius-sm);
+  color: var(--openholm-color-text);
+  text-decoration: none;
+}
+
+.bellRow:hover,
+.bellRow:focus-visible {
+  background: var(--openholm-color-hover);
+  outline: none;
+}
+
+.bellTitle {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.bellLine {
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bellMore {
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  color: var(--openholm-color-accent);
+  font-size: 13px;
+  text-decoration: none;
+}

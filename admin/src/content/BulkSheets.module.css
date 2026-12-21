@@ -1,0 +1,202 @@
+/* The confirm sheets of the list's bulk actions (Publish, Unpublish, Move to the trash) and the result's Details. */
+.md {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: 19px;
+}
+
+.md b {
+  color: var(--openholm-color-text);
+  font-weight: 600;
+}
+
+/* "3 ready" "2 have problems". */
+.sems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-6);
+}
+
+.sem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 22px;
+  padding: 0 7px 0 6px;
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ok {
+  background: var(--openholm-color-success-bg);
+  color: var(--openholm-color-success);
+}
+
+.warn {
+  background: var(--openholm-color-warning-bg);
+  color: var(--openholm-color-warning);
+}
+
+/* The documents of the sheet, one row each. */
+.list {
+  margin: var(--openholm-space-12) 0 0;
+  padding: 0;
+  max-height: 236px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-type-small-size);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+/* A problem row: the title, its first issues under it, Open. */
+.tall {
+  align-items: flex-start;
+  min-height: 44px;
+  padding-top: var(--openholm-space-6);
+  padding-bottom: var(--openholm-space-6);
+}
+
+.tall .icon {
+  margin-top: 2px;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.iconOk {
+  color: var(--openholm-color-success);
+}
+
+.iconWarn {
+  color: var(--openholm-color-warning);
+}
+
+.iconMuted {
+  color: var(--openholm-color-text-3);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tall .name {
+  white-space: normal;
+}
+
+.name b {
+  font-weight: 600;
+}
+
+.issues {
+  display: block;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-meta-size);
+}
+
+.note {
+  flex: none;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  white-space: nowrap;
+}
+
+.noteWarn {
+  color: var(--openholm-color-warning);
+}
+
+.mono {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-meta-size);
+}
+
+/* What goes out, and when. */
+.out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  margin-top: 14px;
+  padding: var(--openholm-space-12) 14px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-bg);
+}
+
+.outLine {
+  color: var(--openholm-color-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.outItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--openholm-type-small-size);
+  line-height: 19px;
+}
+
+.outItem svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--openholm-color-text-3);
+}
+
+.after {
+  margin: var(--openholm-space-12) 0 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+}
+
+.status {
+  margin: var(--openholm-space-12) 0 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-small-size);
+}
+
+/* "Clear Esc" in the selection bar. */
+.kbd {
+  margin-left: var(--openholm-space-4);
+  padding: 0 5px;
+  border: var(--openholm-border-hairline) solid currentColor;
+  border-radius: var(--openholm-radius-sm);
+  font-family: var(--openholm-font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  opacity: 0.7;
+}
+
+.muted {
+  opacity: 0.72;
+}
+
+/* The selection's column. */
+.pick {
+  display: inline-flex;
+  align-items: center;
+}

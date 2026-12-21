@@ -1,0 +1,54 @@
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+}
+
+.size select {
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-6);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-12);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  cursor: pointer;
+}
+
+.step:hover:not(:disabled) {
+  background: var(--openholm-color-hover);
+}
+
+.step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.step:focus-visible,
+.size select:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.of {
+  font-variant-numeric: tabular-nums;
+}

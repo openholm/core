@@ -1,0 +1,39 @@
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.icon {
+  display: inline-flex;
+  padding-top: var(--openholm-space-2);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.info {
+  background: var(--openholm-color-info-bg);
+  color: var(--openholm-color-info);
+}
+
+.success {
+  background: var(--openholm-color-success-bg);
+  color: var(--openholm-color-success);
+}
+
+.warning {
+  background: var(--openholm-color-warning-bg);
+  color: var(--openholm-color-warning);
+}
+
+.error {
+  background: var(--openholm-color-error-bg);
+  color: var(--openholm-color-error);
+}

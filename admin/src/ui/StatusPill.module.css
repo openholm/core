@@ -1,0 +1,52 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 22px;
+  padding: 0 var(--openholm-space-8) 0 var(--openholm-space-6);
+  border-radius: var(--openholm-radius-pill);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  line-height: var(--openholm-type-meta-lh);
+  white-space: nowrap;
+}
+
+.sm {
+  height: 20px;
+  padding: 0 var(--openholm-space-6);
+  font-size: var(--openholm-type-micro-size);
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.draft {
+  background: var(--openholm-color-draft-bg);
+  color: var(--openholm-color-draft);
+}
+
+.scheduled {
+  background: var(--openholm-color-scheduled-bg);
+  color: var(--openholm-color-scheduled);
+}
+
+.published {
+  background: var(--openholm-color-published-bg);
+  color: var(--openholm-color-published);
+}
+
+.changed {
+  background: var(--openholm-color-changed-bg);
+  color: var(--openholm-color-changed);
+}
+
+.unpublished {
+  background: var(--openholm-color-draft-bg);
+  color: var(--openholm-color-unpublished);
+}
+
+.trashed {
+  background: var(--openholm-color-trashed-bg);
+  color: var(--openholm-color-trashed);
+}

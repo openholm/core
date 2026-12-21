@@ -1,0 +1,43 @@
+/* Shared look of text-like controls: input, textarea, select. */
+.control {
+  width: 100%;
+  min-height: var(--openholm-size-control-md);
+  padding: var(--openholm-space-6) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  transition: border-color var(--openholm-dur-state) var(--openholm-ease-out), background var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--openholm-color-text-2);
+}
+
+.control:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+  border-color: var(--openholm-color-focus);
+}
+
+.control::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+.control:disabled {
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-3);
+  border-color: var(--openholm-color-line-2);
+  cursor: not-allowed;
+}
+
+.control[aria-invalid="true"] {
+  border-color: var(--openholm-color-error);
+}
+
+.control[aria-invalid="true"]:focus-visible {
+  outline-color: var(--openholm-color-error);
+}

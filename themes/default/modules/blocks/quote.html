@@ -1,0 +1,1 @@
+{{define "block/quote"}}<blockquote class="quote"{{ if .Anchor }} id="{{ .Anchor }}"{{ end }}><p>{{ inline .Data.spans }}</p>{{ with .Data.attribution }}<footer>{{ . }}</footer>{{ end }}</blockquote>{{end}}

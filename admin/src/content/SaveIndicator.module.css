@@ -1,0 +1,35 @@
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  white-space: nowrap;
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.quiet {
+  color: var(--openholm-color-text-3);
+}
+
+.warn {
+  color: var(--openholm-color-changed);
+}
+
+.error {
+  color: var(--openholm-color-error);
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.retry:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}

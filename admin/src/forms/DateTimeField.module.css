@@ -1,0 +1,279 @@
+/* "x-openholm-widget": "datetime": the date and time field and its picker popover. */
+.wrap {
+  position: relative;
+}
+
+/* The control: calendar icon, the mono value, the zone's city. */
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: var(--openholm-size-control-md);
+  padding: 0 10px 0 var(--openholm-space-4);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  transition: border-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.ctl:hover {
+  border-color: var(--openholm-color-text-2);
+}
+
+.ctl:focus-within {
+  border-color: var(--openholm-color-focus);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.invalid,
+.invalid:hover,
+.invalid:focus-within {
+  border-color: var(--openholm-color-error);
+}
+
+.invalid:focus-within {
+  box-shadow: 0 0 0 3px var(--openholm-color-error-bg);
+}
+
+.disabled,
+.disabled:hover {
+  border-color: var(--openholm-color-line-2);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-3);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  cursor: pointer;
+}
+
+.icon:hover:not(:disabled) {
+  color: var(--openholm-color-text);
+  background: var(--openholm-color-hover);
+}
+
+.icon:disabled {
+  cursor: not-allowed;
+}
+
+.icon:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-13);
+}
+
+.input::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.aff {
+  flex: none;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+/* The small badge after the label. The label row spreads its parts; the badge stays by the label. */
+.auto {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-right: auto;
+  padding: 0 6px;
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 600;
+}
+
+/* The open picker: fixed on the screen in a portal, placed under or above the field by the picker itself. */
+.pop {
+  position: fixed;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  width: 300px;
+  padding: 14px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  color: var(--openholm-color-text);
+  overflow-y: auto; /* bound to the room it has (maxHeight set when placed) */
+}
+
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+}
+
+.month {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.cal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.wd,
+.day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-font-size-13);
+}
+
+.wd {
+  height: 24px;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 600;
+}
+
+.day {
+  height: 32px;
+  cursor: pointer;
+}
+
+.day:hover {
+  background: var(--openholm-color-hover);
+}
+
+.day:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.outside {
+  color: var(--openholm-color-text-3);
+}
+
+.today {
+  box-shadow: inset 0 0 0 1.5px var(--openholm-color-ctl);
+  font-weight: 600;
+}
+
+.chosen,
+.chosen:hover {
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  font-weight: 600;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.timeLabel {
+  width: 40px;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-13);
+}
+
+.boxes {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+}
+
+.box {
+  width: 52px;
+  height: var(--openholm-size-control-md);
+  padding: 0;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  caret-color: var(--openholm-color-focus);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-15);
+  text-align: center;
+  transition:
+    border-color var(--openholm-dur-state) var(--openholm-ease-out),
+    background-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.box:hover {
+  border-color: var(--openholm-color-text-2);
+}
+
+/* :focus, not :focus-visible: the box is typed into, so a click must show which one takes the digits. */
+.box:focus {
+  outline: 0;
+  border-color: var(--openholm-color-focus);
+  background: var(--openholm-color-accent-soft);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.colon {
+  font-weight: 600;
+}
+
+.now {
+  margin-left: auto;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.zone {
+  flex: 1;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}

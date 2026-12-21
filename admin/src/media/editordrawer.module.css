@@ -1,0 +1,58 @@
+/* The editor's media drawer: 340px left of the canvas. */
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-1);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-12) var(--openholm-space-12) var(--openholm-space-8) var(--openholm-space-16);
+}
+
+.drawerTitle {
+  flex: 1;
+  font-size: var(--openholm-font-size-14);
+}
+
+.drawerTools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 var(--openholm-space-12);
+}
+
+.drawerTools .drawerChip {
+  height: 26px;
+}
+
+.drawerGrid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: var(--openholm-space-8);
+  min-height: 0;
+  padding: var(--openholm-space-12);
+  overflow-y: auto;
+}
+
+.drawerHelp {
+  margin: 0;
+  padding: 10px var(--openholm-space-16);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+}
+
+/* The refusals under the search (their own styles are in refusal.module.css). */
+.drawerRefusals {
+  margin-top: var(--openholm-space-4);
+}

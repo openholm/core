@@ -1,0 +1,105 @@
+{
+  "comment": "The same file is in openholm.com/modules (blocks/testdata, for Summary) and openholm.com/core (admin/src/content, for summaryOf): both must give `want`; keep the copies equal. textProps mirror the text properties of module blocks' schemas.",
+  "textProps": {
+    "heading": ["spans"],
+    "paragraph": ["spans"],
+    "hero": ["eyebrow", "title", "lead"],
+    "quote": ["spans", "attribution"],
+    "list": ["items[].spans"],
+    "code": [],
+    "divider": [],
+    "image": ["caption"],
+    "section": ["title", "lead"],
+    "cards": ["items[].title", "items[].text"],
+    "stats": ["items[].value", "items[].label"],
+    "timeline": ["items[].when", "items[].text", "items[].detail"],
+    "facts": ["items[].label", "items[].value"],
+    "button": []
+  },
+  "cases": [
+    {
+      "name": "pieces joined by a full stop",
+      "n": 160,
+      "blocks": [
+        {"type": "hero", "data": {"title": "Title"}},
+        {"type": "paragraph", "data": {"spans": [{"text": "Body  text"}]}}
+      ],
+      "want": "Title. Body text"
+    },
+    {
+      "name": "cut at a word, heading glued with a full stop",
+      "n": 34,
+      "blocks": [
+        {"type": "heading", "data": {"level": 2, "spans": [{"text": "Про мене"}]}},
+        {"type": "paragraph", "data": {"spans": [{"text": "A first page rendered from the database through the default theme."}]}}
+      ],
+      "want": "Про мене. A first page rendered…"
+    },
+    {
+      "name": "a piece ending in punctuation gets a space only",
+      "n": 160,
+      "blocks": [
+        {"type": "heading", "data": {"level": 2, "spans": [{"text": "Hello!"}]}},
+        {"type": "quote", "data": {"spans": [{"text": "Note:"}], "attribution": "Someone"}},
+        {"type": "paragraph", "data": {"spans": [{"text": "Wait…"}]}},
+        {"type": "paragraph", "data": {"spans": [{"text": "Done."}]}}
+      ],
+      "want": "Hello! Note: Someone. Wait… Done."
+    },
+    {
+      "name": "properties of one block are pieces too; text-less blocks are skipped",
+      "n": 160,
+      "blocks": [
+        {"type": "hero", "data": {"eyebrow": "Hi", "title": "Big title", "lead": "Lead text", "action": {"label": "Go", "href": "/go"}}},
+        {"type": "code", "data": {"text": "secret", "language": "go"}},
+        {"type": "divider", "data": {}},
+        {"type": "unknown", "data": {"title": "not a defined type"}}
+      ],
+      "want": "Hi. Big title. Lead text"
+    },
+    {
+      "name": "trailing punctuation dropped before the ellipsis",
+      "n": 17,
+      "blocks": [
+        {"type": "paragraph", "data": {"spans": [{"text": "One, two, three, four"}]}}
+      ],
+      "want": "One, two, three…"
+    },
+    {
+      "name": "a cut right after a glue full stop drops it",
+      "n": 10,
+      "blocks": [
+        {"type": "heading", "data": {"level": 2, "spans": [{"text": "Heading"}]}},
+        {"type": "paragraph", "data": {"spans": [{"text": "Body text"}]}}
+      ],
+      "want": "Heading…"
+    },
+    {
+      "name": "exactly n characters: no cut",
+      "n": 9,
+      "blocks": [
+        {"type": "paragraph", "data": {"spans": [{"text": "abcd efgh"}]}}
+      ],
+      "want": "abcd efgh"
+    },
+    {
+      "name": "one long word is cut hard",
+      "n": 5,
+      "blocks": [
+        {"type": "paragraph", "data": {"spans": [{"text": "Пʼятисотсторінковий"}]}}
+      ],
+      "want": "Пʼят…"
+    },
+    {
+      "name": "texts of the objects in an array are pieces, item by item; hrefs and eyebrows are not",
+      "n": 160,
+      "blocks": [
+        {"type": "section", "data": {"eyebrow": "Skip", "title": "Work", "lead": "Recent.", "link": {"label": "All", "href": "/all"}}},
+        {"type": "cards", "data": {"items": [{"eyebrow": "Skip", "title": "One", "text": "First"}, {"title": "Two"}]}},
+        {"type": "stats", "data": {"items": [{"value": "10+", "label": "years"}]}},
+        {"type": "button", "data": {"label": "Skip", "href": "/skip"}}
+      ],
+      "want": "Work. Recent. One. First. Two. 10+. years"
+    }
+  ]
+}

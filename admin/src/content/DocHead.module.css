@@ -1,0 +1,92 @@
+/* Meta line, title and lead above the canvas. */
+.head {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 28px;
+}
+
+/* Split: the heading alone, 12px above the blocks. */
+.headCompact {
+  margin-bottom: 0;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  margin-bottom: 14px;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.mono {
+  overflow: hidden;
+  font-family: var(--openholm-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lock {
+  display: inline-flex;
+  flex: none;
+}
+
+.titleRow {
+  margin: 0 0 12px;
+  font: inherit;
+}
+
+.title,
+.lead {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font-family: var(--openholm-font-ui);
+  resize: none;
+}
+
+.title {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+/* Split: 32/40. */
+.compact {
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  color: var(--openholm-color-text-2);
+  font-size: 20px;
+  line-height: 30px;
+}
+
+.title::placeholder,
+.lead::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+.title:disabled,
+.lead:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+
+.error {
+  margin: var(--openholm-space-4) 0 0;
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}

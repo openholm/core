@@ -1,0 +1,37 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+  max-width: 560px;
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  padding: var(--openholm-space-20);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-surface);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--openholm-type-dialog-size);
+  line-height: var(--openholm-type-dialog-lh);
+  font-weight: var(--openholm-type-dialog-weight);
+}
+
+.note {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}

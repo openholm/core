@@ -1,0 +1,42 @@
+{{/* layout/top opens the page with the seo head (a plain title while seo is off); a page with its own title (404)
+uses layout/start and layout/assets. */}}
+{{define "layout/top"}}{{ template "layout/start" . }}
+{{- if .ModuleOn "seo" }}{{ include "seo/head" . }}{{ else }}<title>{{ .Data.Title }} — {{ .SiteName }}</title>{{ end }}
+{{ template "layout/assets" . }}{{end}}
+{{define "layout/start"}}<!doctype html>
+<html lang="{{ .Locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{ .Favicons }}
+{{end}}
+{{define "layout/assets"}}{{ assetTag "css/site.css" }}{{ template "layout/accent" . }}
+{{ assetPreloads }}{{end}}
+{{/* The accent setting colours the links of the page text. Its default is the browsers' link colour, which site.css
+leaves alone, so only a changed value adds a rule (the default output stays as it was). Keep "#0000ee" in step with
+theme.json. */}}
+{{define "layout/accent"}}{{ with .Setting "theme.accent" }}{{ if ne . "#0000ee" }}
+<style>:root{--accent:{{ . }}}main a{color:var(--accent)}</style>{{ end }}{{ end }}{{end}}
+{{/* Opens the header; a page adds the language switcher, then layout/main closes it. */}}
+{{define "layout/body"}}</head>
+<body>
+<header class="site-header">
+<a class="site-name" href="{{ template "layout/home" . }}">{{ with .Media "general.logo" }}{{ img . "logo" "lazy" "alt=" "class=site-logo" "sizes=2rem" }}{{ end }}{{ .SiteName }}</a>
+{{ template "layout/nav" . }}
+{{end}}
+{{define "layout/main"}}</header>
+<main>
+{{end}}
+{{define "layout/end"}}</main>
+<footer class="site-footer">
+{{ with $.Menu "footer" }}<nav aria-label="{{ $.T "nav.footer" }}"><ul>{{ template "menu" . }}</ul></nav>
+{{ end }}<p>{{ .SiteName }}</p>
+</footer>
+</body>
+</html>{{end}}
+
+{{/* The frame (theme reference, "Frame"): what a module's page, the blog's first, is printed between. frame/start
+runs from the doctype to the open <main> and prints the language switcher, so its .Data needs .Translations; frame/end
+closes <main>, the footer and the document. */}}
+{{define "frame/start"}}{{ template "layout/top" . }}{{ template "layout/body" . }}{{ template "layout/langs" . }}{{ template "layout/main" . }}{{end}}
+{{define "frame/end"}}{{ template "layout/end" . }}{{end}}

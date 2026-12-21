@@ -1,0 +1,4 @@
+{
+  "preview.bar.draft": "Це чернетка, а не опублікована сторінка. Посилання діє до {expiresAt}.",
+  "preview.bar.contact": "Відгуки: {contact}"
+}

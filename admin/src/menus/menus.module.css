@@ -1,0 +1,164 @@
+/* Content → Menus, styled like the settings lists. */
+.tree {
+  --menu-indent: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-surface);
+  overflow: hidden;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) minmax(0, 0.8fr) 32px;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 48px;
+  padding: 4px var(--openholm-space-8) 4px 0;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-font-size-13);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row:hover {
+  background: var(--openholm-color-hover);
+}
+
+.row > :first-child {
+  justify-self: end;
+}
+
+.dragging {
+  opacity: var(--openholm-opacity-dragging);
+}
+
+/* Drop markers: a line above or below, or the row outlined for "inside". */
+.before::before,
+.after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--openholm-color-accent);
+}
+
+.before::before {
+  top: -1px;
+}
+
+.after::after {
+  bottom: -1px;
+}
+
+.inside {
+  box-shadow: inset 0 0 0 2px var(--openholm-color-accent);
+  background: var(--openholm-color-accent-soft);
+}
+
+.handle {
+  display: inline-flex;
+  color: var(--openholm-color-text-3);
+  cursor: grab;
+}
+
+/* The label is indented by its level; addresses stay in one column. */
+.main {
+  padding-inline-start: calc((var(--depth) - 1) * var(--menu-indent));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.labelLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  overflow: hidden;
+  color: var(--openholm-color-text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.off {
+  color: var(--openholm-color-text-3);
+}
+
+.note,
+.muted {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  white-space: nowrap;
+}
+
+.error {
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-font-size-12);
+}
+
+.href {
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.hint {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.orphans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orphan {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  font-size: var(--openholm-font-size-13);
+}
+
+.orphanName {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+}
+
+.picker {
+  width: 200px;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: 28px minmax(0, 1fr) 32px;
+  }
+
+  .href {
+    display: none;
+  }
+}

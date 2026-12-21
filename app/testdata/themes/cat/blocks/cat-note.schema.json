@@ -1,0 +1,1 @@
+{"label":"Note","schema":{"type":"object","properties":{"text":{"type":"string"}}}}

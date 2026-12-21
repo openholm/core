@@ -1,0 +1,123 @@
+.form {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  min-width: 0;
+  margin: 0;
+  padding: var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+}
+
+.legend {
+  padding: 0 var(--openholm-space-4);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.label {
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.star {
+  color: var(--openholm-color-error);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.hint {
+  color: var(--openholm-color-text-3);
+}
+
+.error {
+  color: var(--openholm-color-error);
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.json {
+  margin: 0;
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+  line-height: var(--openholm-type-mono-lh);
+  white-space: pre-wrap;
+}
+
+/* "x-openholm-locales": one row per language */
+.locales {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.localeRow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--openholm-space-4) var(--openholm-space-12);
+  align-items: center;
+}
+
+.localeCode {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-2);
+}
+
+.localeError {
+  grid-column: 2;
+}
+
+/* A segmented enum keeps its own width. */
+.choice {
+  align-self: flex-start;
+}
+
+/* A shared field in a translation (SharedLock): disabled, with the value still shown. */
+.shared {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sharedLink {
+  color: var(--openholm-color-accent);
+}
+
+.sharedLink:hover {
+  color: var(--openholm-color-text);
+}

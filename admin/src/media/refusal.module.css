@@ -1,0 +1,37 @@
+/* Refused files (a rejected type, too large): two lines each. */
+.refusals {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-error);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-error-bg);
+  text-align: left;
+}
+
+.refusalList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.refusal {
+  display: flex;
+  flex-direction: column;
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-font-size-13);
+  line-height: 18px;
+}
+
+.refusal strong {
+  font-weight: 600;
+}
+
+.refusal span {
+  color: var(--openholm-color-text-2);
+}

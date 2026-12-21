@@ -1,0 +1,2 @@
+{{define "block/listing"}}{{ with .Data.items }}<ul class="cards"{{ if $.Anchor }} id="{{ $.Anchor }}"{{ end }}>{{ range . }}<li class="card"><a href="{{ .URL }}">{{ with .Cover }}{{ img . "card" "sizes=(max-width: 30rem) calc(100vw - 2rem), 20rem" }}{{ end }}<span class="card-title">{{ .Title }}</span></a>{{ with .Description }}<p class="card-text">{{ . }}</p>{{ end }}</li>
+{{ end }}</ul>{{ end }}{{end}}

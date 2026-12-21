@@ -1,0 +1,303 @@
+/* The document panel: 320px, its own scroll. */
+.panel {
+  width: 320px;
+  flex: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: 44px;
+  padding: 0 var(--openholm-space-8) 0 var(--openholm-space-16);
+}
+
+.headTitle {
+  flex: 1;
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: 600;
+}
+
+.collapse {
+  width: var(--openholm-size-control-sm);
+  min-height: var(--openholm-size-control-sm);
+}
+
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--openholm-space-2) var(--openholm-space-16) 18px;
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+}
+
+/* URL: "/" then the address in mono, a lock while it is locked. */
+.url {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-2);
+  height: 34px;
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+}
+
+.url:focus-within {
+  border-color: var(--openholm-color-focus);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.urlLocked {
+  background: var(--openholm-color-bg);
+}
+
+.urlInvalid {
+  border-color: var(--openholm-color-error);
+}
+
+.urlPrefix {
+  color: var(--openholm-color-text-3);
+}
+
+.urlInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+}
+
+.urlLock {
+  flex: none;
+  color: var(--openholm-color-text-3);
+}
+
+.line {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.unlock {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.unlock:hover {
+  color: var(--openholm-color-text);
+  text-decoration: underline;
+}
+
+.link {
+  align-self: flex-start;
+  color: var(--openholm-color-accent);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+/* Collapsible sections */
+.sec {
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.sech {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--openholm-space-16);
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sech:hover {
+  background: var(--openholm-color-hover);
+}
+
+.sech:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.sechTitle {
+  flex: 1;
+}
+
+.meta {
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.problems {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-error-bg);
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.secBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  padding: 0 var(--openholm-space-16) 14px;
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A problem of the publish checklist: what is wrong, "Go to". */
+.issue {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-error-bg);
+  font-size: var(--openholm-type-meta-size);
+  line-height: 17px;
+}
+
+.issueText {
+  flex: 1;
+  min-width: 0;
+}
+
+.goTo {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-accent);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.goTo:hover {
+  color: var(--openholm-color-text);
+}
+
+/* The collapsed panel: 48px of icons (Split). */
+.rail {
+  width: 48px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  padding-top: var(--openholm-space-8);
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.railCheck {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--openholm-size-control-md);
+  height: var(--openholm-size-control-md);
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  cursor: pointer;
+}
+
+.railCheck:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.railCover {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--openholm-size-control-md);
+  height: var(--openholm-size-control-md);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  cursor: pointer;
+}
+
+.railCover:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.railCover:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.railCheck:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-error);
+  color: var(--openholm-color-on-ink);
+  font-size: var(--openholm-font-size-10);
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* A suggestion of the checklist: no red, publishing goes ahead. */
+.suggestion {
+  background: var(--openholm-color-sunken);
+}

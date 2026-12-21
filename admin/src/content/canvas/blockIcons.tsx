@@ -1,0 +1,88 @@
+import {
+  Box,
+  Briefcase,
+  Building,
+  ChartColumn,
+  CircleHelp,
+  Clock,
+  Code,
+  Download,
+  Footprints,
+  Heading,
+  Image,
+  Images,
+  Info,
+  KeyRound,
+  LayoutGrid,
+  Link,
+  List,
+  ListChecks,
+  ListOrdered,
+  Minus,
+  Monitor,
+  MousePointerClick,
+  Newspaper,
+  PanelTop,
+  Pilcrow,
+  Puzzle,
+  Quote,
+  Rows3,
+  Sparkles,
+  Square,
+  Star,
+  Table,
+  Tag,
+  Terminal,
+  TextCursorInput,
+  Video,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
+// The icons a block type may name (module.BlockIcons in the core, lucide names).
+const icons: Record<string, LucideIcon> = {
+  pilcrow: Pilcrow,
+  heading: Heading,
+  list: List,
+  quote: Quote,
+  code: Code,
+  minus: Minus,
+  image: Image,
+  images: Images,
+  video: Video,
+  "panel-top": PanelTop,
+  square: Square,
+  "layout-grid": LayoutGrid,
+  "chart-column": ChartColumn,
+  clock: Clock,
+  info: Info,
+  "mouse-pointer-click": MousePointerClick,
+  "list-ordered": ListOrdered,
+  "text-cursor-input": TextCursorInput,
+  download: Download,
+  puzzle: Puzzle,
+  "key-round": KeyRound,
+  newspaper: Newspaper,
+  star: Star,
+  link: Link,
+  "list-checks": ListChecks,
+  terminal: Terminal,
+  table: Table,
+  "circle-help": CircleHelp,
+  "rows-3": Rows3,
+  building: Building,
+  monitor: Monitor,
+  tag: Tag,
+  footprints: Footprints,
+  sparkles: Sparkles,
+  briefcase: Briefcase,
+  box: Box,
+};
+
+export const BLOCK_ICON_NAMES: readonly string[] = Object.keys(icons);
+
+// The icon a block type names; the generic box for none or a name this build does not know.
+export function blockIcon(name: string | undefined, size = 16): ReactNode {
+  const Icon = (name !== undefined && Object.hasOwn(icons, name) ? icons[name] : undefined) ?? Box;
+  return <Icon size={size} aria-hidden="true" />;
+}

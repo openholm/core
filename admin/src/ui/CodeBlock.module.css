@@ -1,0 +1,33 @@
+.block {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--openholm-space-4);
+  font-family: var(--openholm-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.copy {
+  flex: none;
+}
+
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

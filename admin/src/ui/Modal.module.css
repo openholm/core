@@ -1,0 +1,80 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--openholm-z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--openholm-space-16);
+  background: var(--openholm-color-scrim);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-dialog);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  animation: in var(--openholm-dur-dialog-in) var(--openholm-ease-out);
+}
+
+.wide {
+  max-width: 920px;
+  height: 640px;
+}
+
+.wide .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.wide .footer {
+  align-items: center;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-16) var(--openholm-space-16) var(--openholm-space-8) var(--openholm-space-24);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--openholm-type-dialog-size);
+  line-height: var(--openholm-type-dialog-lh);
+  font-weight: var(--openholm-type-dialog-weight);
+}
+
+.body {
+  overflow: auto;
+  padding: var(--openholm-space-8) var(--openholm-space-24) var(--openholm-space-16);
+  color: var(--openholm-color-text-2);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-12) var(--openholm-space-24) var(--openholm-space-16);
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--openholm-space-8));
+  }
+}

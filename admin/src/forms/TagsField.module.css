@@ -1,0 +1,93 @@
+/* "x-openholm-widget": "tags": chips and the text input share one control box. */
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  min-height: var(--openholm-size-control-lg);
+  padding: var(--openholm-space-4);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  cursor: text;
+  transition: border-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+/* Without chips the input keeps the wider left padding of the empty state. */
+.empty {
+  padding-left: 10px;
+}
+
+.box:hover {
+  border-color: var(--openholm-color-text-2);
+}
+
+.box:focus-within {
+  border-color: var(--openholm-color-focus);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.invalid,
+.invalid:hover,
+.invalid:focus-within {
+  border-color: var(--openholm-color-error);
+}
+
+.invalid:focus-within {
+  box-shadow: 0 0 0 3px var(--openholm-color-error-bg);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  height: 26px;
+  padding: 0 var(--openholm-space-4) 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  white-space: nowrap;
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--openholm-color-text);
+  background: var(--openholm-color-hover);
+}
+
+.remove:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.input {
+  flex: 1;
+  min-width: 96px;
+  padding: 0 var(--openholm-space-4);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+}
+
+.input::placeholder {
+  color: var(--openholm-color-text-3);
+}

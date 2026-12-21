@@ -1,0 +1,19 @@
+.area {
+  resize: vertical;
+  min-height: calc(var(--openholm-size-row-lg) * 1.5);
+}
+
+.count,
+.over {
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+.count {
+  color: var(--openholm-color-text-3);
+}
+
+.over {
+  color: var(--openholm-color-error);
+}

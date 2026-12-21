@@ -1,0 +1,33 @@
+/* The strip under the editor header while a run is scheduled: scheduled colour, full width. */
+.note {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--openholm-space-8) var(--openholm-space-20);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-scheduled-bg);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-size);
+  line-height: 18px;
+}
+
+.icon {
+  flex: none;
+  color: var(--openholm-color-scheduled);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text b {
+  font-weight: 600;
+}
+
+.actions {
+  display: inline-flex;
+  flex: none;
+  gap: var(--openholm-space-6);
+}

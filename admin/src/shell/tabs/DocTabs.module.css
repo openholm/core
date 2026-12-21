@@ -1,0 +1,124 @@
+/* Workspace tabs: a 40px bar on --bg, tabs joined to the surface below (the active one overlaps the bar's hairline
+   by 1px). It spans the content area edge to edge over main's padding; the editor and side by side pull themselves up
+   against it as they did against the top bar, other screens keep their usual gap. */
+.bar {
+  margin: calc(-1 * var(--openholm-space-24)) calc(-1 * var(--openholm-space-24)) var(--openholm-space-24);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--openholm-space-2);
+  height: var(--openholm-size-tabs);
+  padding: 0 var(--openholm-space-8);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  box-sizing: border-box;
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: var(--openholm-space-2);
+  min-width: 0;
+  height: 100%;
+}
+
+.tab {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  max-width: 240px;
+  height: 34px;
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid transparent;
+  border-bottom: 0;
+  border-radius: var(--openholm-radius-md) var(--openholm-radius-md) 0 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tab > svg {
+  flex: none;
+}
+
+.tab:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.tab:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.on,
+.on:hover {
+  height: 35px;
+  margin-bottom: -1px;
+  border-color: var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.locale {
+  flex: none;
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-small-size);
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--openholm-color-text-2);
+}
+
+/* × shows on hover and on the active tab; it stays clickable for the pointer only, Delete closes by keyboard. */
+.close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tab:hover .close,
+.on .close {
+  opacity: 1;
+}
+
+.close:hover {
+  background: var(--openholm-color-press);
+  color: var(--openholm-color-text);
+}
+
+/* «+N ▾» (the overflow): a tab-like button at the right end of the bar. */
+.more {
+  height: 34px;
+  margin-bottom: 0;
+  border-radius: var(--openholm-radius-md) var(--openholm-radius-md) 0 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  font-weight: 400;
+}

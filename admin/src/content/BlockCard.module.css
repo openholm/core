@@ -1,0 +1,174 @@
+.card {
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-surface);
+  font-family: var(--openholm-font-ui);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  white-space: normal;
+}
+
+.locked {
+  background: var(--openholm-color-sunken);
+}
+
+/* Split: the selected card (also from the preview) takes an accent border and a soft ring. */
+.selected {
+  border-color: var(--openholm-color-accent);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.invalid {
+  border-color: var(--openholm-color-error);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  min-height: var(--openholm-size-row-md);
+  padding: 10px var(--openholm-space-12);
+  cursor: default;
+  user-select: none;
+}
+
+/* The type icon's box. */
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--openholm-size-control-md);
+  height: var(--openholm-size-control-md);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text-2);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.name {
+  flex: none;
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.summary {
+  overflow: hidden;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.viewOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  white-space: pre;
+}
+
+/* The ⋯ menu shows on hover, keyboard focus and on the selected card; it is always in the Tab order. */
+.menu {
+  flex: none;
+  opacity: 0;
+}
+
+.card:hover .menu,
+.card:focus-within .menu,
+.selected .menu {
+  opacity: 1;
+}
+
+.body {
+  padding: var(--openholm-space-12);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+}
+
+.marked {
+  flex: none;
+  color: var(--openholm-color-accent);
+  font-size: var(--openholm-font-size-11);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+/* Edit mode: the closed card's fields under it, outside its border. The design puts the rule 5px inside the type
+   icon's box (icon 41px, rule 46px); here the icon sits at the card's padding + border. The design's -6px top margin
+   cancels its 8px column gap, leaving 2px under the card. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: var(--openholm-space-2) 0 var(--openholm-space-6) calc(var(--openholm-space-12) + var(--openholm-border-hairline) + 5px);
+  padding: var(--openholm-space-8) 0 var(--openholm-space-4) 14px;
+  border-left: var(--openholm-border-focus) solid var(--openholm-color-line);
+  white-space: normal;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: var(--openholm-space-12);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-type-small-size);
+  /* The design's row line height; no token is 19px. */
+  line-height: 19px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* On hover the row lights up like a menu item. */
+.row:hover {
+  background: var(--openholm-color-hover);
+}
+
+.row:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.rowLabel {
+  color: var(--openholm-color-text-3);
+}
+
+/* At most three lines, then «…» (owner 2026-12-16). */
+.rowValue {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rowEmpty {
+  color: var(--openholm-color-text-3);
+  font-style: italic;
+}
+
+.rowMore {
+  color: var(--openholm-color-text-3);
+}

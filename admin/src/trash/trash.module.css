@@ -1,0 +1,131 @@
+/* The documents trash. The page, its bar and its lists share the media trash's styles (library.module.css). */
+
+.table {
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 150px 160px 190px 120px;
+  gap: var(--openholm-space-12);
+  align-items: center;
+  min-height: 56px;
+  padding: 0 var(--openholm-space-12);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-font-size-13);
+}
+
+.head {
+  min-height: 36px;
+  border-top: 0;
+  background: var(--openholm-color-bg);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  font-weight: 600;
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleLine {
+  display: flex;
+  align-items: baseline;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locale {
+  flex: none;
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+}
+
+.before {
+  display: flex;
+  flex-direction: column;
+  color: var(--openholm-color-text-2);
+}
+
+.soon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  margin-left: var(--openholm-space-8);
+  color: var(--openholm-color-warning);
+  font-family: var(--openholm-font-ui);
+  font-weight: 500;
+}
+
+.act {
+  justify-self: end;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.confirmSub {
+  opacity: 0.75;
+}
+
+/* Restore “…” (an address conflict). */
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: 19px;
+}
+
+.help {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+/* The table's footer: the count, and the keys that work in it. */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--openholm-space-12);
+}
+
+.keys {
+  white-space: nowrap;
+}
+
+.keys kbd {
+  margin-right: 2px;
+  padding: 0 5px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: 4px;
+  background: var(--openholm-color-surface);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+}

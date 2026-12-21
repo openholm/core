@@ -1,0 +1,18 @@
+import type { RefObject } from "react";
+import type { CanvasHandle } from "./canvas/Canvas";
+import { blockId, blockIndexOf } from "./draft";
+
+// "Go to" of the publish checklist: the block in the canvas, else the field carrying that pointer (data-pointer),
+// else the first marked field on the screen.
+export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>) {
+  const at = blockIndexOf(pointer);
+  const id = at >= 0 ? blockId(blocks[at]) : undefined;
+  if (id !== undefined) {
+    canvas.current?.select(id);
+    return;
+  }
+  const fields = [...(root?.querySelectorAll<HTMLElement>("[data-pointer]") ?? [])];
+  const field = fields.find((el) => el.dataset["pointer"] === pointer) ?? root?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  field?.focus();
+  field?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+}

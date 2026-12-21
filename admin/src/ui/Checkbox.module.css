@@ -1,0 +1,58 @@
+.row {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  cursor: pointer;
+}
+
+.input {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-on-ink);
+  transition: background var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.input:checked + .box,
+.input:indeterminate + .box {
+  background: var(--openholm-color-ink);
+  border-color: var(--openholm-color-ink);
+}
+
+.input:focus-visible + .box {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.input:disabled + .box {
+  opacity: var(--openholm-opacity-disabled);
+}
+
+.input:disabled ~ .label {
+  color: var(--openholm-color-text-3);
+}
+
+.row:has(.input:disabled) {
+  cursor: not-allowed;
+}
+
+.label {
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+}

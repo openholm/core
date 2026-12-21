@@ -1,0 +1,256 @@
+/* A 48px top bar across, then the 76px rail, the 232px section panel and the screen. The page itself
+   scrolls; the bar, the rail and the panel stay in place. */
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.brand {
+  font-size: var(--openholm-type-section-size);
+  font-weight: var(--openholm-type-section-weight);
+  letter-spacing: var(--openholm-type-display-tracking);
+}
+
+.grow {
+  flex: 1;
+}
+
+.panel {
+  position: sticky;
+  top: var(--openholm-size-header);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 232px;
+  height: calc(100vh - var(--openholm-size-header));
+  padding: var(--openholm-space-12) 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  box-sizing: border-box;
+}
+
+/* Below 1100px the unfolded panel lies over the screen, right of the rail. */
+.overlay {
+  position: fixed;
+  left: 76px;
+  z-index: 20;
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--openholm-space-8) var(--openholm-space-8);
+}
+
+.panelTitle {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Trash at the panel's bottom. */
+.footer {
+  margin-top: auto;
+  padding-top: var(--openholm-space-16);
+}
+
+.itemIcon {
+  display: flex;
+  color: var(--openholm-color-text-3);
+}
+
+.slot:empty {
+  display: none;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.navLoading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+/* 11px uppercase group labels. */
+.sectionLabel,
+.blockLabel {
+  margin: 0;
+  padding: 14px var(--openholm-space-8) var(--openholm-space-4);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  line-height: var(--openholm-type-label-lh);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Settings mode: the site's block and the workspace block, a hairline between them. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.block + .block {
+  padding-top: var(--openholm-space-16);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+}
+
+/* A block heading keeps the site name as written ("Site · site.test") and stands above the uppercase group labels. */
+.blockLabel {
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.entryIcon {
+  margin-right: var(--openholm-space-8);
+  flex: none;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 30px rows, 13px text, icon in text-3. */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 30px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: 8px;
+  color: var(--openholm-color-text-2);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* An item with a badge: the badge sits at the item's end, a link of its own. */
+.itemRow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The link and its badge; the badge is centred on this line, not on the sub-items below. */
+.itemLine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A plain count at the row's end. */
+.badge {
+  position: absolute;
+  top: 50%;
+  right: var(--openholm-space-8);
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--openholm-radius-sm);
+  color: var(--openholm-color-text-3);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.badge:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.badge:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.item:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+/* The active item: the surface with a hairline ring. */
+.active,
+.active:hover {
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font-weight: 500;
+  box-shadow: 0 0 0 var(--openholm-border-hairline) var(--openholm-color-line);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: var(--openholm-size-header);
+  padding: 0 var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+  box-sizing: border-box;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A document screen under the tabs bar: its full-height layouts leave the bar's height. */
+.withTabs {
+  --openholm-tabs-offset: var(--openholm-size-tabs);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+
+/* A saved view in the Content panel (List): its name, then its count on the right (".nv .n"). */
+.viewName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.viewCount {
+  margin-left: auto;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  font-variant-numeric: tabular-nums;
+}

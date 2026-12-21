@@ -1,0 +1,73 @@
+.region {
+  position: fixed;
+  bottom: var(--openholm-space-16);
+  left: var(--openholm-space-16);
+  z-index: var(--openholm-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  max-width: calc(100vw - var(--openholm-space-32));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 280px;
+  padding: var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-16);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  pointer-events: auto;
+  animation: in var(--openholm-dur-toast-in) var(--openholm-ease-out);
+}
+
+.message {
+  flex: 1;
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.success .icon {
+  color: var(--openholm-color-success);
+}
+
+.error .icon {
+  color: var(--openholm-color-error);
+}
+
+.info .icon,
+.loading .icon {
+  color: var(--openholm-color-info);
+}
+
+.spin {
+  animation: spin var(--openholm-duration-spin) linear infinite;
+}
+
+/* Reduced motion: a still icon instead of a spin that would run far too fast at the shortened duration. */
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--openholm-space-8));
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

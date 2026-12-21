@@ -1,0 +1,296 @@
+/* The list screen is one white surface over the whole area (the main's padding undone), the table edge to edge, the
+   footer at the bottom of the window. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--openholm-size-header));
+  margin: calc(var(--openholm-space-24) * -1);
+  background: var(--openholm-color-surface);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  padding: 20px var(--openholm-space-24) var(--openholm-space-12);
+}
+
+.filterRow {
+  padding: 0 var(--openholm-space-24) 14px;
+}
+
+.bulkRow {
+  margin: 0 var(--openholm-space-24) 10px;
+}
+
+.alert {
+  padding: 0 var(--openholm-space-24) var(--openholm-space-16);
+}
+
+.cardsArea {
+  flex: 1;
+  padding: var(--openholm-space-16) var(--openholm-space-24);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.title {
+  color: var(--openholm-color-text);
+  font-weight: var(--openholm-type-small-strong-weight);
+  text-decoration: none;
+}
+
+/* The title and, on its line, the terms of listFields. */
+.titleCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.titleCell .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.terms {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 10px;
+  min-width: 40px;
+  max-width: 45%;
+}
+
+.termText {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A reference cell (Author): initials and name. */
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-13);
+  white-space: nowrap;
+}
+
+.avatar {
+  display: inline-flex;
+}
+
+/* Filter chips of the list's filter bar. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: var(--openholm-size-control-sm);
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) dashed var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-pill);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--openholm-color-hover);
+}
+
+.chip:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.chipOn {
+  border-style: solid;
+  border-color: var(--openholm-color-text);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 32px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-font-size-13);
+}
+
+.option:hover {
+  background: var(--openholm-color-hover);
+}
+
+.optionCount {
+  margin-left: auto;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.mono {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+}
+
+/* Short values (status, languages, dates) stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.by {
+  color: var(--openholm-color-text-3);
+}
+
+/* Language coverage cell. */
+.langs {
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--openholm-color-text-2);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+}
+
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lang:hover {
+  background: var(--openholm-color-hover);
+}
+
+.lang:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.legend {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+}
+
+/* "48 in uk-UA" after the heading. */
+.count {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-13);
+}
+
+.grow {
+  flex: 1;
+}
+
+/* The address after the title, muted mono. */
+.address {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home {
+  flex: none;
+  color: var(--openholm-color-text-3);
+}
+
+.updated {
+  color: var(--openholm-color-text-2);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.personName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The list footer: 40px, 12px muted, legend on the right. */
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  height: 40px;
+  padding: 0 var(--openholm-space-24);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.showing {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The banner "All 25 loaded … are selected. Select all in …". */
+.allBanner {
+  margin: 0;
+  padding: 0 var(--openholm-space-24) 10px;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-13);
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}

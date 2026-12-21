@@ -1,0 +1,114 @@
+/* API tokens: the settings-area page with a table and a dialog. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+  max-width: 1100px;
+  min-width: 0;
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.prefix {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.sub,
+.muted {
+  color: var(--openholm-color-text-3);
+}
+
+.sub {
+  font-size: var(--openholm-font-size-12);
+}
+
+/* Short values (dates, grants) stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+/* The sites line of an Access cell never widens the table: it is cut with an ellipsis. */
+.sitesLine {
+  display: block;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Revoked or expired: the whole row steps back. */
+.dead {
+  color: var(--openholm-color-text-3);
+  opacity: 0.7;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.group > [role="radiogroup"] {
+  align-self: flex-start;
+}
+
+.groupLabel {
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  font-weight: 500;
+  color: var(--openholm-color-text);
+}
+
+.sites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.note,
+.hint {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.hint {
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-error);
+}
+
+.snippetHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--openholm-space-8);
+}
+
+.snippetTitle {
+  margin: 0;
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  font-weight: 500;
+}

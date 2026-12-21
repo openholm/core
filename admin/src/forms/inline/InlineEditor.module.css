@@ -1,0 +1,83 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-surface);
+  transition: border-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.box:hover {
+  border-color: var(--openholm-color-text-2);
+}
+
+.box:focus-within {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+  border-color: var(--openholm-color-focus);
+}
+
+.invalid,
+.invalid:hover {
+  border-color: var(--openholm-color-error);
+}
+
+.toolbar {
+  display: flex;
+  gap: var(--openholm-space-2);
+  padding: var(--openholm-space-4);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+}
+
+.surface {
+  min-width: 0;
+}
+
+/* ProseMirror owns this element, so its classes are global. */
+.surface :global(.ProseMirror) {
+  min-height: var(--openholm-size-control-md);
+  padding: var(--openholm-space-6) var(--openholm-space-12);
+  outline: none;
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.surface :global(.ProseMirror) p {
+  margin: 0;
+}
+
+.surface :global(.ProseMirror) code {
+  padding: 0 var(--openholm-space-4);
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-sunken);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+}
+
+.surface :global(.ProseMirror) a {
+  color: var(--openholm-color-info);
+  text-decoration: underline;
+}
+
+/* A link to another page of the site or to a file: dotted, so it reads apart from an address link. */
+.surface :global(.openholm-docref),
+.surface :global(.openholm-mediaref) {
+  color: var(--openholm-color-info);
+  text-decoration: underline dotted;
+}
+
+.linkForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+  min-width: 320px;
+}
+
+.linkActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openholm-space-8);
+}

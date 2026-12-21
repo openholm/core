@@ -1,0 +1,19 @@
+/* Delete a document: the languages that go with "All languages". */
+.langs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin-top: var(--openholm-space-4);
+}
+
+.lang {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.code {
+  min-width: 28px;
+  color: var(--openholm-color-text-2);
+  font-weight: 500;
+}

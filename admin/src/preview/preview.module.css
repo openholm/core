@@ -1,0 +1,300 @@
+/* ---- Stage: editor column, preview and document panel ---- */
+.stage {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.work {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The editor column scrolls on its own; in Split it keeps room for the canvas. */
+.editor {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--openholm-color-surface);
+}
+
+.editorSplit {
+  min-width: 440px;
+}
+
+/* Edit: a centred 800px column; its left padding always leaves 56px for the block gutter (+ and handle). */
+.editColumn {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 44px 40px 120px;
+  padding-left: max(40px, calc(56px - max(0px, (100% - 800px) / 2)));
+}
+
+.splitColumn {
+  padding: 28px 32px 28px 56px;
+}
+
+.site {
+  flex: 1 1 640px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--openholm-color-sunken);
+}
+
+.side {
+  flex: none;
+  display: flex;
+  min-height: 0;
+}
+
+.editor[hidden],
+.side[hidden] {
+  display: none;
+}
+
+.divider {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.grip {
+  width: 3px;
+  height: 32px;
+  border-radius: var(--openholm-radius-bar);
+  background: var(--openholm-color-line-2);
+}
+
+.divider:hover .grip {
+  background: var(--openholm-color-line-ctl);
+}
+
+.divider:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+/* ---- Preview frame ---- */
+.preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: 44px;
+  padding: 0 10px;
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openholm-color-text-2);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caption {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+  white-space: nowrap;
+}
+
+.barIcon {
+  width: var(--openholm-size-control-sm);
+  min-height: var(--openholm-size-control-sm);
+}
+
+/* Split: Share keeps padding 0 8 (the shared sm button is 0 10); two classes outrank the button's size class. */
+.bar .shareButton {
+  padding: 0 var(--openholm-space-8);
+}
+
+.area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  min-height: 0;
+  padding: 14px;
+}
+
+.note {
+  margin: 0;
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-info-bg);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--openholm-radius-md);
+  box-shadow: 0 0 0 1px var(--openholm-color-line-2);
+  background: var(--openholm-color-surface);
+}
+
+.device {
+  margin: 0 auto;
+  overflow: hidden;
+}
+
+.frame {
+  display: block;
+  border: 0;
+  background: var(--openholm-color-surface);
+  transform-origin: top left;
+}
+
+/* "Updating…" in the frame's corner, "Loading the website…" in its middle. */
+.status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 24px;
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-text);
+  border-radius: var(--openholm-radius-pill);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-meta-size);
+  white-space: nowrap;
+}
+
+.loadingStatus {
+  top: 50%;
+  right: auto;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-color: transparent;
+  background: transparent;
+  color: var(--openholm-color-text-2);
+}
+
+.statusIdle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.spin {
+  animation: spin var(--openholm-duration-spin) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Share dialog ---- */
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+}
+
+.shareRow {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+}
+
+.linkRow > :first-child {
+  flex: 1;
+}
+
+.created {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.linksTitle {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-label-size);
+  line-height: var(--openholm-type-label-lh);
+  font-weight: var(--openholm-type-label-weight);
+  letter-spacing: var(--openholm-type-label-tracking);
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8) 0;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-type-small-size);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.itemActions {
+  display: flex;
+  flex: none;
+  gap: var(--openholm-space-8);
+}
+
+/* Sizes for the shared Segmented here: mode buttons padding 0 10, device buttons 30×26. */
+.modes > button {
+  padding: 0 10px;
+}
+
+.devices > button {
+  min-height: 26px;
+  height: 26px;
+}

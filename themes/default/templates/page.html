@@ -1,0 +1,4 @@
+{{define "page"}}{{ template "frame/start" . }}{{ with .Data.Cover }}<figure class="page-cover">{{ img . "cover" "sizes=(max-width: 42rem) calc(100vw - 2rem), 40rem" }}</figure>
+{{ end }}{{/* A hero first brings its own h1. */}}{{ if not (and .Data.Blocks (eq (index .Data.Blocks 0).Type "hero")) }}<h1 class="page-title">{{ .Data.Title }}</h1>
+{{ end }}{{ with .Data.Blocks }}{{ if $.ModuleOn "blocks" }}{{ include "page/blocks" . }}
+{{ end }}{{ end }}{{ template "frame/end" . }}{{end}}

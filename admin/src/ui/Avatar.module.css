@@ -1,0 +1,78 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--openholm-radius-pill);
+  font-weight: var(--openholm-type-small-strong-weight);
+  line-height: 1;
+  user-select: none;
+}
+
+.xs {
+  width: var(--openholm-size-avatar-xs);
+  height: var(--openholm-size-avatar-xs);
+  font-size: var(--openholm-font-size-10);
+}
+
+.sm {
+  width: var(--openholm-size-avatar-sm);
+  height: var(--openholm-size-avatar-sm);
+  font-size: var(--openholm-font-size-10);
+}
+
+.md {
+  width: var(--openholm-size-avatar-md);
+  height: var(--openholm-size-avatar-md);
+  font-size: var(--openholm-font-size-12);
+}
+
+.lg {
+  width: var(--openholm-size-avatar-lg);
+  height: var(--openholm-size-avatar-lg);
+  font-size: var(--openholm-font-size-16);
+}
+
+.xl {
+  width: var(--openholm-size-avatar-xl);
+  height: var(--openholm-size-avatar-xl);
+  font-size: var(--openholm-font-size-20);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Soft background + strong text pairs keep contrast in both themes. */
+.tone0 {
+  background: var(--openholm-color-accent-soft);
+  color: var(--openholm-color-accent);
+}
+
+.tone1 {
+  background: var(--openholm-color-review-bg);
+  color: var(--openholm-color-review);
+}
+
+.tone2 {
+  background: var(--openholm-color-scheduled-bg);
+  color: var(--openholm-color-scheduled);
+}
+
+.tone3 {
+  background: var(--openholm-color-published-bg);
+  color: var(--openholm-color-published);
+}
+
+.tone4 {
+  background: var(--openholm-color-changed-bg);
+  color: var(--openholm-color-changed);
+}
+
+.tone5 {
+  background: var(--openholm-color-warning-bg);
+  color: var(--openholm-color-warning);
+}

@@ -1,0 +1,84 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Split button: two halves of one primary control, a hairline between them. */
+.main {
+  border-radius: var(--openholm-radius-md) 0 0 var(--openholm-radius-md);
+}
+
+.wrap .chevron {
+  width: var(--openholm-size-control-md);
+  min-height: var(--openholm-size-control-md);
+  padding: 0;
+  border: 0;
+  border-left: var(--openholm-border-hairline) solid rgba(255, 255, 255, 0.2);
+  border-radius: 0 var(--openholm-radius-md) var(--openholm-radius-md) 0;
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+}
+
+.wrap .chevron:hover,
+.wrap .chevron[aria-expanded="true"] {
+  background: var(--openholm-color-ink-hover);
+  /* Outranks the menu trigger's hover colour (same specificity as the base rule). */
+  color: var(--openholm-color-on-ink);
+}
+
+/* Matches the disabled main half; still a working menu button. */
+.wrap .idle {
+  opacity: var(--openholm-opacity-disabled);
+}
+
+.wrap .idle:hover,
+.wrap .idle[aria-expanded="true"] {
+  opacity: 1;
+}
+
+:global([data-theme="dark"]) .wrap .chevron {
+  border-left-color: rgba(0, 0, 0, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global([data-theme="system"]) .wrap .chevron {
+    border-left-color: rgba(0, 0, 0, 0.25);
+  }
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + var(--openholm-space-4));
+  right: 0;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--openholm-space-16));
+  padding: var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The chevron beside the secondary "Scheduled …" main part. */
+.wrap .quiet {
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-left: 0;
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+}
+
+.wrap .quiet:hover,
+.wrap .quiet[aria-expanded="true"] {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}

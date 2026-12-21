@@ -1,0 +1,65 @@
+/* Combobox: the field's input with a chevron, the list as a menu under it. */
+.wrap {
+  position: relative;
+  display: block;
+}
+
+.input {
+  padding-right: var(--openholm-space-32);
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--openholm-space-12);
+  transform: translateY(-50%);
+  color: var(--openholm-color-text-3);
+  pointer-events: none;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--openholm-space-4));
+  left: 0;
+  right: 0;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: var(--openholm-space-6);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--openholm-size-control-md);
+  padding: 0 10px;
+  border-radius: var(--openholm-radius-md);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-size);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.active {
+  background: var(--openholm-color-hover);
+}
+
+.mark {
+  background: transparent;
+  color: var(--openholm-color-accent);
+  font-weight: 600;
+}
+
+.nothing {
+  margin: 0;
+  padding: 10px 10px 6px;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-small-size);
+}

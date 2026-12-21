@@ -1,0 +1,786 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { ApiError } from "../api/errors";
+import type { FieldErrors, Schema } from "../forms/SchemaForm";
+import { t } from "../i18n/t";
+import { PreviewFrame } from "../preview/PreviewFrame";
+import { ShareDialog, useOpenInTab } from "../preview/ShareDialog";
+import { Stage, usePreviewMode } from "../preview/Stage";
+import { useBlockActions } from "../preview/useBlockActions";
+import { NotFound } from "../shell/Placeholders";
+import { useShell } from "../shell/context";
+import { useLeaveGuard } from "../shell/useLeaveGuard";
+import { useTabUnsaved } from "../shell/tabs/unsaved";
+import { validZone } from "../forms/datetime";
+import { altSignature } from "../media/altSignature";
+import { refreshLibrary } from "../media/libraryApi";
+import { useMediaDrawer } from "../media/MediaDrawer";
+import { MediaScopeContext } from "../media/scope";
+import { useVocabularyTree, vocabOf } from "../taxonomy/api";
+import { TermParentPanel } from "../taxonomy/TermParentPanel";
+import { Button, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
+import { Canvas } from "./canvas/Canvas";
+import type { CanvasHandle } from "./canvas/Canvas";
+import { dropStalePlaceholders } from "./canvas/pendingUploads";
+import { useMovedToTrash } from "../trash/api";
+import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLive } from "./DeleteEntryDialog";
+import { DocHead } from "./DocHead";
+import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
+import type { BlockDef, Draft, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
+import { adoptIds, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
+import { EditorHeader } from "./EditorHeader";
+import styles from "./EntryEditor.module.css";
+import type { Base } from "./editorState";
+import { issueErrors, NEW_STATE, stateOf } from "./editorState";
+import { addressHead, addressWith, baseOf, isHome } from "./address";
+import { jumpTo } from "./jump";
+import { MenuPanel } from "./MenuPanel";
+import { SaveIndicator } from "./SaveIndicator";
+import { inSeo, SeoPanel } from "./SeoPanel";
+import { UnshownErrors, whereOf } from "./UnshownErrors";
+import { useAutosave } from "./useAutosave";
+import { useConflict } from "./useConflict";
+import { useLanguages } from "./useLanguages";
+import { usePanel } from "./usePanel";
+import { itemVars, labelText, listPathOf, pluralText } from "./labels";
+import { rememberRecent } from "../shell/palette/recent";
+import type { Entry } from "./useEntry";
+import { pillOf, useEntry, useEntryCalls } from "./useEntry";
+import { scheduleLabel, skippedText, timeErrorsOf } from "./schedule";
+import { ScheduleFailed, ScheduledNote } from "./ScheduleNotes";
+import type { ScheduleSubmit } from "./ScheduleSheet";
+import { ScheduleSheet } from "./ScheduleSheet";
+
+// Screen of /c/:type/:id and /c/:type/new.
+export function EntryEditor() {
+  const { type, id } = useParams();
+  const { manifest } = useShell();
+  const collection = type ? manifest.collections[type] : undefined;
+  if (!type || !collection) return <NotFound />;
+  return id === undefined ? <NewEntry type={type} /> : <ExistingEntry type={type} id={id} />;
+}
+
+function NewEntry({ type }: { type: string }) {
+  const { manifest } = useShell();
+  if (!manifest.collections[type]?.perms.create) return <InlineAlert tone="error">{t("editor.noCreate")}</InlineAlert>;
+  return <EditorBody type={type} />;
+}
+
+function Loading() {
+  return (
+    <div role="status" aria-label={t("ui.loading")} className={styles.loading}>
+      <Skeleton height={28} width="30%" />
+      <Skeleton height={36} />
+      <Skeleton height={120} />
+    </div>
+  );
+}
+
+function ExistingEntry({ type, id }: { type: string; id: string }) {
+  const { me, site, manifest } = useShell();
+  const toast = useToast();
+  const query = useEntry(site.id, type, id);
+  // Bumped after a reload so the editor starts again from the fresh entry.
+  const [generation, setGeneration] = useState(0);
+  // The palette lists the documents opened lately (empty query).
+  const loadedTitle = query.data ? query.data.title || t("list.untitled") : undefined;
+  const collection = manifest.collections[type];
+  useEffect(() => {
+    if (loadedTitle === undefined || !collection) return;
+    rememberRecent(me.id, site.id, { kind: "doc", label: loadedTitle, route: `/c/${type}/${id}`, sub: pluralText(collection) });
+  }, [me.id, site.id, type, id, loadedTitle, collection]);
+
+  if (query.isError && !query.data) {
+    const missing = query.error instanceof ApiError && query.error.status === 404;
+    return missing ? (
+      <NotFound />
+    ) : (
+      <InlineAlert tone="error" action={<Button size="sm" onClick={() => void query.refetch()}>{t("common.retry")}</Button>}>
+        {t("shell.loadFailed")}
+      </InlineAlert>
+    );
+  }
+  // Cached data from an earlier visit may be stale; an editor must start from what the server has now.
+  if (!query.data || !query.isFetchedAfterMount) return <Loading />;
+
+  // The entry as the server has it now, or null when the fetch failed.
+  async function latest(): Promise<Entry | null> {
+    const result = await query.refetch();
+    if (result.isSuccess) return result.data;
+    toast.push({ message: t("editor.reloadFailed"), tone: "error" });
+    return null;
+  }
+  async function reload() {
+    if (await latest()) setGeneration((g) => g + 1);
+  }
+  return <EditorBody key={`${id}:${generation}`} type={type} entry={query.data} reload={reload} latest={latest} />;
+}
+
+type Busy = "publish" | "unpublish" | "schedule" | "discard" | "delete" | "languages" | null;
+
+interface EditorBodyProps {
+  type: string;
+  // Missing for a page not created yet.
+  entry?: Entry;
+  // Refetches the entry and starts the editor again from it.
+  reload?: () => Promise<void>;
+  // Refetches the entry without touching what is being edited.
+  latest?: () => Promise<Entry | null>;
+}
+
+// A manifest without unavailable block types (one from before M6, a test fixture).
+const NO_BLOCKS: Record<string, UnavailableDef> = {};
+const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
+const NO_STARTERS: StarterDef[] = [];
+
+function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
+  const { me, site, manifest, lang } = useShell();
+  const collection = manifest.collections[type]!;
+  const { perms } = collection;
+  const defs = collection.blocks as Record<string, BlockDef>;
+  const unavailable = (collection.unavailableBlocks ?? NO_BLOCKS) as Record<string, UnavailableDef>;
+  const unsupported = (collection.unsupportedBlocks ?? NO_UNSUPPORTED) as Record<string, UnsupportedDef>;
+  // Labels of the locked block types (another theme's, or not rendered by this theme) for the error lists.
+  const locked = useMemo(() => ({ ...unavailable, ...unsupported }), [unavailable, unsupported]);
+  const starters = (collection.starters ?? NO_STARTERS) as StarterDef[];
+  // A type without a draft preview (manifest preview false) has no Split, Preview or preview link; one without blocks
+  // (hasBlocks false: terms, authors) no block canvas, and its saves send no blocks. A manifest from before these
+  // flags has both.
+  const hasPreview = (collection as { preview?: boolean }).preview !== false;
+  const hasBlocks = (collection as { hasBlocks?: boolean }).hasBlocks !== false;
+  const navigate = useNavigate();
+  const toast = useToast();
+  const calls = useEntryCalls(site.id, type);
+  const moved = useMovedToTrash(site.id);
+  const client = useQueryClient();
+  const confirm = useConfirm();
+  const isNew = entry === undefined;
+
+  // The page as saved, and the page the editor starts from: without the empty image blocks of an upload that never
+  // ended (the editor was left mid-upload), which the next autosave then removes from the saved page.
+  const [seeded] = useState(() => {
+    const saved = seedDraft(entry, defs);
+    const blocks = dropStalePlaceholders(saved.blocks);
+    return { saved, initial: blocks === saved.blocks ? saved : { ...saved, blocks } };
+  });
+  const initial = seeded.initial;
+  const [draft, setDraft] = useState<Draft>(initial);
+  const draftRef = useRef(draft);
+  const canvas = useRef<CanvasHandle>(null);
+  const [base, setBase] = useState<Base>(() => ({
+    ...(entry ? stateOf(entry, me.id) : NEW_STATE),
+    snapshot: snapshotOf(seeded.saved),
+  }));
+  // The saves read the newest base, not the one their render saw.
+  const baseRef = useRef(base);
+  const commit = (next: Base) => {
+    baseRef.current = next;
+    setBase(next);
+  };
+  // A new page takes its address from the title until the author types one.
+  const slugTouched = useRef(!isNew);
+  const [serverErrors, setServerErrors] = useState<FieldErrors>(() => issueErrors(entry));
+  const [clientErrors, setClientErrors] = useState<FieldErrors>({});
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState<Busy>(null);
+  const conflicts = useConflict(reload, latest, (fresh) => {
+    // My draft stays; the version, the state and the saved draft to compare with are theirs, so the save
+    // sends mine whenever it differs from what the server has now.
+    commit({ ...stateOf(fresh, me.id), slug: baseRef.current.slug, snapshot: snapshotOf(seedDraft(fresh, defs)) });
+    autosave.resume();
+    void autosave.flush();
+  });
+  const [scrollTick, setScrollTick] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  // The delete dialog of a document in more than one language.
+  const [askDelete, setAskDelete] = useState(false);
+  // The Schedule sheet, and the Publish menu's note popover (opened by the failed banner's Review and publish…).
+  const [scheduling, setScheduling] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const view = usePreviewMode(canvas);
+  const panel = usePanel(view.mode);
+  // A term of a vocabulary: its list is /t/:type; in a tree, the panel shows its Parent and a delete tells where its
+  // children go.
+  const taxonomy = collection.kind === "taxonomy";
+  const listPath = listPathOf(type, collection);
+  const termTree = useVocabularyTree(site.id, vocabOf(type), entry?.locale ?? "", "", taxonomy && !isNew);
+  const treeTerm = taxonomy && entry !== undefined && termTree.data?.vocabulary.tree === true;
+  const subterms = treeTerm ? (termTree.data?.terms.find((x) => x.doc === entry?.docId)?.children ?? 0) : 0;
+  const onBlockAction = useBlockActions(canvas, view.inCanvas, confirm);
+  const openInTab = useOpenInTab(type, entry?.id ?? "");
+  const root = useRef<HTMLDivElement>(null);
+  const listed = useRef<HTMLDivElement>(null);
+  // The publish, unpublish or discard in flight: a save waits for it, then reads the version it returned.
+  const operation = useRef<Promise<unknown> | null>(null);
+  // A new page once its POST answered: later saves go to it (one page per editor), `sent` the last draft it holds.
+  const created = useRef<{ id: string; version: string; sent: Draft } | null>(null);
+
+  const dirty = snapshotOf(draft) !== base.snapshot;
+  const autosave = useAutosave({
+    save: persist,
+    auto: !isNew,
+    hasWork: () => !readOnly && (isNew || snapshotOf(draftRef.current) !== baseRef.current.snapshot),
+  });
+  // A stale upload placeholder left out of the start draft is a change to save, though nothing was typed.
+  useEffect(() => {
+    if (!isNew && snapshotOf(initial) !== base.snapshot) autosave.touch();
+    // Once, on opening the page.
+  }, []);
+  // A new page is not saved by itself, so its edits count from the first keystroke. A save that is only waiting
+  // goes out on leaving instead of asking.
+  const waiting = !isNew && (autosave.state === "pending" || autosave.state === "saving");
+  const guard = useLeaveGuard(isNew ? dirty : autosave.unsaved, () => (waiting ? saveAll() : null));
+  // The document's tab shows ● while this work is not saved (or its save failed).
+  useTabUnsaved(isNew ? dirty : autosave.unsaved);
+  const errors: FieldErrors = { ...clientErrors, ...serverErrors };
+  // Every error no field shows (text blocks, locked blocks, properties no form renders) is listed above the canvas.
+  const unshown = unshownPointers(errors, draft, collection.fields, defs);
+
+  const slugFixed = !isNew && collection.fixedSlugs.includes(base.slug);
+  const live = base.status === "published";
+  // A member limited to some languages reads the others but never changes them (no fields, no autosave).
+  const editLocales = manifest.site.editLocales ?? [];
+  const outOfScope = !isNew && editLocales.length > 0 && base.locale !== "" && !editLocales.includes(base.locale);
+  const canEdit = !outOfScope && (isNew ? perms.create : perms.edit || (perms.editOwn && entry.createdBy === me.id));
+  const readOnly = !canEdit;
+  // A translation never sends its shared fields: they belong to the default language's row, and the
+  // panel shows them locked with a link to that row.
+  const defaultLocale = manifest.site.defaultLocale;
+  const translation = !isNew && base.locale !== "" && base.locale !== defaultLocale;
+  const sharedKeys = useMemo(() => sharedFields(collection.fields), [collection.fields]);
+  // A new document is made in the working language (top bar), except of a type with shared fields: the content module
+  // keeps those on the default-language row only, so such a document starts there (owner, 2026-12-13).
+  const createLocale = isNew && sharedKeys.length > 0 ? defaultLocale : lang;
+  const unshared = translation ? sharedKeys : [];
+  const defaultRow = base.languages.find((l) => l.locale === defaultLocale && l.id !== "");
+  const shared = translation && sharedKeys.length > 0 ? { locale: defaultLocale, href: defaultRow ? `/c/${type}/${defaultRow.id}` : undefined } : undefined;
+  const drawer = useMediaDrawer((files) => canvas.current?.insertMedia(files), !readOnly);
+
+  // Only the address blocks an existing page's save: anything else the server stores and reports as issues.
+  const blocking = (found: FieldErrors): FieldErrors => {
+    if (isNew) return found;
+    const slug = found["/slug"];
+    return slug === undefined ? {} : { "/slug": slug };
+  };
+
+  // ---- Edits ----
+  function edit(change: (d: Draft) => Draft) {
+    const before = draftRef.current;
+    const next = change(before);
+    draftRef.current = next;
+    setDraft(next);
+    // Errors follow their block when blocks move; an edit drops only the errors of what it changed.
+    setServerErrors((e) => pruneErrors(e, before, next));
+    if (attempted) setClientErrors(blocking(validateDraft(next, collection.fields, defs, slugFixed)));
+    // Taking the server's block ids is not an edit.
+    if (!isNew && snapshotOf(next) !== baseRef.current.snapshot) autosave.touch();
+  }
+
+  function setFields(value: unknown) {
+    const fields = isObject(value) ? value : {};
+    edit((d) => {
+      const title = fields[collection.titleField];
+      const slug = slugTouched.current ? d.slug : slugify(typeof title === "string" ? title : "");
+      return { ...d, fields, slug };
+    });
+  }
+
+  function setSlug(slug: string) {
+    slugTouched.current = true;
+    edit((d) => ({ ...d, slug }));
+  }
+
+  const setBlocks = (blocks: unknown[]) => edit((d) => ({ ...d, blocks }));
+
+  // ---- Saving ----
+  // Shows what an API failure means on screen. `quiet` leaves the generic toast to the save indicator.
+  function fail(err: unknown, quiet = false) {
+    if (err instanceof ApiError) {
+      if (err.status === 409 && err.code === "conflict" && !isNew) {
+        conflicts.set({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
+        autosave.stop();
+        return;
+      }
+      if (err.status === 422) {
+        const found: FieldErrors = {};
+        for (const e of err.problem?.errors ?? []) {
+          if (e.location && !(e.location in found)) found[e.location] = e.message ?? t("forms.error.invalid");
+        }
+        if (Object.keys(found).length > 0) {
+          setServerErrors(found);
+          if (isNew) showErrors(found);
+          return;
+        }
+      }
+      if (err.status === 403) {
+        toast.push({ message: t("editor.forbidden"), tone: "error" });
+        return;
+      }
+    }
+    if (!quiet) toast.push({ message: t("editor.saveFailed"), tone: "error" });
+  }
+
+  // One save of the newest draft with the newest version. The autosave hook calls it one at a time.
+  async function persist() {
+    if (readOnly) return;
+    await operation.current?.catch(() => undefined);
+    const sent = draftRef.current;
+    if (!isNew && snapshotOf(sent) === baseRef.current.snapshot) return;
+    const found = blocking(validateDraft(sent, collection.fields, defs, slugFixed));
+    setAttempted(true);
+    setClientErrors(found);
+    if (Object.keys(found).length > 0) {
+      if (isNew) showErrors(found);
+      throw new Error("invalid draft");
+    }
+    try {
+      if (isNew) {
+        let made = created.current;
+        const first = made === null;
+        if (made === null) {
+          const entry = await calls.create(payloadOf(sent, hasBlocks), createLocale);
+          made = created.current = { id: entry.id, version: entry.version, sent };
+        }
+        // What was typed while the page was being created goes to it before its editor opens.
+        const next = draftRef.current;
+        if (next !== made.sent) {
+          const saved = await calls.update(made.id, payloadOf(next, hasBlocks), made.version);
+          made = created.current = { id: made.id, version: saved.version, sent: next };
+        } else if (!first) {
+          return;
+        }
+        // The editor of the new address replaces this one; nothing is unsaved any more.
+        guard.skip.current = true;
+        if (first) toast.push({ message: t("editor.created", itemVars(collection)), tone: "success" });
+        void navigate(`/c/${type}/${made.id}`, { replace: true });
+        return;
+      }
+      const altsBefore = altSignature(JSON.parse(baseRef.current.snapshot));
+      const saved = await calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), baseRef.current.version);
+      // A filled alt (or another file) moves the library's Missing alt numbers and the menu's badge.
+      if (altSignature(payloadOf(sent)) !== altsBefore) void refreshLibrary(client, site.id);
+      // Block ids the server gave are kept, so the next save sends the same blocks.
+      const kept = { ...sent, blocks: adoptIds(sent.blocks, saved.blocks) };
+      commit({ ...stateOf(saved, me.id), snapshot: snapshotOf(kept) });
+      // Only when nothing changed meanwhile; otherwise the queued save brings the newer answer.
+      if (draftRef.current === sent) {
+        canvas.current?.adoptIds(kept.blocks);
+        setServerErrors(issueErrors(saved));
+        setClientErrors({});
+        setAttempted(false);
+      }
+    } catch (err) {
+      fail(err, true);
+      throw err;
+    }
+  }
+
+  // Saves until nothing is left (an edit typed while a save was out goes too); false when a save failed.
+  async function saveAll(): Promise<boolean> {
+    for (let i = 0; i < 3; i++) {
+      if (!(await autosave.flush())) return false;
+      if (snapshotOf(draftRef.current) === baseRef.current.snapshot) return true;
+    }
+    return false;
+  }
+
+  // ---- Publishing ----
+  // Runs one call that changes the entry's state, after the pending edits are saved.
+  async function run(kind: Exclude<Busy, null>, call: () => Promise<void>) {
+    if (busy || isNew) return;
+    setBusy(kind);
+    try {
+      if (kind !== "discard" && kind !== "delete") {
+        if (!(await autosave.flush())) {
+          toast.push({ message: t("editor.notDone"), tone: "error" });
+          return;
+        }
+      } else {
+        await autosave.settle();
+      }
+      const pending = call();
+      operation.current = pending;
+      try {
+        await pending;
+      } finally {
+        operation.current = null;
+      }
+    } catch (err) {
+      fail(err);
+      // settle() dropped the wait for pending edits: schedule them again (a conflict keeps autosave stopped).
+      if (!isNew && snapshotOf(draftRef.current) !== baseRef.current.snapshot) autosave.touch();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // The answer of a publish or unpublish: the draft itself is unchanged.
+  const applied = (changed: Entry) => commit({ ...stateOf(changed, me.id), snapshot: baseRef.current.snapshot });
+
+  const publish = (note: string | undefined) =>
+    run("publish", async () => {
+      applied(await calls.publish(entry!.id, baseRef.current.version, note));
+      setServerErrors({});
+      toast.push({ message: t("editor.published", itemVars(collection)), tone: "success" });
+    });
+
+  const unpublish = () =>
+    run("unpublish", async () => {
+      applied(await calls.unpublish(entry!.id, baseRef.current.version));
+      toast.push({ message: t("editor.unpublished", itemVars(collection)), tone: "success" });
+    });
+
+  // The sheet's times, after the pending edits are saved (the server checks the saved draft). The sheet closes once
+  // the schedule is set, and on a 422 about the draft: its problems then show on the fields, as a publish's do. A 422
+  // about the times themselves goes back to the sheet, which shows it on those fields and keeps them.
+  async function schedule(req: ScheduleSubmit) {
+    let refused: unknown = null;
+    await run("schedule", async () => {
+      try {
+        const res = await calls.schedule(entry!.id, req);
+        const own = res.entries.find((e) => e.id === entry!.id) ?? res.entries[0];
+        if (own) applied(own);
+        setScheduling(false);
+        const when = req.publishAt ?? req.unpublishAt;
+        const done = when ? t(req.publishAt ? "schedule.done" : "schedule.doneUnpublish", { when: scheduleLabel(when, zone) }) : "";
+        const skipped = res.skipped.length > 0 ? t("schedule.skipped", { items: skippedText(res.skipped) }) : "";
+        toast.push({ message: [done, skipped].filter(Boolean).join("; "), tone: skipped ? "error" : "success" });
+      } catch (err) {
+        if (timeErrorsOf(err)) {
+          refused = err;
+          return;
+        }
+        if (err instanceof ApiError && err.status === 422) setScheduling(false);
+        throw err;
+      }
+    });
+    if (refused) throw refused;
+  }
+
+  // Cancel schedule drops everything pending; Dismiss drops the failed run's row.
+  const unschedule = (actions: ("publish" | "unpublish")[], message?: string) =>
+    run("schedule", async () => {
+      for (const action of actions) applied(await calls.unschedule(entry!.id, action));
+      if (message) toast.push({ message, tone: "success" });
+    });
+
+  async function discardChanges() {
+    const ok = await confirm.confirm({
+      title: t("editor.discardChangesTitle"),
+      message: t("editor.discardChangesBody"),
+      confirmLabel: t("editor.discardChanges"),
+      destructive: true,
+    });
+    if (!ok) return;
+    await run("discard", async () => {
+      await calls.discard(entry!.id, baseRef.current.version);
+      toast.push({ message: t("editor.discarded"), tone: "success" });
+      // The draft is the live copy now: start again from it.
+      await reload?.();
+    });
+  }
+
+  async function deletePage() {
+    if (existingLanguages(entry!).length > 1) {
+      setAskDelete(true);
+      return;
+    }
+    if (needsConfirm(entry!) || subterms > 0) {
+      const ok = await confirm.confirm({
+        title: t("delete.title", { title: crumbTitle }),
+        message: subterms > 0 ? `${t("delete.body")} ${liftText(subterms, collection)}` : t("delete.body"),
+        confirmLabel: t("delete.confirm"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    await removePage(false);
+  }
+
+  // all: every language of the document. The toast with Undo outlives the editor.
+  async function removePage(all: boolean) {
+    const title = crumbTitle;
+    const live = trashesLive(entry!, all);
+    await run("delete", async () => {
+      const trashId = await calls.remove(entry!.id, baseRef.current.version, all);
+      // Nothing is unsaved in a page that is gone.
+      guard.skip.current = true;
+      moved({ type, trashId, title, live });
+      // Its tab goes too (the languages' tabs as well when all of them went).
+      const gone = [entry!.id, ...(all ? (entry!.languages ?? []).map((l) => l.id).filter((id) => id !== "") : [])];
+      void navigate(listPath, { replace: true, state: { closeTabs: gone.map((id) => `${type}:${id}`) } });
+    });
+  }
+
+  // SEO fields sit in a collapsed section: it opens (More with it, on an error there) before the scroll or jump.
+  function showErrors(found: FieldErrors) {
+    if (Object.keys(found).some(inSeo)) panel.show("seo");
+    setScrollTick((n) => n + 1);
+  }
+  function goTo(pointer: string) {
+    const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas);
+    if (!inSeo(pointer)) return jump();
+    panel.show("seo");
+    setTimeout(jump, 0);
+  }
+
+  // Scroll to the first marked field once the errors are on screen, or to the list when no field shows one.
+  useEffect(() => {
+    if (scrollTick === 0) return;
+    const field = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target = field ?? listed.current;
+    target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    field?.focus({ preventScroll: true });
+  }, [scrollTick]);
+
+  // The address the server gives now (a move of a term changes its nested address); the draft stays as it is.
+  async function readAddress() {
+    const fresh = await latest?.();
+    if (fresh) commit({ ...baseRef.current, address: fresh.address });
+  }
+
+  // ---- View ----
+  const titleValue = draft.fields[collection.titleField];
+  const crumbTitle = (typeof titleValue === "string" && titleValue) || (isNew ? labelText(collection, "new", "editor.newTitle") : t("list.untitled"));
+  const doc = docFields(collection.fields as Schema, collection.titleField, collection.descriptionField);
+  const issues = !isNew && perms.publish ? base.issues : undefined;
+  const warnings = !isNew && perms.publish ? base.warnings : undefined;
+  const may = (ok: boolean, run: () => void) => (ok ? run : undefined);
+  // The address as the public site has it: the server's for the saved slug (its language prefix, the type's rule, a
+  // category's parents), with the slug being typed in place of the saved one; a new entry's from the type's base.
+  const addressSrc = { address: isNew ? undefined : base.address, savedSlug: base.slug, locale: base.locale || defaultLocale, defaultLocale, urlMode: manifest.site.urlMode, base: baseOf(collection) };
+  const address = addressWith(addressSrc, draft.slug);
+  const menus = manifest.permissions.includes("menus.edit") && (manifest.menuSlots ?? []).length > 0;
+  // Times show in the site's zone. A pending publish turns the pill to Scheduled and the main part to its time.
+  const zone = validZone(manifest.site.timeZone);
+  const pending = base.schedule;
+  const pendingActions = [...(pending?.publishAt ? ["publish" as const] : []), ...(pending?.unpublishAt ? ["unpublish" as const] : [])];
+  const publishDisabled = base.issues.length > 0 || (busy !== null && busy !== "publish") || conflicts.conflict !== null || (live && !base.differs && !dirty);
+  // A live page with nothing new schedules only its unpublish.
+  const showPublish = !(live && !base.differs && !dirty);
+  const existing = base.languages.filter((l) => l.id !== "" && l.status !== "missing");
+  // A problem's line in the Schedule sheet names where it is, as the publish checklist does.
+  const whereText = (pointer: string, message: string) => {
+    const where = whereOf(pointer, draft.blocks, defs, locked);
+    return where ? `${where}: ${message}` : message;
+  };
+  function reviewFailed() {
+    if (base.issues.length > 0) panel.show("checklist");
+    else setNoting(true);
+  }
+  const langs = useLanguages({
+    type,
+    entryId: entry?.id,
+    title: crumbTitle,
+    base,
+    dirty,
+    canEdit,
+    panel,
+    act: (call) => run("languages", call),
+    version: () => baseRef.current.version,
+    applied,
+    refresh: async () => {
+      const fresh = await latest?.();
+      if (fresh) commit({ ...baseRef.current, languages: fresh.languages ?? [] });
+    },
+  });
+
+  const column = (
+    <>
+      <DocHead
+        host={site.host}
+        address={address}
+        live={live}
+        fields={draft.fields}
+        titleField={collection.titleField}
+        kind={labelText(collection, "singular", "editor.kind")}
+        lead={doc.lead}
+        onFields={setFields}
+        errors={errors}
+        readOnly={readOnly}
+        compact={view.mode === "split"}
+      />
+      {unshown.length > 0 && <UnshownErrors ref={listed} pointers={unshown} errors={errors} blocks={draft.blocks} defs={defs} unavailable={locked} />}
+      {hasBlocks && (
+        <section aria-label={t("editor.blocks")}>
+          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} />
+        </section>
+      )}
+    </>
+  );
+  const side = panel.open ? (
+    <DocPanel
+      type={type}
+      entryId={entry?.id}
+      restSchema={doc.rest}
+      fields={draft.fields}
+      onFields={setFields}
+      slug={draft.slug}
+      slugPrefix={addressHead(addressSrc) ?? "/"}
+      onSlug={setSlug}
+      errors={errors}
+      readOnly={readOnly}
+      shared={shared}
+      slugFixed={slugFixed}
+      liveSlug={live ? (base.liveSlug ?? base.slug) : undefined}
+      history={base}
+      issues={issues}
+      warnings={warnings}
+      whereOf={(pointer) => whereOf(pointer, draft.blocks, defs, locked)}
+      onJump={goTo}
+      state={panel}
+    >
+      {treeTerm && entry && <TermParentPanel type={type} doc={entry.docId} locale={entry.locale} state={panel} onMoved={() => void readAddress()} />}
+      {doc.seo && (
+        <SeoPanel
+          schema={doc.seo}
+          fields={draft.fields}
+          onFields={setFields}
+          titleField={collection.titleField}
+          meta={doc.meta}
+          blocks={draft.blocks}
+          defs={defs}
+          address={address ?? ""}
+          home={isHome(draft.slug)}
+          errors={errors}
+          readOnly={readOnly}
+          state={panel}
+        />
+      )}
+      {langs.section}
+      {menus && entry && <MenuPanel type={type} entryId={entry.id} locale={base.locale} title={crumbTitle} state={panel} />}
+    </DocPanel>
+  ) : (
+    <DocRail
+      entryId={entry?.id}
+      issues={issues}
+      seo={doc.seo !== null}
+      translations={Boolean(langs.section)}
+      cover={coverField(doc.rest) ? { pid: coverPid(draft.fields) } : undefined}
+      onOpen={panel.show}
+    />
+  );
+
+  // Media fields and drops work in the entry's language.
+  const mediaLocale = base.locale || manifest.site.defaultLocale;
+  const kindLabel = labelText(collection, "singular", "editor.kind");
+  const docId = entry?.docId;
+  const mediaScope = useMemo(() => ({ locale: mediaLocale, doc: { title: crumbTitle, type: kindLabel, id: docId } }), [mediaLocale, crumbTitle, kindLabel, docId]);
+
+  return (
+    <MediaScopeContext value={mediaScope}>
+    <div ref={root} className={styles.page}>
+      <EditorHeader
+        collection={{ label: collection.label, to: listPath }}
+        title={crumbTitle}
+        status={isNew ? undefined : pending?.publishAt ? "scheduled" : pillOf({ status: base.status, changed: base.differs || dirty })}
+        badge={langs.badge}
+        indicator={!isNew && <SaveIndicator state={autosave.state} savedAt={autosave.savedAt} onRetry={() => void autosave.flush()} />}
+        languages={langs.chips}
+        sideBySide={translation && base.sourceLocale !== "" && entry ? `/c/${type}/${entry.id}/translate` : undefined}
+        mode={isNew || !hasPreview ? undefined : { value: view.mode, onChange: view.setMode }}
+        media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
+        onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
+        publish={
+          isNew || !perms.publish || outOfScope
+            ? undefined
+            : {
+                label: live ? t("editor.publishChanges") : t("editor.publish"),
+                disabled: publishDisabled,
+                loading: busy === "publish" || busy === "schedule",
+                onPublish: (note) => void publish(note),
+                onUnpublish: may(live, () => void unpublish()),
+                scheduled: pending?.publishAt ? scheduleLabel(pending.publishAt, zone) : undefined,
+                onSchedule: may(conflicts.conflict === null, () => setScheduling(true)),
+                onCancelSchedule: may(pendingActions.length > 0, () => void unschedule(pendingActions, t("schedule.cancelled"))),
+                noting,
+                onNotingChange: setNoting,
+              }
+        }
+        save={isNew && !readOnly ? { loading: autosave.state === "saving", onSave: () => void autosave.flush() } : undefined}
+        actions={
+          isNew
+            ? {}
+            : {
+                onShare: may(canEdit && hasPreview, () => setSharing(true)),
+                onHistory: () => void navigate(`/c/${type}/${entry.id}/history`),
+                onDiscard: may(live && canEdit && (base.differs || dirty), () => void discardChanges()),
+                onDelete: may(perms.delete && (!live || perms.publish) && !slugFixed && !outOfScope, () => void deletePage()),
+              }
+        }
+      />
+      {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
+      {conflicts.banner}
+      {!isNew && perms.publish && pending?.failed && (
+        <ScheduleFailed failed={pending.failed} zone={zone} busy={busy === "schedule"} onReview={reviewFailed} onDismiss={() => void unschedule([pending.failed!.action])} />
+      )}
+      {langs.banner}
+      {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
+      {isNew && createLocale !== lang && (
+        <InlineAlert tone="info">{t("editor.newInDefault", { locale: createLocale, lang, items: pluralText(collection).toLowerCase() })}</InlineAlert>
+      )}
+      <Stage
+        type={type}
+        mode={view.mode}
+        editor={column}
+        panel={langs.review ?? side}
+        drawer={drawer.element}
+        preview={
+          !isNew &&
+          hasPreview && (
+            <PreviewFrame
+              type={type}
+              entryId={entry.id}
+              address={address ?? ""}
+              savedAt={autosave.savedAt}
+              highlight={view.selected === null ? null : { block: view.selected, label: labelOfBlock(draft.blocks, view.selected, defs) }}
+              onSelect={view.selectFromPreview}
+              onAction={readOnly ? undefined : onBlockAction}
+              full={view.mode === "preview"}
+              onBack={() => view.setMode("edit")}
+              onShare={canEdit ? () => setSharing(true) : undefined}
+            />
+          )
+        }
+      />
+      {!isNew && hasPreview && <ShareDialog open={sharing} onClose={() => setSharing(false)} type={type} entryId={entry.id} title={crumbTitle} />}
+      {scheduling && entry && (
+        <ScheduleSheet
+          title={crumbTitle}
+          problems={showPublish && base.issues.length > 0 ? [{ id: entry.id, title: crumbTitle, issues: base.issues.map((issue) => ({ ...issue, message: whereText(issue.pointer, issue.message) })) }] : []}
+          ready={showPublish && base.issues.length > 0 ? 0 : 1}
+          showPublish={showPublish}
+          languagesChoice={existing.length > 1}
+          locale={base.locale}
+          languageCount={existing.length}
+          zone={zone}
+          address={address ? `${site.host}${address}` : undefined}
+          current={pending ?? undefined}
+          onSubmit={schedule}
+          onClose={() => setScheduling(false)}
+          onFix={(_, pointer) => {
+            setScheduling(false);
+            goTo(pointer);
+          }}
+        />
+      )}
+      {langs.dialog}
+      {confirm.dialog}
+      {askDelete && entry && (
+        <DeleteEntryDialog
+          entry={entry}
+          title={crumbTitle}
+          lift={subterms > 0 ? liftText(subterms, collection) : ""}
+          onClose={() => setAskDelete(false)}
+          onDelete={async (all) => {
+            setAskDelete(false);
+            await removePage(all);
+          }}
+        />
+      )}
+      {guard.dialog}
+    </div>
+    </MediaScopeContext>
+  );
+}

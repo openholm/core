@@ -1,0 +1,182 @@
+import { Lock } from "lucide-react";
+import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { SchemaForm } from "../forms/SchemaForm";
+import type { FieldErrors, Schema } from "../forms/SchemaForm";
+import { t } from "../i18n/t";
+import type { MenuItem } from "../ui";
+import { Button, Menu } from "../ui";
+import { useFormNames } from "../forms-builder/api";
+import { MediaLine } from "../media/MediaField";
+import { useMediaScope } from "../media/scope";
+import type { FieldRow, RowValue } from "./canvas/fieldRows";
+import styles from "./BlockCard.module.css";
+
+export interface BlockCardProps {
+  // Block name shown in the header and in button labels.
+  label: string;
+  // The block type's icon (blockIcon), in the box at the left.
+  icon: ReactNode;
+  // Undefined for a block type this build does not know: the card is locked.
+  schema?: Schema;
+  data: unknown;
+  // One line shown while the card is closed.
+  summary: ReactNode;
+  // Undefined when the card has nothing to open (a locked block, a block without fields).
+  open?: boolean;
+  onToggle: () => void;
+  errors: FieldErrors;
+  // Where the block's data lives in the entry, e.g. /blocks/2/data.
+  pointer: string;
+  invalid: boolean;
+  selected: boolean;
+  // A word after the name, e.g. "Selected in preview".
+  note?: string;
+  readOnly: boolean;
+  // The ⋯ block menu; undefined: no menu (read-only, or nothing to do).
+  menu?: MenuItem[];
+  onChange: (data: unknown) => void;
+  // The field rows under the closed card (Edit mode); undefined: none.
+  rows?: FieldRow[];
+}
+
+// Controls the form puts focus on when a row names no control of its own.
+const FOCUSABLE = "input, textarea, select, button, [contenteditable='true'], [tabindex]:not([tabindex='-1'])";
+
+function FormName({ id }: { id: number }) {
+  const scope = useMediaScope();
+  return scope ? <FormNameOf site={scope.site} id={id} /> : <>{id}</>;
+}
+
+function FormNameOf({ site, id }: { site: number; id: number }) {
+  const names = useFormNames(site);
+  return <>{names.data?.find((f) => f.id === id)?.name ?? id}</>;
+}
+
+// The row's value; its id describes the row's button, whose name is «Edit <field> in <block>».
+function RowText({ id, value }: { id: string; value: RowValue }) {
+  switch (value.kind) {
+    case "text":
+      return <span id={id} className={styles.rowValue}>{value.text}</span>;
+    case "default":
+      return (
+        <span id={id} className={styles.rowValue}>
+          {value.text} <span className={styles.rowMore}>{t("editor.rows.defaultMark")}</span>
+        </span>
+      );
+    case "empty":
+      return <span id={id} className={`${styles.rowValue} ${styles.rowEmpty}`}>{t(value.required ? "editor.rows.emptyRequired" : "editor.rows.emptyOptional")}</span>;
+    case "more":
+      return <span id={id} className={`${styles.rowValue} ${styles.rowMore}`}>{t("editor.rows.more", { n: value.count })}</span>;
+    case "media":
+      return (
+        <span id={id} className={styles.rowValue}>
+          <MediaLine pid={value.pid} alt={value.alt} />
+        </span>
+      );
+    case "form":
+      return (
+        <span id={id} className={styles.rowValue}>
+          <FormName id={value.id} />
+        </span>
+      );
+  }
+}
+
+// A structured block inside the canvas: icon, name and summary line, ⋯ menu; a click
+// opens the block's schema form inline, Collapse closes it.
+export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows }: BlockCardProps) {
+  const locked = schema === undefined;
+  const expandable = open !== undefined;
+  const hasSummary = summary !== "" && summary !== null && summary !== undefined;
+  const body = useRef<HTMLDivElement>(null);
+  const rowId = useId();
+  // The field a row asked for, focused once the form is on screen.
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || target === null) return;
+    const root = body.current;
+    setTarget(null);
+    if (!root) return;
+    const marked = [...root.querySelectorAll<HTMLElement>("[data-pointer]")];
+    const el =
+      marked.find((e) => e.dataset["pointer"] === target) ?? marked.find((e) => e.dataset["pointer"]?.startsWith(`${target}/`)) ?? root.querySelector<HTMLElement>(FOCUSABLE);
+    el?.focus();
+    el?.scrollIntoView?.({ block: "center" });
+  }, [open, target]);
+  const card = (
+    <div className={`${styles.card} ${locked ? styles.locked : ""} ${selected ? styles.selected : ""} ${invalid ? styles.invalid : ""}`}>
+      <div className={styles.header} onClick={() => expandable && !open && onToggle()}>
+        <span className={styles.icon}>{locked ? <Lock size={16} aria-hidden="true" /> : icon}</span>
+        <div className={styles.text}>
+          <div className={styles.line}>
+            <span className={styles.name}>{label}</span>
+            {note && <span className={styles.marked}>{note}</span>}
+            {locked && <span className={styles.note}>{t("editor.blockUnavailable")}</span>}
+          </div>
+          {!open && (hasSummary || (readOnly && !locked)) && (
+            <div className={styles.summary}>
+              {summary}
+              {readOnly && !locked && (
+                <span className={styles.viewOnly}>
+                  {hasSummary ? " · " : ""}
+                  {t("editor.card.viewOnly")}
+                  <Lock size={12} aria-hidden="true" />
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        {expandable && open && (
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={true}
+            aria-label={t("editor.card.collapse", { block: label })}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+          >
+            {t("editor.card.collapseShort")}
+          </Button>
+        )}
+        {menu && menu.length > 0 && (
+          <span className={styles.menu} onClick={(e) => e.stopPropagation()}>
+            <Menu label={t("editor.card.menu")} items={menu} />
+          </span>
+        )}
+      </div>
+      {open && schema && (
+        <div ref={body} className={styles.body}>
+          <SchemaForm schema={schema} value={data} onChange={onChange} errors={errors} pointer={pointer} readOnly={readOnly} />
+        </div>
+      )}
+    </div>
+  );
+  if (open !== false || !rows || rows.length === 0) return card;
+  return (
+    <>
+      {card}
+      <div className={styles.rows}>
+        {rows.map((row, i) => (
+          <button
+            key={row.key}
+            type="button"
+            className={styles.row}
+            aria-label={t("editor.rows.edit", { field: row.value.kind === "more" ? row.value.list : row.label, block: label })}
+            aria-describedby={`${rowId}-${i}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setTarget(`${pointer}${row.pointer}`);
+              onToggle();
+            }}
+          >
+            <span className={styles.rowLabel}>{row.label}</span>
+            <RowText id={`${rowId}-${i}`} value={row.value} />
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

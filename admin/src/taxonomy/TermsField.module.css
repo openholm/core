@@ -1,0 +1,300 @@
+/* "x-openholm-widget": "terms": a tag input (chips and the text input share one control box), a combobox list while
+   typing, and the tree panel when opened. */
+.wrap {
+  position: relative;
+}
+
+.box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  min-height: var(--openholm-size-control-lg);
+  padding: var(--openholm-space-4);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  cursor: text;
+  transition: border-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+/* Without chips the input keeps the wider left padding of the empty state. */
+.empty {
+  padding-left: 10px;
+}
+
+.box:hover {
+  border-color: var(--openholm-color-text-2);
+}
+
+.box:focus-within {
+  border-color: var(--openholm-color-focus);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.invalid,
+.invalid:hover,
+.invalid:focus-within {
+  border-color: var(--openholm-color-error);
+}
+
+.invalid:focus-within {
+  box-shadow: 0 0 0 3px var(--openholm-color-error-bg);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  height: 26px;
+  padding: 0 var(--openholm-space-4) 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  white-space: nowrap;
+}
+
+/* The parent path before a tree term's title: muted, as in the mockup. */
+.path {
+  color: var(--openholm-color-text-3);
+  font-weight: var(--openholm-type-small-weight);
+}
+
+/* A draft term: views skip it until it is published. */
+.draft {
+  margin-left: var(--openholm-space-2);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-micro-size);
+  font-weight: var(--openholm-type-micro-weight);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--openholm-color-text);
+  background: var(--openholm-color-hover);
+}
+
+.remove:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.input {
+  flex: 1;
+  min-width: 96px;
+  padding: 0 var(--openholm-space-4);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+}
+
+.input::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+.chevron {
+  flex: none;
+  margin-right: var(--openholm-space-6);
+  color: var(--openholm-color-text-3);
+}
+
+/* The menu under the field. */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--openholm-space-4));
+  left: 0;
+  right: 0;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--openholm-space-6);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.option,
+.row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: var(--openholm-size-control-md);
+  padding: 0 10px;
+  border-radius: var(--openholm-radius-md);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-size);
+  white-space: nowrap;
+}
+
+.option {
+  cursor: pointer;
+}
+
+.row {
+  gap: var(--openholm-space-4);
+  padding-right: 10px;
+}
+
+.active {
+  background: var(--openholm-color-hover);
+}
+
+/* The Create / Clear row after matches: a separator above it. */
+.sep {
+  position: relative;
+  margin-top: 13px;
+}
+
+.sep::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  background: var(--openholm-color-line);
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.where {
+  color: var(--openholm-color-text-3);
+}
+
+.mark {
+  background: transparent;
+  color: var(--openholm-color-accent);
+  font-weight: 600;
+}
+
+.check {
+  flex: none;
+  margin-left: auto;
+  color: var(--openholm-color-accent);
+}
+
+.count {
+  margin-left: auto;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+}
+
+.check + .count {
+  margin-left: 0;
+}
+
+.twig {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+}
+
+button.twig {
+  cursor: pointer;
+}
+
+button.twig:hover {
+  color: var(--openholm-color-text);
+  background: var(--openholm-color-hover);
+}
+
+.nothing {
+  margin: 0;
+  padding: 10px 10px 6px;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-small-size);
+  white-space: normal;
+}
+
+/* Max 1: the chosen term in the control, as in a combobox. */
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+  padding-left: var(--openholm-space-6);
+  font-size: var(--openholm-type-body-size);
+  white-space: nowrap;
+}
+
+/* Max 1: a radio mark; the native radio sits under it, invisible. */
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.native {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--openholm-color-line-ctl);
+  border-radius: 50%;
+  background: var(--openholm-color-surface);
+}
+
+.on,
+.native:checked + .radio {
+  border: 5px solid var(--openholm-color-accent);
+}
+
+.native:focus-visible + .radio {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+/* Disabled (a read-only form, a shared field in a translation). */
+.box:has(.input:disabled),
+.box:has(.input:disabled):hover {
+  border-color: var(--openholm-color-line-2);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-3);
+  cursor: not-allowed;
+}

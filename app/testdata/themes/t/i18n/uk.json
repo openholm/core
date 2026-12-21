@@ -1,0 +1,1 @@
+{"projects.count": {"one": "{{.Count}} проєкт", "few": "{{.Count}} проєкти", "many": "{{.Count}} проєктів", "other": "{{.Count}} проєкту"}, "home": "Головна"}

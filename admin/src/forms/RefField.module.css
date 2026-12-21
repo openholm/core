@@ -1,0 +1,252 @@
+/* "x-openholm-widget": "ref": the reference field (rows .rr, counter .cnt, drop line) and picker popover (.pk). */
+.wrap {
+  position: relative;
+}
+
+.cnt {
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+  white-space: nowrap;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px 0 var(--openholm-space-4);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  font-size: var(--openholm-font-size-13);
+}
+
+/* The row being dragged. */
+.drag {
+  border-color: var(--openholm-color-line-2);
+  box-shadow: var(--openholm-shadow-2);
+  transform: rotate(-1deg);
+}
+
+/* Where the dragged row lands: above or below this row. */
+.before::before,
+.after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--openholm-color-accent);
+}
+
+.before::before {
+  top: -4px;
+}
+
+.after::after {
+  bottom: -4px;
+}
+
+.gh,
+.grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  color: var(--openholm-color-text-3);
+}
+
+.grip {
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  cursor: grab;
+}
+
+.grip:hover:not(:disabled) {
+  color: var(--openholm-color-text);
+  background: var(--openholm-color-hover);
+}
+
+.grip:disabled {
+  cursor: default;
+}
+
+.grip:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  white-space: nowrap;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+/* The picker popover under the field. */
+.pk {
+  position: absolute;
+  top: calc(100% + var(--openholm-space-4));
+  left: 0;
+  right: 0;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  color: var(--openholm-color-text);
+}
+
+/* No room under the field: the picker opens above it (usePlacement). */
+.up {
+  top: auto;
+  bottom: calc(100% + var(--openholm-space-4));
+}
+
+.q {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: 44px;
+  padding: 0 var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  color: var(--openholm-color-text-3);
+}
+
+.q input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-14);
+}
+
+.q input::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+.ls {
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* shrinks with a popover bound to the room it has (usePlacement), and scrolls */
+  max-height: 280px;
+  overflow-y: auto;
+  padding: var(--openholm-space-4);
+}
+
+.res {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-font-size-13);
+  cursor: pointer;
+}
+
+.on {
+  background: var(--openholm-color-hover);
+}
+
+.blocked {
+  color: var(--openholm-color-text-3);
+  cursor: not-allowed;
+}
+
+/* The check mark of a multi-select row. */
+.cb {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--openholm-color-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-surface);
+}
+
+.cbOn {
+  border-color: var(--openholm-color-accent);
+  background: var(--openholm-color-accent);
+}
+
+.cbOn::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--openholm-color-on-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px var(--openholm-space-12);
+}
+
+.nothing {
+  margin: 0;
+  padding: var(--openholm-space-16) var(--openholm-space-12);
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-font-size-13);
+  font-weight: 600;
+  text-align: center;
+}
+
+.ft {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openholm-space-12);
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  white-space: nowrap;
+}

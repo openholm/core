@@ -1,0 +1,217 @@
+/* Media tile: image area, name, one meta line. */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.tileOn {
+  border-color: var(--openholm-color-accent);
+  box-shadow: 0 0 0 1px var(--openholm-color-accent);
+}
+
+.tileDim {
+  opacity: 0.35;
+}
+
+.tileImage {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-sunken);
+}
+
+.tileText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-2);
+  min-width: 0;
+  padding: var(--openholm-space-8) 10px 10px;
+}
+
+.tileName {
+  overflow: hidden;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tileMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.altMissing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  color: var(--openholm-color-warning);
+  font-size: var(--openholm-font-size-12);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tileBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-4) var(--openholm-space-6);
+  margin-top: var(--openholm-space-4);
+}
+
+/* The keys, shown on keyboard focus only. */
+.tileFocus {
+  display: none;
+  padding: 0 10px var(--openholm-space-8);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.tile:focus-visible .tileFocus {
+  display: block;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--openholm-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--openholm-color-line-ctl);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ftype {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-4);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-14);
+  font-weight: 700;
+}
+
+.check {
+  position: absolute;
+  top: var(--openholm-space-8);
+  left: var(--openholm-space-8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: var(--openholm-border-strong) solid var(--openholm-color-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-surface);
+  box-shadow: 0 0 0 2px var(--openholm-color-surface);
+  color: var(--openholm-color-on-ink);
+}
+
+.checkOn {
+  border-color: var(--openholm-color-accent);
+  background: var(--openholm-color-accent);
+}
+
+.order {
+  position: absolute;
+  top: var(--openholm-space-8);
+  right: var(--openholm-space-8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 var(--openholm-space-6);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-accent);
+  color: var(--openholm-color-on-ink);
+  font-size: var(--openholm-font-size-12);
+  font-weight: 700;
+}
+
+.orderStatic {
+  position: static;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 30px;
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) dashed var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-pill);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--openholm-color-hover);
+}
+
+.chipOn {
+  border-style: solid;
+  border-color: var(--openholm-color-text);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+}
+
+.chips {
+  display: flex;
+  gap: var(--openholm-space-6);
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--openholm-size-control-md);
+  font-size: var(--openholm-font-size-13);
+}
+
+/* A tile in the editor's drawer (two columns): the image and a small name, no meta line or badges. */
+.tileCompact .tileText {
+  padding: var(--openholm-space-4) var(--openholm-space-6);
+}
+
+.tileCompact .tileName {
+  font-size: var(--openholm-font-size-11);
+}
+
+.tileCompact .tileMeta,
+.tileCompact .tileBadges {
+  display: none;
+}

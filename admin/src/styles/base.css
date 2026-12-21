@@ -1,0 +1,61 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--openholm-color-bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--openholm-color-bg);
+  color: var(--openholm-color-text);
+  font-family: var(--openholm-font-ui);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+  line-height: var(--openholm-type-mono-lh);
+  font-variant-ligatures: none;
+}
+
+a {
+  color: var(--openholm-color-accent);
+}
+
+h1,
+h2 {
+  margin: 0 0 var(--openholm-space-8);
+  font-weight: var(--openholm-type-title-weight);
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+}
+
+main {
+  padding: var(--openholm-space-24);
+}
+
+:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: var(--openholm-dur-reduced) !important;
+    transition-duration: var(--openholm-dur-reduced) !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,73 @@
+/* 76px rail, entries 64×52 with the icon above an 11px label. */
+.rail {
+  position: sticky;
+  top: var(--openholm-size-header);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  width: 76px;
+  height: calc(100vh - var(--openholm-size-header));
+  padding: var(--openholm-space-8) 6px;
+  border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  box-sizing: border-box;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-2);
+  width: 64px;
+  height: 52px;
+  border-radius: 10px;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.entry:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text-2);
+}
+
+.entry:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.on,
+.on:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.icon {
+  position: relative;
+  display: flex;
+}
+
+/* The unread count sits on the icon's top-right corner, ink on the surface. */
+.count {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.spacer {
+  flex: 1;
+}

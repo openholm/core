@@ -1,0 +1,4 @@
+{{define "404"}}{{ template "layout/start" . }}<title>{{ .T "404.title" }} — {{ .SiteName }}</title>
+{{ template "layout/assets" . }}{{ template "layout/body" . }}{{ template "layout/main" . }}<h1>{{ .T "404.title" }}</h1>
+<p><a href="{{ template "layout/home" . }}">{{ .T "404.back" }}</a></p>
+{{ template "layout/end" . }}{{end}}

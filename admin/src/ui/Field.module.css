@@ -1,0 +1,39 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--openholm-space-8);
+}
+
+.label {
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+  color: var(--openholm-color-text);
+}
+
+.star {
+  color: var(--openholm-color-error);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.hint {
+  color: var(--openholm-color-text-3);
+}
+
+.error {
+  color: var(--openholm-color-error);
+}

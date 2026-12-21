@@ -1,0 +1,1 @@
+{"id":"cat","name":"Cat","version":"0.1.0","description":"Catalog fixture theme","menus":[{"slot":"header","label":"Header"},{"slot":"footer","label":"Footer"}],"presets":{"card":"fill 800x500 webp q80"},"settings":{"type":"object","properties":{"accent":{"type":"string","default":"#000000"}}}}

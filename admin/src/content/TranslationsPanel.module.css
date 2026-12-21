@@ -1,0 +1,82 @@
+/* Translations section: a row per language. */
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: 0 calc(-1 * var(--openholm-space-4));
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8);
+  border-radius: var(--openholm-radius-md);
+}
+
+.current {
+  background: var(--openholm-color-bg);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.code {
+  flex: none;
+  width: 48px;
+  color: var(--openholm-color-text);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.codeLink {
+  text-decoration: none;
+}
+
+.codeLink:hover {
+  color: var(--openholm-color-accent);
+  text-decoration: underline;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changed {
+  color: var(--openholm-color-text-2);
+}
+
+.actions {
+  display: flex;
+  gap: var(--openholm-space-6);
+  padding-left: 58px;
+}
+
+.small {
+  min-height: 26px;
+  padding: 0 var(--openholm-space-8);
+  font-size: var(--openholm-type-meta-size);
+}

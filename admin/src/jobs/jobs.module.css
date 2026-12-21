@@ -1,0 +1,288 @@
+/* Background jobs: the settings-area page with a table, semantic status badges and a drawer. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-20);
+  max-width: 1100px;
+  min-width: 0;
+}
+
+.intro {
+  margin: 0;
+  max-width: 620px;
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  color: var(--openholm-color-text-2);
+}
+
+.nameCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Title cell: weight 500, the whole name a button that opens the drawer. */
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--openholm-radius-xs);
+}
+
+/* Short values (dates, status, counts, chips) stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.id,
+.mono {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-2);
+}
+
+.id {
+  color: var(--openholm-color-text-3);
+}
+
+.queue,
+.muted {
+  color: var(--openholm-color-text-3);
+}
+
+.queue {
+  font-size: var(--openholm-font-size-13);
+}
+
+.muted {
+  font-size: var(--openholm-font-size-12);
+}
+
+.statusCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+/* A failed last run's reason, cut short; the full text is its tooltip. */
+.why {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-error);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.failedCount {
+  font-size: var(--openholm-font-size-12);
+  font-weight: 600;
+  color: var(--openholm-color-error);
+}
+
+/* Status badge: 22 px, radius 6, 12/16 semibold; the tone of the result, never the publication palette. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 22px;
+  padding: 0 7px 0 6px;
+  border-radius: 6px;
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusIcon {
+  display: inline-flex;
+}
+
+.done {
+  background: var(--openholm-color-success-bg);
+  color: var(--openholm-color-success);
+}
+
+.failed {
+  background: var(--openholm-color-error-bg);
+  color: var(--openholm-color-error);
+}
+
+.running {
+  background: var(--openholm-color-info-bg);
+  color: var(--openholm-color-info);
+}
+
+.retry {
+  background: var(--openholm-color-warning-bg);
+  color: var(--openholm-color-warning);
+}
+
+.queued,
+.skipped {
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+}
+
+/* Drawer: right, 480 px, below the header; header 52 px, body 16/20, footer actions at the end. */
+.scrim {
+  position: fixed;
+  inset: var(--openholm-size-header) 0 0 0;
+  z-index: 40;
+  background: var(--openholm-color-scrim);
+}
+
+.drawer {
+  position: fixed;
+  top: var(--openholm-size-header);
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 480px;
+  max-width: calc(100% - 40px);
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  animation: slide var(--openholm-dur-panel-in) var(--openholm-ease-out);
+}
+
+.drawer:focus {
+  outline: none;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation-duration: var(--openholm-dur-reduced);
+  }
+}
+
+.dh {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  flex: none;
+  height: 52px;
+  padding: 0 var(--openholm-space-12) 0 var(--openholm-space-20);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.dTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--openholm-font-size-14);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  flex: 1;
+  min-height: 0;
+  padding: var(--openholm-space-16) var(--openholm-space-20);
+  overflow-y: auto;
+}
+
+.dMeta {
+  margin: 0;
+  font-size: var(--openholm-font-size-13);
+  color: var(--openholm-color-text-2);
+}
+
+.dSub {
+  margin: 0;
+  font-size: var(--openholm-type-label-size);
+  font-weight: var(--openholm-type-label-weight);
+  letter-spacing: var(--openholm-type-label-tracking);
+  text-transform: uppercase;
+  color: var(--openholm-color-text-2);
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+}
+
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  padding: 10px var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.run:last-child {
+  border-bottom: 0;
+}
+
+.runHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 28px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.runError,
+.runNote {
+  margin: 0;
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  line-height: 17px;
+  color: var(--openholm-color-error);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A skipped run's reason is no error. */
+.runNote {
+  color: var(--openholm-color-text-3);
+}
+
+.df {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openholm-space-8);
+  flex: none;
+  padding: var(--openholm-space-12) var(--openholm-space-20);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}

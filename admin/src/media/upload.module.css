@@ -1,0 +1,109 @@
+/* Upload rows. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowsBox {
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--openholm-space-16);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.rowFail {
+  box-shadow: inset 3px 0 0 var(--openholm-color-error);
+}
+
+.rowDup {
+  align-items: start;
+  box-shadow: inset 3px 0 0 var(--openholm-color-warning);
+}
+
+.rowThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-3);
+  object-fit: cover;
+}
+
+.rowBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.rowName {
+  overflow: hidden;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rowStatus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-6);
+  margin-top: var(--openholm-space-4);
+}
+
+.ok,
+.warn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+}
+
+.ok {
+  color: var(--openholm-color-success);
+}
+
+.warn {
+  color: var(--openholm-color-warning);
+  font-weight: 600;
+}
+
+/* The failure line: the shared layout and its own colour in one rule. */
+.bad {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+}

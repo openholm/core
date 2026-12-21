@@ -1,0 +1,839 @@
+/* The file drawer: header, preview column, details, Where used, texts, and its sheets. */
+
+.scrim {
+  position: fixed;
+  inset: var(--openholm-size-header) 0 0 0;
+  z-index: 40;
+  background: var(--openholm-color-scrim);
+}
+
+/* 780 px, the preview column on the left; never wider than the screen. */
+.drawer {
+  /* Colours that do not follow the theme, named once: what a file sits on (the video player, the checkerboard
+     under a vector, a PDF page) and the focal mark, readable on any picture. */
+  --drawer-player: #101113;
+  --drawer-paper: #fff;
+  --drawer-checker: #e8e6e1;
+  --drawer-mark: #fff;
+  --drawer-mark-edge: rgba(0, 0, 0, 0.5);
+  position: fixed;
+  top: var(--openholm-size-header);
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  width: 780px;
+  max-width: calc(100% - 40px);
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  animation: slide var(--openholm-dur-panel-in) var(--openholm-ease-out);
+}
+
+.drawer:focus {
+  outline: none;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation-duration: var(--openholm-dur-reduced);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  flex: none;
+  height: 56px;
+  padding: 0 10px 0 var(--openholm-space-16);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.grow {
+  flex: 1;
+}
+
+.pos,
+.saved {
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+  white-space: nowrap;
+}
+
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+}
+
+.fname {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 var(--openholm-space-8);
+  font-size: var(--openholm-font-size-14);
+  font-weight: 600;
+}
+
+.fname svg {
+  flex: none;
+  color: var(--openholm-color-text-3);
+}
+
+.fname span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iconLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--openholm-size-control-sm);
+  height: var(--openholm-size-control-sm);
+  border-radius: var(--openholm-radius-md);
+  color: var(--openholm-color-text-2);
+}
+
+.iconLink:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.iconLink:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.refused {
+  padding: var(--openholm-space-12) var(--openholm-space-16) 0;
+}
+
+.loading {
+  padding: var(--openholm-space-16);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: none;
+  width: 340px;
+  padding: var(--openholm-space-16);
+  border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  overflow-y: auto;
+}
+
+.right {
+  flex: 1;
+  min-width: 0;
+  padding: var(--openholm-space-4) var(--openholm-space-20) 80px;
+  overflow-y: auto;
+}
+
+/* Narrow screens: one column, the preview first. */
+@media (max-width: 900px) {
+  .body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .left {
+    width: auto;
+    border-right: 0;
+    border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+    overflow: visible;
+  }
+
+  .right {
+    overflow: visible;
+  }
+}
+
+.readOnly {
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+/* ---- Preview column ---- */
+
+.preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-sunken);
+  overflow: hidden;
+}
+
+.tall {
+  aspect-ratio: 3 / 4;
+}
+
+.dark {
+  background: var(--drawer-player);
+}
+
+/* A vector or a GIF over a checkerboard, so transparency shows. */
+.checker {
+  background-color: var(--drawer-paper);
+  background-image:
+    linear-gradient(45deg, var(--drawer-checker) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--drawer-checker) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--drawer-checker) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--drawer-checker) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.contain {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.focalFrame {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.focalImage {
+  display: block;
+  max-width: 100%;
+  max-height: 252px;
+}
+
+.focalEditable {
+  cursor: crosshair;
+}
+
+/* The point is dragged with a mouse, a finger or a pen: the page must not scroll or select under it. */
+.focalDrag {
+  touch-action: none;
+  user-select: none;
+}
+
+.focalDragging,
+.focalDragging .focalEditable,
+.focalDragging button.point {
+  cursor: grabbing;
+}
+
+/* The focal point: a ring with a dot, readable on any picture. */
+.point {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  padding: 0;
+  border: 2px solid var(--drawer-mark);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--drawer-mark-edge), inset 0 0 0 1px var(--drawer-mark-edge);
+}
+
+.point::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--drawer-mark);
+}
+
+button.point {
+  cursor: grab;
+}
+
+button.point:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.crops {
+  display: grid;
+  align-items: end;
+  gap: var(--openholm-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crops li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.crop {
+  display: block;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-sm);
+  overflow: hidden;
+}
+
+.crop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cropLabel {
+  font-size: var(--openholm-font-size-11);
+  color: var(--openholm-color-text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+}
+
+.frames {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--openholm-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frames li {
+  aspect-ratio: 16 / 9;
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--drawer-player);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.frame[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--openholm-color-accent);
+}
+
+.frame:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.pdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--drawer-paper);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-8);
+  font-size: var(--openholm-font-size-13);
+}
+
+/* ---- Sections ---- */
+
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--openholm-space-16) 0;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.right > .sec:first-of-type {
+  border-top: 0;
+}
+
+.secHead {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.secTitle {
+  margin: 0;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 600;
+}
+
+.secTitle:focus {
+  outline: none;
+}
+
+.secTitle:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.secAside {
+  margin-left: auto;
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.secHead > .sem {
+  margin-left: auto;
+}
+
+.help {
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  color: var(--openholm-color-text-3);
+}
+
+.sec > .help {
+  margin-top: -4px;
+}
+
+.sem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 22px;
+  padding: 0 7px 0 6px;
+  border-radius: var(--openholm-radius-sm);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.semWarn {
+  color: var(--openholm-color-warning);
+  background: var(--openholm-color-warning-bg);
+}
+
+.semOk {
+  color: var(--openholm-color-success);
+  background: var(--openholm-color-success-bg);
+}
+
+/* ---- Details ---- */
+
+.dl {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px var(--openholm-space-12);
+  margin: 0;
+  font-size: var(--openholm-font-size-13);
+}
+
+.dl dt {
+  color: var(--openholm-color-text-3);
+}
+
+.dl dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.address {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--openholm-color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.linkButton:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--openholm-radius-xs);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-6);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-2);
+  height: 22px;
+  padding: 0 var(--openholm-space-4) 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-pill);
+  background: var(--openholm-color-sunken);
+  font-size: var(--openholm-font-size-12);
+}
+
+.tagRemove {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--openholm-color-text-3);
+  cursor: pointer;
+}
+
+.tagRemove:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+/* ---- Where used and texts ---- */
+
+.useBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  padding: 10px var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-lg);
+}
+
+.useBox.useHead,
+.useHead {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.useText {
+  flex: 1;
+  min-width: 0;
+}
+
+.useTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.useWhere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.useMuted {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-13);
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  flex: none;
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-8);
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.open:hover {
+  background: var(--openholm-color-hover);
+}
+
+.open:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.altRow {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.lc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: 34px;
+  font-size: var(--openholm-font-size-12);
+  font-weight: 600;
+  color: var(--openholm-color-text-2);
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dotFull {
+  background: var(--openholm-color-published);
+}
+
+.dotNone {
+  box-shadow: inset 0 0 0 1.5px var(--openholm-color-text-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+  min-width: 0;
+}
+
+.input {
+  min-height: 34px;
+  font-size: var(--openholm-font-size-13);
+}
+
+/* A read-only field: dashed, on the page background. */
+.input:read-only {
+  border-style: dashed;
+  border-color: var(--openholm-color-line-2);
+  background: var(--openholm-color-bg);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  color: var(--openholm-color-text-3);
+}
+
+.note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.noteWarn,
+.noteWarn .note {
+  color: var(--openholm-color-warning);
+}
+
+.noteError {
+  color: var(--openholm-color-error);
+}
+
+.inlineLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.unfilled {
+  margin: 0;
+  padding-left: var(--openholm-space-16);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+}
+
+/* ---- Sheets ---- */
+
+.sheetText {
+  margin: 0;
+  font-size: var(--openholm-font-size-13);
+  line-height: 19px;
+  color: var(--openholm-color-text-2);
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--openholm-space-12);
+}
+
+.compareThumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-3);
+  overflow: hidden;
+}
+
+.compareThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.compareCap {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--openholm-space-6);
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  color: var(--openholm-color-text-3);
+  overflow-wrap: anywhere;
+}
+
+.compareArrow {
+  justify-self: center;
+  color: var(--openholm-color-text-3);
+}
+
+.shape {
+  color: var(--openholm-color-warning);
+  font-weight: 600;
+}
+
+.outside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  margin-top: var(--openholm-space-12);
+  padding: var(--openholm-space-12) 14px;
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-sunken);
+}
+
+.outside ul,
+.blockedList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outside li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-8);
+  font-size: var(--openholm-font-size-13);
+  line-height: 19px;
+}
+
+.outside li svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--openholm-color-text-2);
+}
+
+.outsideLabel {
+  font-size: var(--openholm-font-size-11);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--openholm-color-text-3);
+}
+
+.blockedList {
+  margin-top: var(--openholm-space-12);
+}
+
+.sheetNote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--openholm-space-8);
+  margin: var(--openholm-space-12) 0 0;
+  font-size: var(--openholm-font-size-13);
+  color: var(--openholm-color-text-2);
+}
+
+.sheetNote svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.sheetNote b {
+  color: var(--openholm-color-text);
+}

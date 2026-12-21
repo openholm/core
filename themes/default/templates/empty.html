@@ -1,0 +1,4 @@
+{{/* empty: the core shows it at / when no module answers there (no pages module, or pages off on the site). */}}
+{{define "empty"}}{{ template "layout/start" . }}<title>{{ .SiteName }}</title>
+{{ template "layout/assets" . }}{{ template "layout/body" . }}{{ template "layout/main" . }}<h1>{{ .T "empty.title" }}</h1>
+{{ template "layout/end" . }}{{end}}

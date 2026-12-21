@@ -1,0 +1,356 @@
+/* Settings area screens and Menus: page head, section cards, save bar. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-20);
+  max-width: 1100px;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.crumb {
+  font-size: var(--openholm-font-size-12);
+  line-height: 16px;
+  color: var(--openholm-color-text-3);
+}
+
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8) var(--openholm-space-12);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.sub {
+  font-size: var(--openholm-font-size-13);
+  color: var(--openholm-color-text-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--openholm-space-8);
+}
+
+.note {
+  margin: 0;
+  max-width: 620px;
+  font-size: var(--openholm-font-size-12);
+  line-height: 17px;
+  color: var(--openholm-color-text-2);
+}
+
+.intro {
+  margin: 0;
+  max-width: 620px;
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  color: var(--openholm-color-text-2);
+}
+
+/* Section card (.sec / .sech / .secb) */
+.sec {
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-surface);
+}
+
+.secHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px 0;
+}
+
+.secTitle {
+  margin: 0;
+  font-size: var(--openholm-font-size-15);
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.secSub {
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.secBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 18px 18px;
+}
+
+/* Save bar: pinned to the bottom of the screen while there is something to save. */
+.saveBar {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--openholm-z-raised);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  padding: 10px var(--openholm-space-16);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  box-shadow: var(--openholm-shadow-1);
+  font-size: var(--openholm-font-size-13);
+  line-height: 18px;
+}
+
+.saveText {
+  flex: 1;
+  min-width: 0;
+}
+
+.saveText b {
+  font-weight: 600;
+}
+
+.saveDetail {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.problem b {
+  color: var(--openholm-color-error);
+}
+
+/* Short values (dates, status, counts, chips) stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+}
+
+.muted {
+  color: var(--openholm-color-text-3);
+}
+
+/* Language codes as chips */
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-4);
+}
+
+.chip {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--openholm-radius-xs);
+  box-shadow: inset 0 0 0 1px var(--openholm-color-line-2);
+  color: var(--openholm-color-text-2);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+}
+
+.chipDefault {
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text);
+  font-weight: 600;
+}
+
+.chipHidden {
+  color: var(--openholm-color-text-3);
+  text-decoration: line-through;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--openholm-space-12);
+}
+
+.search {
+  width: 280px;
+  max-width: 100%;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+}
+
+/* Read out, not shown (the save bar's announcements). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Domain: the hosts as a row list, then the add field. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-surface);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  min-height: 48px;
+  padding: 0 var(--openholm-space-8) 0 var(--openholm-space-16);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-font-size-13);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.rowHost {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--openholm-font-mono);
+  font-weight: 500;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-accent-soft);
+  color: var(--openholm-color-accent);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 600;
+}
+
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--openholm-space-12);
+}
+
+.addField {
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+/* Lines the button up with the input, below the field's label. */
+.addButton {
+  padding-top: calc(var(--openholm-type-small-strong-lh) + var(--openholm-space-4));
+}
+
+/* Modules: one row per module of the build with its switch. */
+.modRow {
+  padding-top: var(--openholm-space-8);
+  padding-bottom: var(--openholm-space-8);
+  padding-right: var(--openholm-space-16);
+}
+
+.modText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--openholm-space-2);
+  min-width: 0;
+}
+
+.modHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--openholm-space-8);
+}
+
+.modName {
+  font-weight: 600;
+}
+
+.modDesc {
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-12);
+  line-height: 17px;
+}
+
+.modLock {
+  flex: none;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+.modSwitch {
+  flex: none;
+}
+
+/* Theme: the compiled themes under the current one, and what a theme lacks on this site (an inline warning). */
+.themeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+}
+
+.themeNeeds {
+  color: var(--openholm-color-warning);
+  font-size: var(--openholm-font-size-12);
+  line-height: 17px;
+}
+
+/* The confirm's "Goes out": a label, then one line per change. */
+.goesOut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  padding: var(--openholm-space-12);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-sunken);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.goesOutLabel {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+}
+
+.goesOutList {
+  margin: 0;
+  padding-left: var(--openholm-space-16);
+}

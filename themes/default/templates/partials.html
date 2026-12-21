@@ -1,0 +1,12 @@
+{{/* The home address of the request language, in the site's URL mode. */}}
+{{define "layout/home"}}{{ .URL .Locale "/" }}{{end}}
+{{/* A menu list, recursive down the three levels the core allows. */}}
+{{define "menu"}}{{ range . }}<li{{ if .ActiveChild }} class="is-open"{{ end }}><a href="{{ .URL }}"{{ if .Active }} aria-current="page"{{ end }}{{ if .External }} rel="external"{{ end }}>{{ .Label }}</a>{{ with .Children }}<ul>{{ template "menu" . }}</ul>{{ end }}</li>
+{{ end }}{{end}}
+{{define "layout/nav"}}{{ with $.Menu "header" }}<nav aria-label="{{ $.T "nav.main" }}"><ul>{{ template "menu" . }}</ul></nav>
+{{ end }}{{end}}
+{{/* Needs .Data.Translations, so only pages call it; hidden unless the page has two languages. */}}
+{{define "layout/langs"}}{{ with .Data.Translations }}{{ if gt (len .) 1 }}<nav class="lang-switch" aria-label="{{ $.T "lang.switch" }}"><ul>
+{{ range . }}<li>{{ if .Current }}<span lang="{{ .Locale }}" aria-current="true">{{ .Locale }}</span>{{ else }}<a href="{{ .URL }}" lang="{{ .Locale }}" hreflang="{{ .Locale }}">{{ .Locale }}</a>{{ end }}</li>
+{{ end }}</ul></nav>
+{{ end }}{{ end }}{{end}}

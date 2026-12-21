@@ -1,0 +1,9 @@
+{
+  "label": "Landing page",
+  "type": "pages.page",
+  "blocks": [
+    {"type": "hero", "data": {"title": "A clear headline", "lead": "One or two sentences on what this page offers and to whom."}},
+    {"type": "paragraph", "data": {"spans": [{"text": "Tell the story in a few short paragraphs: the problem, the approach, the result."}]}},
+    {"type": "listing", "data": {"type": "pages.page", "limit": 3}}
+  ]
+}

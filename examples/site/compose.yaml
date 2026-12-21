@@ -1,0 +1,105 @@
+# A site on PostgreSQL behind Caddy, with its media in S3 storage (PostgreSQL needs OPENHOLM_STORAGE=s3).
+#
+#   postgres   PostgreSQL 17; the site's tables in schema openholm, owned by the role openholm
+#   seaweedfs  S3 storage for the media; use your provider's bucket in production
+#   site       this repository's image; it migrates the database when it starts
+#   caddy      http://127.0.0.1:8095 locally (SITE_PORT), your domains with https on a server
+#
+# Run it from this directory:
+#
+#   docker compose up -d --build --wait
+#   printf '%s\n' 'a password of 12+ chars' | docker compose run --rm -T site user create --email you@example.com --owner
+#   docker compose run --rm -T site site create --name example --host example.localhost --locale en --theme starter
+#   open http://admin.localhost:8095 (sign in) and http://example.localhost:8095
+#   docker compose down -v                  # stop and delete everything, data included
+#
+# The passwords and keys below are for this example only: put your own in an .env file or your platform's secrets.
+
+name: openholm-site
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-example
+      POSTGRES_DB: openholm
+    configs:
+      - source: openholm-role
+        target: /docker-entrypoint-initdb.d/10-openholm.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres", "-d", "openholm"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  # The media bucket. The bucket "media" is made by the first upload.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53
+    command: server -ip=seaweedfs -ip.bind=0.0.0.0 -s3 -s3.config=/s3.json -master.volumeSizeLimitMB=64 -volume.max=0
+    configs:
+      - source: seaweedfs-s3
+        target: /s3.json
+    volumes:
+      - seaweedfs-data:/data
+
+  site:
+    build: .
+    image: example-site:local
+    environment:
+      # The release of the build: a new value per release (the image tag).
+      OPENHOLM_RELEASE: example
+      OPENHOLM_ADMIN_HOST: admin.localhost
+      # The port the browser reaches Caddy on: the admin's and the previews' origins use it. Leave both out when the
+      # sites are on the standard ports.
+      OPENHOLM_DEV_SITE_PORT: ${SITE_PORT:-8095}
+      OPENHOLM_DEV_ADMIN_PORT: ${SITE_PORT:-8095}
+      OPENHOLM_DATABASE_URL: postgres://openholm:openholm-example@postgres:5432/openholm?sslmode=disable
+      OPENHOLM_STORAGE: s3
+      OPENHOLM_S3_ENDPOINT: http://seaweedfs:8333
+      OPENHOLM_S3_BUCKET: media
+      OPENHOLM_S3_REGION: us-east-1
+      OPENHOLM_S3_ACCESS_KEY: example
+      OPENHOLM_S3_SECRET_KEY: example-secret
+      OPENHOLM_S3_PATH_STYLE: "1"
+      OPENHOLM_S3_PREFIX: site
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_started
+    restart: unless-stopped
+    # The server stops gracefully on SIGTERM: it finishes its requests and job runs first.
+    stop_grace_period: 60s
+    volumes:
+      - site-data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:${SITE_PORT:-8095}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - site
+
+configs:
+  # Run once by the postgres image on an empty data dir: a role of its own for the site, its schema, and the role's
+  # search_path set to it (docs/self-hosting.md).
+  openholm-role:
+    content: |
+      CREATE ROLE openholm LOGIN PASSWORD 'openholm-example';
+      CREATE SCHEMA openholm AUTHORIZATION openholm;
+      ALTER ROLE openholm SET search_path = openholm;
+  seaweedfs-s3:
+    content: |
+      {"identities": [
+        {"name": "site", "credentials": [{"accessKey": "example", "secretKey": "example-secret"}], "actions": ["Admin", "Read", "Write", "List", "Tagging"]}
+      ]}
+
+volumes:
+  postgres-data:
+  seaweedfs-data:
+  site-data:

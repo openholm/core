@@ -1,0 +1,47 @@
+/* Review changes beside the canvas: in place of the document panel, a little wider for the words. */
+.panel {
+  width: 400px;
+  flex: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-left: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  height: 44px;
+  padding: 0 var(--openholm-space-8) 0 var(--openholm-space-16);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.title {
+  flex: 1;
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: 600;
+}
+
+.range {
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+  white-space: nowrap;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  padding: var(--openholm-space-12) var(--openholm-space-16) var(--openholm-space-16);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}

@@ -1,0 +1,550 @@
+/* The writing surface: text flows, structured blocks sit in it as cards. */
+.canvas {
+  position: relative;
+}
+
+.surface {
+  min-width: 0;
+}
+
+/* ProseMirror owns this element, so the classes inside it are global. */
+.prose {
+  outline: none;
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-reading-size);
+  line-height: var(--openholm-type-reading-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prose > * {
+  margin: 0 0 var(--openholm-space-12);
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin-top: var(--openholm-space-24);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.prose h2 {
+  font-size: var(--openholm-type-heading-1-size);
+  line-height: var(--openholm-type-heading-1-lh);
+}
+
+.prose h3 {
+  font-size: var(--openholm-type-heading-2-size);
+  line-height: var(--openholm-type-heading-2-lh);
+}
+
+.prose h4 {
+  font-size: var(--openholm-type-section-size);
+  line-height: var(--openholm-type-section-lh);
+}
+
+/* One level of items: the list sits as one block, its items are inline text. */
+.prose ul,
+.prose ol {
+  padding-left: var(--openholm-space-24);
+}
+
+.prose code {
+  padding: 0 var(--openholm-space-4);
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-sunken);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-15);
+}
+
+.prose a {
+  color: var(--openholm-color-info);
+  text-decoration: underline;
+}
+
+.prose :global(.openholm-docref),
+.prose :global(.openholm-mediaref) {
+  color: var(--openholm-color-info);
+  text-decoration: underline dotted;
+}
+
+.prose :global(.openholm-invalid) {
+  border-radius: var(--openholm-radius-xs);
+  box-shadow: inset 2px 0 0 var(--openholm-color-error);
+}
+
+.prose :global(.ProseMirror-gapcursor) {
+  position: relative;
+}
+
+.prose :global(.ProseMirror-gapcursor)::after {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--openholm-space-4));
+  width: var(--openholm-space-20);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-text);
+}
+
+/* The block gutter sits left of the text column (left -52px), so it never covers the text. */
+.gutter {
+  position: absolute;
+  left: -52px;
+  display: flex;
+  gap: var(--openholm-space-2);
+  color: var(--openholm-color-text-3);
+  opacity: 0;
+  transition: opacity var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.canvas:hover .gutter,
+.canvas:focus-within .gutter {
+  opacity: 1;
+}
+
+.add,
+.gutter .handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.add {
+  width: 24px;
+}
+
+.gutter .handle {
+  width: 20px;
+  cursor: grab;
+}
+
+.add:hover,
+.gutter .handle:hover,
+.gutter .handle[aria-expanded="true"] {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.add:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+/* The block picked in the preview (Split): an accent ring, and the words on a text block's ring. */
+.prose :global(.openholm-marked) {
+  border-radius: var(--openholm-radius-xs);
+  box-shadow: 0 0 0 5px var(--openholm-color-surface), 0 0 0 6px var(--openholm-color-accent), 0 0 0 9px var(--openholm-color-accent-soft);
+}
+
+.prose :global(.openholm-marked[data-node-view-wrapper]) {
+  border-radius: var(--openholm-radius-md);
+  box-shadow: 0 0 0 1px var(--openholm-color-accent), 0 0 0 4px var(--openholm-color-accent-soft);
+}
+
+.markedLabel {
+  position: absolute;
+  right: var(--openholm-space-8);
+  z-index: var(--openholm-z-raised);
+  padding: 0 var(--openholm-space-4);
+  transform: translateY(-50%);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-accent);
+  font-size: var(--openholm-font-size-11);
+  font-weight: var(--openholm-type-small-strong-weight);
+  line-height: var(--openholm-type-meta-lh);
+  pointer-events: none;
+}
+
+/* The hint on an empty page sits on the first line, like the idle "/" row under the last block. */
+.emptyHint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-reading-size);
+  line-height: var(--openholm-type-reading-lh);
+  white-space: pre;
+}
+
+.emptyHint .hintLink {
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--openholm-radius-xs);
+  color: var(--openholm-color-accent);
+  font-size: inherit;
+  font-weight: inherit;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
+/* Clicking under the last block gives a paragraph to type into. */
+.tail {
+  min-height: var(--openholm-space-48);
+  cursor: text;
+}
+
+/* "/ Type / to add a block" under the last block. */
+.idle {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--openholm-space-12);
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  text-align: left;
+  cursor: text;
+}
+
+.idle:hover {
+  background: var(--openholm-color-hover);
+}
+
+.idle:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+}
+
+.idleSlash {
+  color: var(--openholm-color-text-2);
+  font-weight: 600;
+}
+
+/* "Type to filter blocks" after the "/" until a letter is typed. */
+.slashPlaceholder {
+  position: absolute;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.cardWrap {
+  white-space: normal;
+}
+
+.quote blockquote {
+  margin: 0;
+  padding-left: var(--openholm-space-16);
+  border-left: var(--openholm-border-strong) solid var(--openholm-color-line-ctl);
+  font-size: var(--openholm-type-quote-size);
+  line-height: var(--openholm-type-quote-lh);
+  font-style: italic;
+}
+
+.quoteText {
+  min-height: var(--openholm-type-quote-lh);
+}
+
+.side {
+  display: flex;
+  margin: var(--openholm-space-4) 0 0 var(--openholm-space-16);
+}
+
+.code .side {
+  margin: 0 0 var(--openholm-space-4);
+}
+
+.sideInput {
+  width: 240px;
+  max-width: 100%;
+  padding: var(--openholm-space-2) var(--openholm-space-6);
+  border: var(--openholm-border-hairline) solid transparent;
+  border-radius: var(--openholm-radius-xs);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.sideInput:hover,
+.sideInput:focus {
+  border-color: var(--openholm-color-line-ctl);
+  outline: none;
+}
+
+.codeText {
+  margin: 0;
+  padding: var(--openholm-space-12);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+  line-height: var(--openholm-type-reading-lh);
+  white-space: pre-wrap;
+}
+
+/* Floating toolbar: an ink bar of 30 px buttons over the selected line. */
+.toolbar {
+  position: absolute;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-2);
+  padding: var(--openholm-space-4);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+/* Scoped by .toolbar so it wins over the shared button variants. */
+.toolbar .tool {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  background: transparent;
+  color: var(--openholm-color-on-ink);
+}
+
+.toolbar .tool:hover:not(:disabled),
+.toolbar .tool:active:not(:disabled) {
+  background: var(--openholm-color-ink-hover);
+  /* Repeats on-ink: the shared ghost hover/active/pressed rules set the text colour with equal or higher weight. */
+  color: var(--openholm-color-on-ink);
+}
+
+.toolbar .tool[aria-pressed="true"] {
+  background: var(--openholm-color-on-ink-pressed);
+  color: var(--openholm-color-on-ink);
+}
+
+.toolbar .tool:focus-visible {
+  outline-color: var(--openholm-color-focus-on-ink);
+}
+
+/* Slash menu */
+.slash {
+  position: absolute;
+  z-index: var(--openholm-z-menu);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  width: 340px; /* SLASH_W in Canvas.tsx */
+  padding: var(--openholm-space-6);
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+}
+
+.slashList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole list scrolls inside the menu, so a long one never runs off the screen; the key line stays below it. */
+.slashScroll {
+  max-height: min(400px, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.slashItem {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-type-small-size);
+  cursor: pointer;
+}
+
+.slashActive {
+  background: var(--openholm-color-hover);
+}
+
+/* A group caption of the "/" menu. */
+.slashCaption {
+  display: block;
+  padding: 10px 10px var(--openholm-space-4);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.slashIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text-2);
+}
+
+.slashLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.slashLabel b {
+  font-weight: 700;
+}
+
+.slashKeep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-type-small-size);
+  cursor: pointer;
+}
+
+.slashKeep:hover {
+  background: var(--openholm-color-hover);
+}
+
+.slashHint {
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-small-size);
+}
+
+.slashEmpty,
+.slashFoot {
+  margin: 0;
+  padding: var(--openholm-space-4) var(--openholm-space-8);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+/* Link to a page */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  min-width: 320px;
+}
+
+.pickerList {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pickerItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--openholm-space-6) var(--openholm-space-8);
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerItem:hover,
+.pickerItem[aria-current] {
+  background: var(--openholm-color-sunken);
+}
+
+.pickerMeta,
+.pickerNote {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.pickerActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openholm-space-8);
+}
+
+/* Media dropped into the text from the media drawer: the accent line where the image block goes. */
+.dropLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: var(--openholm-z-raised);
+  height: 0;
+  border-top: 3px solid var(--openholm-color-accent);
+  pointer-events: none;
+}
+
+.dropLine span {
+  position: absolute;
+  right: 0;
+  top: -13px;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 var(--openholm-space-8);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-accent);
+  color: var(--openholm-color-on-ink);
+  font-size: var(--openholm-font-size-12);
+  font-weight: 600;
+}
+
+/* Several images dropped at once: "Make them one gallery?". */
+.askGallery {
+  position: absolute;
+  left: 0;
+  z-index: var(--openholm-z-raised);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+  max-width: 100%;
+  padding: var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-lg);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  transform: translateY(-100%);
+}
+
+/* Files a drop into the text refused, where the drop was. */
+.dropRefused {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: var(--openholm-z-raised);
+  max-width: 480px;
+}
+
+/* A block of another theme: the note takes the room, Delete sits at the end. */
+.otherTheme {
+  flex: 1;
+  min-width: 0;
+}

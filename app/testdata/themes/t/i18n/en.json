@@ -1,0 +1,1 @@
+{"projects.count": {"one": "{{.Count}} project", "other": "{{.Count}} projects"}, "home": "Home", "only.en": "English only"}

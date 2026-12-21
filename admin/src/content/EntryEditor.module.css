@@ -1,0 +1,19 @@
+/* The editor fills the shell's content area edge to edge: header row, then the stage, each part scrolling on its
+   own. The shell's top bar is --openholm-size-header plus its hairline. */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--openholm-size-header) - var(--openholm-border-hairline) - var(--openholm-tabs-offset, 0px));
+  margin: calc(-1 * var(--openholm-space-24));
+  overflow: hidden;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.orphan {
+  margin: 0;
+}

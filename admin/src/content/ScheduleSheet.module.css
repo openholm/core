@@ -1,0 +1,147 @@
+/* The Schedule sheet. */
+.sub {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+/* The problems that hold the schedule back: a warning badge, then one row per problem with Fix. */
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  padding-top: var(--openholm-space-12);
+}
+
+.count {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-warning-bg);
+  color: var(--openholm-color-warning);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 500;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: 32px;
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.warn {
+  flex: none;
+  color: var(--openholm-color-warning);
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+  padding-top: 14px;
+}
+
+.when {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-6);
+}
+
+.chip {
+  height: 26px;
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-pill);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-type-meta-size);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--openholm-color-hover);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--openholm-color-text);
+  color: var(--openholm-color-text);
+}
+
+.chip:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+/* What goes out, and when. */
+.out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+  margin-top: 14px;
+  padding: var(--openholm-space-12);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.outLine {
+  color: var(--openholm-color-text);
+  font-weight: 600;
+}
+
+.outItem {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.outItem svg {
+  flex: none;
+  color: var(--openholm-color-text-3);
+}
+
+.mono {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-meta-size);
+}
+
+/* "Fix 2 problems first", left of the buttons. */
+.blocked {
+  flex: 1;
+  align-self: center;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  white-space: nowrap;
+}

@@ -1,0 +1,68 @@
+/* The site rows and the new-site form column. */
+.site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.siteText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover {
+  text-decoration: underline;
+}
+
+.host {
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-11);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 600px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--openholm-space-32) 0;
+}
+
+.formTitle {
+  margin: 0;
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.lead {
+  margin: -8px 0 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-14);
+  line-height: 21px;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--openholm-space-8);
+  padding-top: 6px;
+}

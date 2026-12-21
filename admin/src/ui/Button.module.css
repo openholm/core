@@ -1,0 +1,130 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-6);
+  min-height: var(--openholm-size-control-md);
+  padding: 0 var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid transparent;
+  border-radius: var(--openholm-radius-md);
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  line-height: var(--openholm-type-body-lh);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--openholm-dur-state) var(--openholm-ease-out), border-color var(--openholm-dur-state) var(--openholm-ease-out);
+}
+
+.button:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: var(--openholm-opacity-disabled);
+}
+
+.sm {
+  min-height: var(--openholm-size-control-sm);
+  padding: 0 10px;
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+}
+
+.lg {
+  min-height: 40px;
+  padding: 0 var(--openholm-space-16);
+  font-size: var(--openholm-type-body-size);
+}
+
+/* Variants */
+.primary {
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--openholm-color-ink-hover);
+}
+
+.primary:focus-visible {
+  outline-color: var(--openholm-color-focus);
+}
+
+.secondary {
+  background: var(--openholm-color-surface);
+  border-color: var(--openholm-color-line-ctl);
+  color: var(--openholm-color-text);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--openholm-color-hover);
+}
+
+.secondary:active:not(:disabled) {
+  background: var(--openholm-color-press);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--openholm-color-text-2);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.ghost:active:not(:disabled) {
+  background: var(--openholm-color-press);
+  color: var(--openholm-color-text);
+}
+
+.ghost[aria-pressed="true"],
+.ghost[aria-expanded="true"] {
+  color: var(--openholm-color-text);
+}
+
+.danger {
+  background: var(--openholm-color-error-bg);
+  border-color: var(--openholm-color-error);
+  color: var(--openholm-color-error);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--openholm-color-error);
+  color: var(--openholm-color-surface);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--openholm-color-ink-hover);
+}
+
+/* Icon-only keeps a square 32 px hit area (never under 28 px). */
+.iconOnly {
+  width: var(--openholm-size-control-md);
+  padding: 0;
+}
+
+.loading {
+  cursor: progress;
+}
+
+.spinner {
+  animation: spin var(--openholm-duration-spin) linear infinite;
+}
+
+/* Reduced motion: a still icon instead of a spin that would run far too fast at the shortened duration. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

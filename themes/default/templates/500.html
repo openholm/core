@@ -1,0 +1,17 @@
+{{/* 500: a page failed. Self-contained, no layout: it gets only .Locale, .SiteName, .T and the asset funcs, since
+what failed may be the database that the layout's settings, menus and logo read. */}}
+{{define "500"}}<!doctype html>
+<html lang="{{ .Locale }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ .T "500.title" }} — {{ .SiteName }}</title>
+{{ assetTag "css/site.css" }}
+</head>
+<body>
+<main>
+<h1>{{ .T "500.title" }}</h1>
+<p>{{ .T "500.text" }}</p>
+</main>
+</body>
+</html>{{end}}

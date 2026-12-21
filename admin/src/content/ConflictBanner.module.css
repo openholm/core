@@ -1,0 +1,16 @@
+.message {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hint {
+  margin: var(--openholm-space-4) 0 0;
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--openholm-space-8);
+}

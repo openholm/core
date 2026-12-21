@@ -1,0 +1,44 @@
+/* The dock of the upload queue: bottom-right over every screen. */
+.queue {
+  position: fixed;
+  right: var(--openholm-space-20);
+  bottom: var(--openholm-space-20);
+  z-index: var(--openholm-z-toast);
+  width: 420px;
+  max-width: calc(100vw - 2 * var(--openholm-space-16));
+  max-height: calc(100dvh - 120px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-dialog);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.queueRows {
+  overflow-y: auto;
+}
+
+.queueHead {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-12) 10px var(--openholm-space-12) var(--openholm-space-16);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.queueTitle {
+  flex: 1;
+  font-size: var(--openholm-font-size-13);
+  font-weight: 600;
+}
+
+.queueNote {
+  margin: 0;
+  padding: 10px var(--openholm-space-16);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-bg);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}

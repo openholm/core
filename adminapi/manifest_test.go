@@ -1,0 +1,608 @@
+package adminapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/uptrace/bun"
+	"openholm.com/core/auth"
+	"openholm.com/core/module"
+	"openholm.com/core/settings"
+	"openholm.com/core/site"
+	"openholm.com/core/theme"
+)
+
+type manifestOut struct {
+	Site struct {
+		ID              int64    `json:"id"`
+		Name            string   `json:"name"`
+		DefaultLocale   string   `json:"defaultLocale"`
+		Hosts           []string `json:"hosts"`
+		TimeZone        string   `json:"timeZone"`
+		EditorListItems int      `json:"editorListItems"`
+		URLMode         string   `json:"urlMode"`
+		EditLocales     []string `json:"editLocales"`
+	} `json:"site"`
+	Permissions []string `json:"permissions"`
+	Sections    []struct {
+		ID, Label, Area string
+		Groups          []struct{ ID, Label string } `json:"groups"`
+		Items           []struct {
+			ID, Label, Route, Group, Icon string
+			Badge                         *struct {
+				Count        int
+				Label, Route string
+			} `json:"badge"`
+		}
+	} `json:"sections"`
+	MenuSlots   []struct{ Slot, Label string } `json:"menuSlots"`
+	Collections map[string]struct {
+		Label      string          `json:"label"`
+		Kind       string          `json:"kind"`
+		TitleField string          `json:"titleField"`
+		DescField  string          `json:"descriptionField"`
+		FixedSlugs []string        `json:"fixedSlugs"`
+		Fields     json.RawMessage `json:"fields"`
+		Blocks     map[string]struct {
+			Label  string
+			Schema json.RawMessage
+		} `json:"blocks"`
+		Starters []struct {
+			ID, Label string
+			Blocks    json.RawMessage
+		} `json:"starters"`
+		ListFields []string        `json:"listFields"`
+		Perms      map[string]bool `json:"perms"`
+	} `json:"collections"`
+}
+
+// items flattens the menu to "section/id" strings.
+func (m manifestOut) items() string {
+	var out []string
+	for _, s := range m.Sections {
+		for _, i := range s.Items {
+			out = append(out, s.ID+"/"+i.ID)
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+func (c *collEnv) manifest(who string) manifestOut {
+	c.t.Helper()
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies[who]))
+	if rec.Code != 200 {
+		c.t.Fatalf("manifest for %s = %d %s", who, rec.Code, rec.Body)
+	}
+	var m manifestOut
+	decode(c.t, rec, &m)
+	return m
+}
+
+func TestManifestFiltered(t *testing.T) {
+	c := newCollEnv(t)
+
+	m := c.manifest("author")
+	if m.Site.ID != c.s1.ID || m.Site.Name != c.s1.Name || m.Site.DefaultLocale != "en" || len(m.Site.Hosts) != 1 || m.Site.Hosts[0] != "one.localhost" {
+		t.Errorf("site = %+v", m.Site)
+	}
+	if got := m.items(); got != "content/pages.page,media/media,workspace/sites,workspace/tokens" {
+		t.Errorf("author items = %s", got)
+	}
+	if m.Sections[0].Label != "Content" || m.Sections[0].Items[0].Label != "Pages" || m.Sections[0].Items[0].Route != "/c/pages.page" {
+		t.Errorf("sections = %+v", m.Sections)
+	}
+	if strings.Join(m.Permissions, ",") != "pages.create,pages.edit.own,media.upload" {
+		t.Errorf("author permissions = %v", m.Permissions)
+	}
+	pg, ok := m.Collections["pages.page"]
+	if !ok {
+		t.Fatalf("collections = %+v", m.Collections)
+	}
+	want := map[string]bool{"create": true, "edit": false, "editOwn": true, "publish": false, "delete": false}
+	for k, v := range want {
+		if got, ok := pg.Perms[k]; !ok || got != v {
+			t.Errorf("author perms[%s] = %v (present %v), want %v", k, got, ok, v)
+		}
+	}
+	if pg.Label != "Pages" || pg.TitleField != "title" || len(pg.FixedSlugs) != 1 || pg.FixedSlugs[0] != "home" ||
+		!strings.Contains(string(pg.Fields), `"properties"`) || pg.Blocks["hero"].Label != "Hero" || string(pg.Blocks["hero"].Schema) != `{"type":"object"}` ||
+		pg.Blocks["pricing"].Label != "Pricing" {
+		t.Errorf("collection = %+v", pg)
+	}
+
+	if got := c.manifest("editor").items(); got != "content/pages.page,media/media,site.look/menus,workspace/sites,workspace/tokens" {
+		t.Errorf("editor items = %s", got)
+	}
+	if p := c.manifest("editor").Collections["pages.page"].Perms; !p["edit"] || !p["publish"] || !p["delete"] || p["editOwn"] {
+		t.Errorf("editor perms = %v", p)
+	}
+
+	// A person who manages users sees People (and Sites, as everybody) but no content and no Media (no media permission);
+	// the collection is not listed.
+	cl := c.manifest("clerk")
+	if got := cl.items(); got != "site.access/people,workspace/sites,workspace/tokens" || len(cl.Collections) != 0 {
+		t.Errorf("clerk items = %s, collections = %v", got, cl.Collections)
+	}
+
+	// The owner sees roles, Domain and the owner-only Analytics settings too, and every permission.
+	ow := c.manifest("owner")
+	if got := ow.items(); got != "content/pages.page,media/media,site.general/domain,site.look/menus,site.search/site.analytics,site.access/people,workspace/sites,workspace/roles,workspace/tokens,workspace/jobs" {
+		t.Errorf("owner items = %s", got)
+	}
+	// Sections come in the order of the core's list, each with its area.
+	var gotSecs []string
+	for _, sec := range ow.Sections {
+		gotSecs = append(gotSecs, sec.ID+":"+sec.Label+":"+sec.Area)
+	}
+	if got, want := strings.Join(gotSecs, ","), "content:Content:main,media:Media:main,site.general:General:site,site.look:Look:site,site.search:Search:site,site.access:Access:site,workspace:Workspace:workspace"; got != want {
+		t.Errorf("owner sections = %s, want %s", got, want)
+	}
+	if ow.Sections[2].Items[0].Route != "/settings/domain" || ow.Sections[3].Items[0].Route != "/menus" || ow.Sections[6].Items[1].Route != "/settings/roles" {
+		t.Errorf("owner settings = %+v", ow.Sections)
+	}
+	if len(ow.MenuSlots) != 2 || ow.MenuSlots[0].Slot != "header" || ow.MenuSlots[1].Label != "Footer" {
+		t.Errorf("menu slots = %+v, want the site theme's", ow.MenuSlots)
+	}
+	if len(ow.Permissions) != len(collPerms) {
+		t.Errorf("owner permissions = %v", ow.Permissions)
+	}
+}
+
+// The collection lists the active theme's starters for its own content type only; a theme with none
+// gives an empty list, not null.
+func TestManifestStarters(t *testing.T) {
+	c := newCollEnv(t)
+	st := c.manifest("editor").Collections["pages.page"].Starters
+	if len(st) != 1 || st[0].ID != "landing" || st[0].Label != "Landing page" || string(st[0].Blocks) != `[{"type":"hero","data":{"title":"T"}}]` {
+		t.Errorf("starters = %+v, want the pages.page starter of theme default only", st)
+	}
+
+	// A theme with none (or no lookup at all) gives [], not null, so the admin needs no null check.
+	for name, d := range map[string]Deps{"no lookup": {}, "no starters": {Starters: func(string) []theme.Starter { return nil }}} {
+		out, err := json.Marshal(d.startersFor("default", "pages.page"))
+		if err != nil || string(out) != "[]" {
+			t.Errorf("%s: starters = %s (%v), want []", name, out, err)
+		}
+	}
+}
+
+// The type's meta description field reaches the admin as declared; a type that names none sends "".
+func TestManifestDescriptionField(t *testing.T) {
+	if got := newCollEnv(t).manifest("editor").Collections["pages.page"].DescField; got != "" {
+		t.Errorf("descriptionField = %q, want empty", got)
+	}
+	c := newCollEnvWith(t, func(d *module.CollectionDef) { d.DescriptionField = "summary" })
+	if got := c.manifest("editor").Collections["pages.page"].DescField; got != "summary" {
+		t.Errorf("descriptionField = %q, want summary", got)
+	}
+}
+
+// Media is in the menu of whoever may upload or manage files; its badge counts the files used without alt text and
+// opens the library filtered to them. No such file: no badge.
+func TestManifestMediaBadge(t *testing.T) {
+	c := newLibEnv(t)
+	media := func(who string) (route string, badge string) {
+		t.Helper()
+		for _, s := range c.manifest(who).Sections {
+			for _, it := range s.Items {
+				if it.ID == "media" {
+					if it.Badge != nil {
+						badge = fmt.Sprintf("%d %s %s", it.Badge.Count, it.Badge.Label, it.Badge.Route)
+					}
+					return s.ID + " " + it.Label + " " + it.Route, badge
+				}
+			}
+		}
+		t.Fatalf("%s: no media item", who)
+		return "", ""
+	}
+	if route, badge := media("author"); route != "media Media /media" || badge != "" {
+		t.Errorf("author media = %q badge %q, want no badge", route, badge)
+	}
+	a, b := c.named("a.png", "image"), c.named("b.png", "image")
+	c.useIn(a, "p1", "en", "/fields/cover", true)
+	c.useIn(b, "p1", "en", "/blocks/0/data/image", true)
+	c.useIn(b, "p2", "uk", "/fields/cover", false)
+	for _, who := range []string{"author", "editor"} {
+		if _, badge := media(who); badge != "2 media.lib.missingAlt /media?missingAlt=1" {
+			t.Errorf("%s badge = %q", who, badge)
+		}
+	}
+
+	// Numbers that cannot be read leave the badge out; the menu still comes.
+	c.exec(`DROP TABLE core_media_uses`)
+	if route, badge := media("author"); route != "media Media /media" || badge != "" {
+		t.Errorf("without stats: media = %q badge %q", route, badge)
+	}
+}
+
+func TestManifestNoRole(t *testing.T) {
+	c := newCollEnv(t)
+	for _, who := range []string{"nobody", "other"} {
+		rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies[who]))
+		wantProblem(t, rec, 403, "forbidden")
+	}
+	wantProblem(t, c.do("GET", "/sites/99/manifest", nil, withCookie(c.cookies["owner"])), 404, "not_found")
+	wantProblem(t, c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil), 401, "unauthenticated")
+}
+
+// The settings groups a person may edit are menu items of their own, each in the section its group names: General
+// and Contact, Languages and Domain in site.general, Analytics in site.search, People in site.access, the workspace
+// items last; the owner-only Analytics group is hidden from everybody else.
+func TestManifestSettingsItems(t *testing.T) {
+	s := newSettingsEnv(t)
+	// A theme's settings group is shown in the Theme section, not as an item of its own.
+	if err := s.store.Define(module.SettingsGroup{ID: "theme_default", Label: "Default", Perm: settings.PermSettings,
+		Schema: json.RawMessage(`{"type":"object"}`)}); err != nil {
+		t.Fatal(err)
+	}
+	settingsItems := func(c *http.Cookie) string {
+		t.Helper()
+		rec := s.do("GET", fmt.Sprintf("/sites/%d/manifest", s.s1.ID), nil, withCookie(c))
+		if rec.Code != 200 {
+			t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+		}
+		var m manifestOut
+		decode(t, rec, &m)
+		var out []string
+		for _, sec := range m.Sections {
+			if sec.Area == "main" {
+				continue
+			}
+			for _, i := range sec.Items {
+				out = append(out, i.ID+"="+i.Route)
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	want := "site.general=/settings/site/general,site.contact=/settings/site/contact,languages=/settings/languages,domain=/settings/domain," +
+		"site.analytics=/settings/site/analytics,people=/settings/people,sites=/settings/sites,roles=/settings/roles," +
+		"tokens=/settings/tokens,jobs=/settings/jobs"
+	if got := settingsItems(s.owner); got != want {
+		t.Errorf("owner settings items =\n%s\nwant\n%s", got, want)
+	}
+	want = "site.general=/settings/site/general,site.contact=/settings/site/contact," +
+		"languages=/settings/languages,people=/settings/people,sites=/settings/sites,tokens=/settings/tokens"
+	if got := settingsItems(s.admin); got != want {
+		t.Errorf("admin settings items =\n%s\nwant\n%s (no Analytics, Domain, Roles, Jobs)", got, want)
+	}
+	if got := settingsItems(s.editor); got != "sites=/settings/sites,tokens=/settings/tokens" {
+		t.Errorf("editor settings items = %s", got)
+	}
+}
+
+// nestedColl is a bare type of the editor's permissions.
+func nestedColl(typ string, order int, tweak func(*module.CollectionDef)) module.CollectionDef {
+	def := module.CollectionDef{
+		Type: typ, Label: typ, Section: "content", Order: order, TitleField: "title",
+		Perms: module.CollectionPerms{Edit: "pages.edit"},
+	}
+	if tweak != nil {
+		tweak(&def)
+	}
+	return def
+}
+
+func (m manifestOut) item(id string) (route, group string, ok bool) {
+	for _, s := range m.Sections {
+		for _, i := range s.Items {
+			if i.ID == id {
+				return i.Route, i.Group, true
+			}
+		}
+	}
+	return "", "", false
+}
+
+func TestManifestCollectionModuleGroup(t *testing.T) {
+	c := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) {
+		d.PanelGroups = func() []module.PanelGroup { return []module.PanelGroup{{ID: "y", Label: "Y", Order: 15}} }
+	},
+		nestedColl("y.post", 20, func(d *module.CollectionDef) { d.Group = "y" }),
+		nestedColl("y.cat", 21, func(d *module.CollectionDef) { d.Group, d.Route, d.Kind = "y", "/t/y.cat", "taxonomy" }),
+	)
+	m := c.manifest("editor")
+	if got, want := m.items(), "content/pages.page,content/y.post,content/y.cat,media/media,site.look/menus,workspace/sites,workspace/tokens"; got != want {
+		t.Errorf("items = %s, want %s", got, want)
+	}
+	for id, want := range map[string]string{"pages.page": "types", "y.post": "y", "y.cat": "y"} {
+		if _, group, _ := m.item(id); group != want {
+			t.Errorf("%s group = %q, want %q", id, group, want)
+		}
+	}
+	if route, _, _ := m.item("y.cat"); route != "/t/y.cat" || m.Collections["y.cat"].Kind != "taxonomy" {
+		t.Errorf("y.cat route %q kind %q", route, m.Collections["y.cat"].Kind)
+	}
+	for _, s := range m.Sections {
+		got := fmt.Sprint(s.Groups)
+		if s.ID == "content" && got != "[{y Y}]" || s.ID != "content" && len(s.Groups) != 0 {
+			t.Errorf("section %s groups = %s", s.ID, got)
+		}
+	}
+}
+
+// A declared group whose items are all hidden (here: their module is off on the site) is not listed.
+func TestManifestModuleGroupHiddenWhenEmpty(t *testing.T) {
+	c := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) {
+		d.PanelGroups = func() []module.PanelGroup { return []module.PanelGroup{{ID: "y", Label: "Y", Order: 15}} }
+		d.ModuleOf = func(kind, id string) string {
+			if kind == OwnedCollection && strings.HasPrefix(id, "y.") {
+				return "y"
+			}
+			return ""
+		}
+		d.ModuleOn = func(_ context.Context, _ int64, m string) (bool, error) { return m != "y", nil }
+	},
+		nestedColl("y.post", 20, func(d *module.CollectionDef) { d.Group = "y" }),
+	)
+	m := c.manifest("editor")
+	if got, want := m.items(), "content/pages.page,media/media,site.look/menus,workspace/sites,workspace/tokens"; got != want {
+		t.Errorf("items = %s, want %s", got, want)
+	}
+	for _, s := range m.Sections {
+		if len(s.Groups) != 0 {
+			t.Errorf("section %s groups = %v, want none", s.ID, s.Groups)
+		}
+	}
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
+	if strings.Contains(rec.Body.String(), `"groups"`) {
+		t.Errorf("groups present: %s", rec.Body)
+	}
+}
+
+// A group whose declaring module is off on the site is not listed, and the items of other modules that name it (a
+// vocabulary taxonomy registers for blog) fall back to types.
+func TestManifestGroupOfModuleOff(t *testing.T) {
+	c := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) {
+		d.PanelGroups = func() []module.PanelGroup { return []module.PanelGroup{{ID: "y", Label: "Y", Order: 15}} }
+		d.ModuleOf = func(kind, id string) string {
+			switch {
+			case kind == OwnedGroup && id == "y":
+				return "y"
+			case kind == OwnedCollection && id == "y.cat":
+				return "tax"
+			}
+			return ""
+		}
+		d.ModuleOn = func(_ context.Context, _ int64, m string) (bool, error) { return m != "y", nil }
+	},
+		nestedColl("y.cat", 21, func(d *module.CollectionDef) { d.Group = "y" }),
+	)
+	m := c.manifest("editor")
+	if _, group, ok := m.item("y.cat"); !ok || group != "types" {
+		t.Errorf("y.cat group = %q (found %v), want types", group, ok)
+	}
+	for _, s := range m.Sections {
+		if len(s.Groups) != 0 {
+			t.Errorf("section %s groups = %v, want none", s.ID, s.Groups)
+		}
+	}
+}
+
+// An item naming a group menuFor was not given shows in types.
+func TestMenuForUnlistedGroupIsTypes(t *testing.T) {
+	items := []module.MenuItem{{Section: "content", ID: "x", Label: "X", Group: "gone"}}
+	got := menuFor(items, nil, map[string]bool{}, auth.User{})
+	if len(got) != 1 || got[0].Items[0].Group != "types" || len(got[0].Groups) != 0 {
+		t.Errorf("menu = %+v, want x in types, no groups", got)
+	}
+}
+
+// A type's icon reaches the manifest item; a type without one has none.
+func TestManifestItemIcon(t *testing.T) {
+	c := newCollEnvExtra(t, collPerms, nil, nestedColl("y.post", 20, func(d *module.CollectionDef) { d.Icon = "newspaper" }))
+	icons := map[string]string{}
+	for _, s := range c.manifest("editor").Sections {
+		for _, it := range s.Items {
+			icons[it.ID] = it.Icon
+		}
+	}
+	if icons["y.post"] != "newspaper" || icons["pages.page"] != "" {
+		t.Errorf("icons = %v, want y.post newspaper, pages.page none", icons)
+	}
+}
+
+func TestMenuForModuleGroups(t *testing.T) {
+	items := []module.MenuItem{
+		{Section: "content", ID: "a", Label: "A", Order: 10},
+		{Section: "content", ID: "b.post", Label: "Posts", Order: 15, Group: "b"},
+		{Section: "content", ID: "b.hidden", Label: "Hidden", Order: 16, Group: "b", Perm: "no.such"},
+		{Section: "content", ID: "b.tags", Label: "Tags", Order: 17, Group: "b"},
+		{Section: "content", ID: "z.x", Label: "X", Order: 5, Group: "z", Perm: "no.such"},
+		{Section: "content", ID: "trash", Label: "Trash", Order: 95, Group: module.GroupFooter},
+	}
+	groups := []module.PanelGroup{{ID: "z", Label: "Z", Order: 20}, {ID: "b", Label: "B", Order: 15}}
+	got := menuFor(items, groups, map[string]bool{}, auth.User{})
+	var ids []string
+	for _, s := range got {
+		for _, i := range s.Items {
+			ids = append(ids, s.ID+"/"+i.ID+">"+i.Group)
+		}
+	}
+	if want := "content/a>types,content/b.post>b,content/b.tags>b,content/trash>footer"; strings.Join(ids, ",") != want {
+		t.Errorf("menu = %v, want %s", ids, want)
+	}
+	if len(got) != 1 || fmt.Sprint(got[0].Groups) != "[{b B}]" {
+		t.Errorf("groups = %+v, want [{b B}]", got)
+	}
+}
+
+// Module groups come in Order, then ID; the fixed groups are never listed.
+func TestMenuForGroupOrder(t *testing.T) {
+	items := []module.MenuItem{
+		{Section: "content", ID: "c1", Label: "C", Group: "c"},
+		{Section: "content", ID: "a1", Label: "A", Group: "a"},
+		{Section: "content", ID: "b1", Label: "B", Group: "b"},
+		{Section: "content", ID: "w", Label: "W", Group: module.GroupWorkflow},
+	}
+	groups := []module.PanelGroup{{ID: "c", Label: "C", Order: 1}, {ID: "b", Label: "B", Order: 5}, {ID: "a", Label: "A", Order: 5}}
+	got := menuFor(items, groups, map[string]bool{}, auth.User{})
+	if len(got) != 1 || fmt.Sprint(got[0].Groups) != "[{c C} {a A} {b B}]" {
+		t.Errorf("groups = %+v", got)
+	}
+}
+
+func TestManifestTimeZoneAndListFields(t *testing.T) {
+	c := newCollEnvWith(t, func(d *module.CollectionDef) { d.ListFields = []string{"tags", "author"} })
+	m := c.manifest("editor")
+	if m.Site.TimeZone != "UTC" {
+		t.Errorf("default timeZone = %q, want UTC", m.Site.TimeZone)
+	}
+	if got := m.Collections["pages.page"].ListFields; !slices.Equal(got, []string{"tags", "author"}) {
+		t.Errorf("listFields = %v", got)
+	}
+	general := fmt.Sprintf(`{"name":%q,"timeZone":"Europe/Kyiv"}`, c.s1.Name)
+	if err := c.settings.Put(context.Background(), c.s1.ID, "general", json.RawMessage(general), 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.manifest("editor").Site.TimeZone; got != "Europe/Kyiv" {
+		t.Errorf("timeZone = %q, want Europe/Kyiv", got)
+	}
+	// A type with no ListFields gives an empty list, never null.
+	c2 := newCollEnv(t)
+	rec := c2.do("GET", fmt.Sprintf("/sites/%d/manifest", c2.s1.ID), nil, withCookie(c2.cookies["editor"]))
+	if !strings.Contains(rec.Body.String(), `"listFields":[]`) {
+		t.Errorf("listFields not an empty list: %s", rec.Body)
+	}
+}
+
+// The manifest carries general.editorListItems for the editor: 5 when unset, the stored value otherwise.
+func TestManifestEditorListItems(t *testing.T) {
+	c := newCollEnv(t)
+	if got := c.manifest("editor").Site.EditorListItems; got != 5 {
+		t.Errorf("default editorListItems = %d, want 5", got)
+	}
+	for _, n := range []int{0, 12} {
+		general := fmt.Sprintf(`{"name":%q,"editorListItems":%d}`, c.s1.Name, n)
+		if err := c.settings.Put(context.Background(), c.s1.ID, "general", json.RawMessage(general), 0); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.manifest("editor").Site.EditorListItems; got != n {
+			t.Errorf("editorListItems = %d, want %d", got, n)
+		}
+	}
+}
+
+// The manifest tells the admin the site's URL mode.
+func TestManifestURLMode(t *testing.T) {
+	c := newCollEnv(t)
+	if got := c.manifest("editor").Site.URLMode; got != "unprefixed" {
+		t.Errorf("urlMode = %q, want unprefixed", got)
+	}
+	if err := c.sites.SetURLMode(context.Background(), c.s1.ID, site.URLPrefixed); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.manifest("editor").Site.URLMode; got != "prefixed" {
+		t.Errorf("urlMode = %q, want prefixed", got)
+	}
+}
+
+func TestManifestEditLocales(t *testing.T) {
+	c := newCollEnv(t)
+	if err := c.auth.SetSiteLocales(context.Background(), c.users["editor"].ID, c.s1.ID, []string{"en"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.manifest("editor").Site.EditLocales; len(got) != 1 || got[0] != "en" {
+		t.Errorf("scoped editor editLocales = %v, want [en]", got)
+	}
+	if got := c.manifest("author").Site.EditLocales; got == nil || len(got) != 0 {
+		t.Errorf("unscoped author editLocales = %#v, want []", got)
+	}
+	if got := c.manifest("owner").Site.EditLocales; got == nil || len(got) != 0 {
+		t.Errorf("owner editLocales = %#v, want []", got)
+	}
+}
+
+func TestManifestMediaHiddenWithoutMediaPerms(t *testing.T) {
+	c := newCollEnvPerms(t, collPerms, nil)
+	if _, err := c.auth.CreateRole(context.Background(), "Language editor", []string{"pages.edit"}); err != nil {
+		t.Fatal(err)
+	}
+	tr := c.env.user("tr@site.test", false)
+	id := c.env.roleIDByName("Language editor")
+	if err := c.auth.SetSiteRole(context.Background(), tr.ID, c.s1.ID, &id); err != nil {
+		t.Fatal(err)
+	}
+	c.cookies["tr"] = c.env.signIn("tr@site.test", goodPw)
+	if got := c.manifest("tr").items(); got != "content/pages.page,workspace/sites,workspace/tokens" {
+		t.Errorf("scoped-language editor items = %s, want no media", got)
+	}
+	if got := c.manifest("editor").items(); !strings.Contains(got, "media/media") {
+		t.Errorf("editor items = %s, want media", got)
+	}
+	if got := c.manifest("owner").items(); !strings.Contains(got, "media/media") {
+		t.Errorf("owner items = %s, want media", got)
+	}
+}
+
+// Content items carry their group (types by default, Scheduled in workflow, Trash in the footer); items of the other
+// sections carry none.
+func TestManifestGroups(t *testing.T) {
+	items := []module.MenuItem{
+		{Section: module.SectionContent, ID: "pages.page", Label: "Pages", Route: "/c/pages.page", Order: 10},
+		scheduledItem, trashItem,
+		{Section: module.SectionMedia, ID: "media", Label: "Media", Route: "/media", Order: 50},
+		{Section: module.SectionSiteLook, ID: "menus", Label: "Menus", Route: "/menus", Order: 15},
+	}
+	var got []string
+	for _, s := range menuFor(items, nil, map[string]bool{}, auth.User{}) {
+		for _, it := range s.Items {
+			got = append(got, s.ID+"/"+it.ID+":"+it.Group)
+		}
+	}
+	if want := "content/pages.page:types,content/scheduled:workflow,content/trash:footer,media/media:,site.look/menus:"; strings.Join(got, ",") != want {
+		t.Errorf("groups = %s, want %s", strings.Join(got, ","), want)
+	}
+	if !IsGroup(module.SectionContent, module.GroupWorkflow) || IsGroup(module.SectionContent, "saved") || IsGroup(module.SectionSiteGeneral, module.GroupTypes) {
+		t.Error("IsGroup: want only types, workflow and footer in content")
+	}
+}
+
+// The pages collection lands in the types group of the manifest.
+func TestManifestCollectionGroup(t *testing.T) {
+	c := newCollEnv(t)
+	m := c.manifest("owner")
+	if m.Sections[0].ID != "content" || m.Sections[0].Items[0].Group != "types" {
+		t.Errorf("content = %+v, want pages in types", m.Sections[0])
+	}
+	if m.Sections[1].ID != "media" || m.Sections[1].Items[0].Group != "" {
+		t.Errorf("media = %+v, want no group", m.Sections[1])
+	}
+}
+
+// A block type's icon and slash group reach the admin; a block without them sends neither key.
+func TestManifestBlockIconGroup(t *testing.T) {
+	c := newCollEnvWith(t, func(d *module.CollectionDef) {
+		d.Blocks = func(string) map[string]module.BlockSchema {
+			return map[string]module.BlockSchema{
+				"hero": {Label: "Hero", Icon: "panel-top", Group: "sections"},
+				"x":    {Label: "X"},
+			}
+		}
+	})
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
+	if rec.Code != 200 {
+		t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+	}
+	var m struct {
+		Collections map[string]struct {
+			Blocks map[string]map[string]json.RawMessage `json:"blocks"`
+		} `json:"collections"`
+	}
+	decode(t, rec, &m)
+	blocks := m.Collections["pages.page"].Blocks
+	if string(blocks["hero"]["icon"]) != `"panel-top"` || string(blocks["hero"]["group"]) != `"sections"` {
+		t.Errorf("hero = %s, want icon panel-top, group sections", blocks["hero"])
+	}
+	if _, ok := blocks["x"]["icon"]; ok {
+		t.Errorf("x has icon: %s", blocks["x"])
+	}
+	if _, ok := blocks["x"]["group"]; ok {
+		t.Errorf("x has group: %s", blocks["x"])
+	}
+}

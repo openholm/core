@@ -1,0 +1,117 @@
+.wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger,
+.textTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-6);
+  min-height: var(--openholm-size-control-md);
+  border: var(--openholm-border-hairline) solid transparent;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+  cursor: pointer;
+}
+
+.trigger {
+  width: var(--openholm-size-control-md);
+}
+
+.textTrigger {
+  padding: 0 var(--openholm-space-8);
+}
+
+.trigger:hover,
+.textTrigger:hover,
+.trigger[aria-expanded="true"],
+.textTrigger[aria-expanded="true"] {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.trigger:focus-visible,
+.textTrigger:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.menu {
+  position: fixed;
+  /* Placed by Menu.tsx from the trigger's rect. */
+  top: 0;
+  left: 0;
+  z-index: var(--openholm-z-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: var(--openholm-space-4);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+}
+
+.aboveModal {
+  z-index: calc(var(--openholm-z-modal) + 1);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: var(--openholm-size-control-md);
+  padding: 0 var(--openholm-space-8);
+  border: 0;
+  border-radius: var(--openholm-radius-sm);
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-type-body-size);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover:not(:disabled),
+.item:focus-visible {
+  background: var(--openholm-color-hover);
+}
+
+.item:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.item:disabled {
+  color: var(--openholm-color-text-3);
+  cursor: not-allowed;
+}
+
+.danger {
+  color: var(--openholm-color-error);
+}
+
+.separator {
+  height: var(--openholm-border-hairline);
+  margin: var(--openholm-space-6) var(--openholm-space-4);
+  background: var(--openholm-color-line);
+}
+
+.label {
+  min-width: 0;
+}
+
+/* Quiet text on the right of an item (a tab's language in the overflow menu). */
+.hint {
+  margin-left: auto;
+  padding-left: var(--openholm-space-12);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+}

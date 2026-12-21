@@ -1,0 +1,8 @@
+{{define "block/hero"}}<section class="hero"{{ if .Anchor }} id="{{ .Anchor }}"{{ end }}>
+{{ with .Data.eyebrow }}<p class="hero-eyebrow">{{ . }}</p>
+{{ end }}<h1 class="hero-title">{{ .Data.title }}</h1>
+{{ with .Data.lead }}<p class="hero-lead">{{ . }}</p>
+{{ end }}{{ with .Data.action }}<p class="hero-action"><a href="{{ .href }}">{{ .label }}</a></p>
+{{ end }}{{ with .Data.secondary }}<p class="hero-secondary"><a href="{{ .href }}">{{ .label }}</a></p>
+{{ end }}{{ with .Data.image }}<div class="hero-image">{{ img . "content" "sizes=(max-width: 42rem) calc(100vw - 2rem), 40rem" }}</div>
+{{ end }}</section>{{end}}

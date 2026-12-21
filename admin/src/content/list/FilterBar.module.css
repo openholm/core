@@ -1,0 +1,184 @@
+/* The filter bar of a content list (gap 8, wraps; search 260px on --bg). */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  width: 260px;
+  height: var(--openholm-size-control-md);
+  padding: 0 var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-bg);
+  color: var(--openholm-color-text-3);
+}
+
+.search:focus-within {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-14);
+}
+
+.search input::placeholder {
+  color: var(--openholm-color-text-3);
+}
+
+/* A chip and, when applied, its × (applied, removable). */
+.chipWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--openholm-radius-pill);
+  background: transparent;
+  color: var(--openholm-color-text-3);
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+.clear:focus-visible,
+.clearAll:focus-visible,
+.pick:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+.clearAll {
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-8);
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  cursor: pointer;
+}
+
+.clearAll:hover {
+  background: var(--openholm-color-hover);
+}
+
+.grow {
+  flex: 1;
+}
+
+.locales {
+  padding-bottom: var(--openholm-space-4);
+  margin-bottom: var(--openholm-space-4);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.pick {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick[aria-pressed="true"] {
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.dates {
+  display: flex;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8);
+  margin-top: var(--openholm-space-4);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+}
+
+.dates label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.dates input {
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-6);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+}
+
+/* Save view (List: ghost, 28px, 13px). */
+.saveView {
+  display: inline-flex;
+  align-items: center;
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-8);
+  border: 0;
+  border-radius: var(--openholm-radius-md);
+  background: transparent;
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-font-size-13);
+  font-weight: var(--openholm-type-small-strong-weight);
+  cursor: pointer;
+}
+
+button.saveView:hover {
+  background: var(--openholm-color-hover);
+}
+
+/* The name of a saved view: field, the error under it, Save. */
+.viewName {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+  min-width: 220px;
+  padding: var(--openholm-space-4);
+}
+
+.viewName input {
+  height: var(--openholm-size-control-md);
+  padding: 0 var(--openholm-space-8);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+}
+
+.viewError {
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-font-size-12);
+}

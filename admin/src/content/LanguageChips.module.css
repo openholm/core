@@ -1,0 +1,51 @@
+/* Locale chips of the editor header. */
+.chips {
+  display: flex;
+  gap: var(--openholm-space-4);
+}
+
+.loc {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openholm-space-6);
+  height: var(--openholm-size-control-sm);
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.loc:hover {
+  background: var(--openholm-color-hover);
+}
+
+.loc:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.on {
+  border-color: var(--openholm-color-text);
+  color: var(--openholm-color-text);
+  cursor: default;
+}
+
+.on:hover {
+  background: var(--openholm-color-surface);
+}
+
+/* Missing → create. */
+.missing {
+  border-style: dashed;
+  color: var(--openholm-color-text-3);
+}
+
+.loc[aria-disabled="true"] {
+  cursor: default;
+}

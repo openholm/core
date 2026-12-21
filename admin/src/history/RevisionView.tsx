@@ -1,0 +1,140 @@
+import { t } from "../i18n/t";
+import { formatDateTime } from "../content/format";
+import { blockData, blockType, defOf, isObject } from "../content/draft";
+import type { BlockDef } from "../content/draft";
+import { textKindOf } from "../content/canvas/convert";
+import { Button, InlineAlert, Skeleton } from "../ui";
+import { authorName, revisionName, useRevision } from "./api";
+import type { Revision } from "./api";
+import { display, titleCase } from "./diff";
+import styles from "./history.module.css";
+
+export interface RevisionViewProps {
+  site: number;
+  type: string;
+  entryId: string;
+  summary: Revision;
+  defs: Record<string, BlockDef>;
+  live: boolean;
+  // What the open revision can be compared with, when there is something: the live version or the current draft.
+  compareLabel?: string;
+  onCompare?: () => void;
+  // Missing when the user cannot edit the entry.
+  onRestore?: () => void;
+}
+
+// A version or checkpoint opened read-only.
+export function RevisionView({ site, type, entryId, summary, defs, live, compareLabel, onCompare, onRestore }: RevisionViewProps) {
+  const query = useRevision(site, type, entryId, summary.id);
+  const isVersion = summary.kind === "version";
+  const author = authorName(summary);
+  const meta = [
+    t("history.view.readOnly"),
+    t(isVersion ? "history.view.published" : "history.view.autosaved", { date: formatDateTime(summary.createdAt) }) + (author ? t("history.view.by", { name: author }) : ""),
+    ...(isVersion ? [live ? t("history.live") : t("history.view.notLive")] : []),
+  ].join(" · ");
+  const data = query.data;
+
+  return (
+    <section className={styles.viewer} aria-labelledby="history-viewer-title">
+      <header className={styles.viewerHead}>
+        <div>
+          <h2 id="history-viewer-title" className={styles.viewerTitle}>
+            {t("history.view.title", { name: revisionName(summary) })}
+          </h2>
+          <p className={styles.meta}>{meta}</p>
+        </div>
+        <div className={styles.viewerActions}>
+          {compareLabel && onCompare && (
+            <Button size="sm" onClick={onCompare}>
+              {compareLabel}
+            </Button>
+          )}
+          {onRestore && (
+            <Button size="sm" variant="primary" onClick={onRestore}>
+              {isVersion ? t("history.restore.version", { n: summary.n }) : t("history.restore.checkpoint")}
+            </Button>
+          )}
+        </div>
+      </header>
+      {query.isError && <InlineAlert tone="error" action={<Button size="sm" onClick={() => void query.refetch()}>{t("common.retry")}</Button>}>{t("history.view.loadFailed")}</InlineAlert>}
+      {query.isPending && (
+        <div role="status" aria-label={t("ui.loading")} className={styles.stack}>
+          <Skeleton height={20} width="40%" />
+          <Skeleton height={80} />
+        </div>
+      )}
+      {data && (
+        <div className={styles.stack}>
+          <dl className={styles.props}>
+            <dt>{t("history.view.address")}</dt>
+            <dd>/{data.slug}</dd>
+          </dl>
+          <FieldList fields={data.fields} />
+          <h3 className={styles.sectionTitle}>{t("history.view.blocks")}</h3>
+          {Array.isArray(data.blocks) && data.blocks.length > 0 ? (
+            data.blocks.map((block, i) => <BlockView key={i} block={block} defs={defs} />)
+          ) : (
+            <p className={styles.meta}>{t("history.view.noBlocks")}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FieldList({ fields }: { fields: unknown }) {
+  const entries = isObject(fields) ? Object.entries(fields) : [];
+  if (entries.length === 0) return null;
+  return (
+    <dl className={styles.props}>
+      {entries.map(([key, value]) => (
+        <div key={key} className={styles.propRow}>
+          <dt>{titleCase(key)}</dt>
+          <dd>{display(value) || <span className={styles.muted}>{t("history.compare.notSet")}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function BlockView({ block, defs }: { block: unknown; defs: Record<string, BlockDef> }) {
+  const type = blockType(block) ?? "";
+  const data = blockData(block);
+  const kind = textKindOf(type, defs);
+  const props = isObject(data) ? data : {};
+  if (kind === "paragraph") return <p className={styles.prose}>{display(props["spans"])}</p>;
+  if (kind === "heading") return <h3 className={styles.proseHeading}>{display(props["spans"])}</h3>;
+  if (kind === "quote") {
+    return (
+      <blockquote className={styles.quote}>
+        {display(props["spans"])}
+        {typeof props["attribution"] === "string" && props["attribution"] !== "" && <footer>{props["attribution"]}</footer>}
+      </blockquote>
+    );
+  }
+  if (kind === "code") {
+    return (
+      <pre className={styles.code}>
+        <code>{display(props["text"])}</code>
+      </pre>
+    );
+  }
+  const label = defOf(defs, block)?.label ?? (type || t("editor.block.unknown"));
+  const rows = Object.entries(props);
+  return (
+    <div className={styles.card}>
+      <p className={styles.cardLabel}>{label}</p>
+      {rows.length > 0 && (
+        <dl className={styles.props}>
+          {rows.map(([key, value]) => (
+            <div key={key} className={styles.propRow}>
+              <dt>{titleCase(key)}</dt>
+              <dd>{display(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}

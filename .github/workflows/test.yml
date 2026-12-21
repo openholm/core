@@ -1,0 +1,73 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CGO_ENABLED: "0"
+  GOFLAGS: -tags=nodynamic
+  GOWORK: "off"
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+
+  postgres:
+    runs-on: ubuntu-latest
+    env:
+      OPENHOLM_TEST_POSTGRES_URL: postgres://openholm:openholm@localhost:5432/openholm?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      # A service container cannot take server arguments, and the tests need max_connections=400 as in make test-pg.
+      - name: Start Postgres
+        run: |
+          docker run -d --name pg -p 5432:5432 --tmpfs /var/lib/postgresql/data \
+            -e POSTGRES_USER=openholm -e POSTGRES_PASSWORD=openholm -e POSTGRES_DB=openholm postgres:17-alpine \
+            -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+          for _ in $(seq 1 120); do
+            docker exec pg pg_isready -q -h 127.0.0.1 -U openholm -d openholm && exit 0
+            sleep 0.5
+          done
+          echo "postgres did not start" >&2
+          exit 1
+      - run: go test ./...
+
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go run ./cmd/openapi > admin/openapi.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Admin checks and build
+        working-directory: admin
+        env:
+          CI: "true"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm gen
+          pnpm check
+          pnpm test
+          pnpm build

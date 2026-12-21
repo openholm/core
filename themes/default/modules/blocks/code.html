@@ -1,0 +1,1 @@
+{{define "block/code"}}<pre class="code"{{ if .Anchor }} id="{{ .Anchor }}"{{ end }}><code{{ with .Data.language }} data-lang="{{ . }}"{{ end }}>{{ .Data.text }}</code></pre>{{end}}

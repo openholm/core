@@ -1,0 +1,19 @@
+.wrap {
+  position: relative;
+  display: block;
+}
+
+.select {
+  appearance: none;
+  padding-right: var(--openholm-space-32);
+  cursor: pointer;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--openholm-space-12);
+  transform: translateY(-50%);
+  color: var(--openholm-color-text-2);
+  pointer-events: none;
+}

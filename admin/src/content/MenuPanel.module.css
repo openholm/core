@@ -1,0 +1,24 @@
+/* Show in menu: plain panel fields, nothing of its own. */
+.meta {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.save {
+  display: flex;
+}
+
+.note {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}

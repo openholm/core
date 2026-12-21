@@ -1,0 +1,316 @@
+/*
+ * Openholm admin design tokens. Values come from the design; names are --openholm-<group>-<name>.
+ * Light is the default (:root); dark is [data-theme="dark"], and [data-theme="system"] follows the OS.
+ */
+:root {
+  color-scheme: light;
+
+  /* Type: families */
+  --openholm-font-ui: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
+  --openholm-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* Type: interface scale (px) */
+  --openholm-font-size-10: 10px;
+  --openholm-font-size-11: 11px;
+  --openholm-font-size-12: 12px;
+  --openholm-font-size-13: 13px;
+  --openholm-font-size-14: 14px;
+  --openholm-font-size-15: 15px;
+  --openholm-font-size-16: 16px;
+  --openholm-font-size-20: 20px;
+  --openholm-font-size-22: 22px;
+  --openholm-font-size-28: 28px;
+
+  /* Type: styles, size / line height / weight / tracking */
+  --openholm-type-display-size: 28px;
+  --openholm-type-display-lh: 36px;
+  --openholm-type-display-weight: 650;
+  --openholm-type-display-tracking: -0.02em;
+  --openholm-type-title-size: 22px;
+  --openholm-type-title-lh: 28px;
+  --openholm-type-title-weight: 650;
+  --openholm-type-section-size: 20px;
+  --openholm-type-section-lh: 28px;
+  --openholm-type-section-weight: 600;
+  --openholm-type-lead-size: 16px;
+  --openholm-type-lead-lh: 24px;
+  --openholm-type-lead-weight: 500;
+  --openholm-type-dialog-size: 15px;
+  --openholm-type-dialog-lh: 20px;
+  --openholm-type-dialog-weight: 600;
+  --openholm-type-body-size: 14px;
+  --openholm-type-body-lh: 20px;
+  --openholm-type-body-weight: 400;
+  --openholm-type-small-size: 13px;
+  --openholm-type-small-lh: 18px;
+  --openholm-type-small-weight: 400;
+  --openholm-type-small-strong-size: 13px;
+  --openholm-type-small-strong-lh: 18px;
+  --openholm-type-small-strong-weight: 500;
+  --openholm-type-meta-size: 12px;
+  --openholm-type-meta-lh: 16px;
+  --openholm-type-meta-weight: 400;
+  --openholm-type-label-size: 11px;
+  --openholm-type-label-lh: 16px;
+  --openholm-type-label-weight: 600;
+  --openholm-type-label-tracking: 0.06em;
+  --openholm-type-micro-size: 10px;
+  --openholm-type-micro-lh: 16px;
+  --openholm-type-micro-weight: 600;
+  --openholm-type-mono-size: 12px;
+  --openholm-type-mono-lh: 16px;
+  --openholm-type-mono-weight: 400;
+  --openholm-type-mono-small-size: 11px;
+  --openholm-type-mono-small-lh: 16px;
+  --openholm-type-mono-small-weight: 500;
+
+  /* Type: writing surface (content) */
+  --openholm-type-reading-size: 17px;
+  --openholm-type-reading-lh: 28px;
+  --openholm-type-quote-size: 18px;
+  --openholm-type-quote-lh: 28px;
+  --openholm-type-heading-2-size: 24px;
+  --openholm-type-heading-2-lh: 32px;
+  --openholm-type-heading-1-size: 30px;
+  --openholm-type-heading-1-lh: 38px;
+
+  /* Space: 4 px grid with 2 and 6 px steps */
+  --openholm-space-2: 2px;
+  --openholm-space-4: 4px;
+  --openholm-space-6: 6px;
+  --openholm-space-8: 8px;
+  --openholm-space-12: 12px;
+  --openholm-space-16: 16px;
+  --openholm-space-20: 20px;
+  --openholm-space-24: 24px;
+  --openholm-space-28: 28px;
+  --openholm-space-32: 32px;
+  --openholm-space-48: 48px;
+  --openholm-space-56: 56px;
+
+  /* Radius */
+  --openholm-radius-bar: 2px;
+  --openholm-radius-xs: 4px;
+  --openholm-radius-sm: 6px;
+  --openholm-radius-md: 8px;
+  --openholm-radius-lg: 10px;
+  --openholm-radius-xl: 12px;
+  --openholm-radius-dialog: 14px;
+  --openholm-radius-pill: 999px;
+
+  /* Sizes */
+  --openholm-size-control-sm: 28px;
+  --openholm-size-control-md: 32px;
+  --openholm-size-control-lg: 36px;
+  --openholm-size-row-md: 40px;
+  --openholm-size-row-lg: 48px;
+  --openholm-size-header: 48px;
+  --openholm-size-tabs: 40px;
+  --openholm-size-icon-sm: 12px;
+  --openholm-size-icon-md: 16px;
+  --openholm-size-icon-lg: 20px;
+  --openholm-size-avatar-xs: 20px;
+  --openholm-size-avatar-sm: 24px;
+  --openholm-size-avatar-md: 32px;
+  --openholm-size-avatar-lg: 48px;
+  --openholm-size-avatar-xl: 56px;
+
+  /* Border widths */
+  --openholm-border-hairline: 1px;
+  --openholm-border-strong: 1.5px;
+  --openholm-border-focus: 2px;
+
+  /* Motion */
+  --openholm-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --openholm-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --openholm-dur-state: 160ms;
+  --openholm-dur-toast-in: 160ms;
+  --openholm-dur-toast-out: 120ms;
+  --openholm-dur-toast-hold: 6000ms;
+  --openholm-dur-toast-hold-undo: 8000ms;
+  --openholm-dur-menu-in: 120ms;
+  --openholm-dur-menu-out: 80ms;
+  --openholm-dur-panel-in: 200ms;
+  --openholm-dur-panel-out: 160ms;
+  --openholm-dur-dialog-in: 160ms;
+  --openholm-dur-dialog-out: 120ms;
+  --openholm-dur-reduced: 80ms;
+  --openholm-duration-spin: 900ms;
+
+  /* Layers and states */
+  --openholm-z-raised: 1;
+  --openholm-z-menu: 20;
+  --openholm-z-modal: 50;
+  --openholm-z-toast: 60;
+  --openholm-opacity-disabled: 0.45;
+  --openholm-opacity-dragging: 0.5;
+  /* A pressed button on an ink surface, the same in both themes. */
+  --openholm-color-on-ink-pressed: rgba(127, 127, 127, 0.28);
+
+  /* Colour */
+  --openholm-color-bg: #F6F6F4;
+  --openholm-color-surface: #FFFFFF;
+  --openholm-color-raised: #FFFFFF;
+  --openholm-color-sunken: #EFEFEC;
+  --openholm-color-hover: #EBEBE7;
+  --openholm-color-press: #E2E1DC;
+  --openholm-color-line: #E3E2DD;
+  --openholm-color-line-2: #CDCBC4;
+  --openholm-color-line-ctl: #7A7C84;
+  --openholm-color-text: #17181B;
+  --openholm-color-text-2: #4E5057;
+  --openholm-color-text-3: #61636B;
+  --openholm-color-ctl: #7A7C84;
+  --openholm-color-ink: #17181B;
+  --openholm-color-ink-hover: #2C2E33;
+  --openholm-color-on-ink: #FFFFFF;
+  --openholm-color-accent: #0A6F78;
+  --openholm-color-accent-soft: #DDEFEF;
+  --openholm-color-focus: #0A6F78;
+  --openholm-color-focus-on-ink: #4CC3CB;
+  --openholm-color-draft: #5E6169;
+  --openholm-color-draft-bg: #ECECE8;
+  --openholm-color-review: #5E43B5;
+  --openholm-color-review-bg: #EEE9FA;
+  --openholm-color-scheduled: #1D59C9;
+  --openholm-color-scheduled-bg: #E4ECFB;
+  --openholm-color-published: #18703D;
+  --openholm-color-published-bg: #E0F1E6;
+  --openholm-color-changed: #8F5400;
+  --openholm-color-changed-bg: #FAEFD9;
+  --openholm-color-unpublished: #4E5057;
+  --openholm-color-trashed: #B0261B;
+  --openholm-color-trashed-bg: #FBE8E5;
+  --openholm-color-warning: #9A3F00;
+  --openholm-color-warning-bg: #FDE8D7;
+  --openholm-color-error: #B42318;
+  --openholm-color-error-bg: #FDECEA;
+  --openholm-color-success: #18703D;
+  --openholm-color-success-bg: #E0F1E6;
+  --openholm-color-info: #1D59C9;
+  --openholm-color-info-bg: #E4ECFB;
+  --openholm-color-ins: #16653A;
+  --openholm-color-ins-bg: #D9F0E1;
+  --openholm-color-del: #9F2A1E;
+  --openholm-color-del-bg: #FBE3DF;
+  --openholm-color-skeleton: #CAC8C1;
+  --openholm-color-skeleton-2: #CCCAC4;
+  --openholm-color-scrim: rgba(23,24,27,.32);
+
+  --openholm-shadow-1: 0 1px 2px rgba(20,20,20,.06), 0 2px 6px rgba(20,20,20,.06);
+  --openholm-shadow-2: 0 1px 2px rgba(20,20,20,.06), 0 12px 32px rgba(20,20,20,.14);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --openholm-color-bg: #101113;
+  --openholm-color-surface: #17181B;
+  --openholm-color-raised: #1E2024;
+  --openholm-color-sunken: #0B0C0E;
+  --openholm-color-hover: #222429;
+  --openholm-color-press: #2A2C32;
+  --openholm-color-line: #25272C;
+  --openholm-color-line-2: #363940;
+  --openholm-color-line-ctl: #7A7D86;
+  --openholm-color-text: #ECECEE;
+  --openholm-color-text-2: #B6B8BF;
+  --openholm-color-text-3: #979BA3;
+  --openholm-color-ctl: #7A7D86;
+  --openholm-color-ink: #ECECEE;
+  --openholm-color-ink-hover: #FFFFFF;
+  --openholm-color-on-ink: #101113;
+  --openholm-color-accent: #4CC3CB;
+  --openholm-color-accent-soft: #123335;
+  --openholm-color-focus: #4CC3CB;
+  --openholm-color-focus-on-ink: #0A6F78;
+  --openholm-color-draft: #A6A9B1;
+  --openholm-color-draft-bg: #24262B;
+  --openholm-color-review: #B9A5F6;
+  --openholm-color-review-bg: #2A2443;
+  --openholm-color-scheduled: #8FB3FF;
+  --openholm-color-scheduled-bg: #1A2947;
+  --openholm-color-published: #72D39C;
+  --openholm-color-published-bg: #14301F;
+  --openholm-color-changed: #F0B34A;
+  --openholm-color-changed-bg: #37290F;
+  --openholm-color-unpublished: #B6B8BF;
+  --openholm-color-trashed: #FF8E84;
+  --openholm-color-trashed-bg: #3B1A17;
+  --openholm-color-warning: #FFA066;
+  --openholm-color-warning-bg: #3A2213;
+  --openholm-color-error: #FF8E84;
+  --openholm-color-error-bg: #3B1A17;
+  --openholm-color-success: #72D39C;
+  --openholm-color-success-bg: #14301F;
+  --openholm-color-info: #8FB3FF;
+  --openholm-color-info-bg: #1A2947;
+  --openholm-color-ins: #7FDCA4;
+  --openholm-color-ins-bg: #143323;
+  --openholm-color-del: #FF9A90;
+  --openholm-color-del-bg: #3D1C19;
+  --openholm-color-skeleton: #3E4148;
+  --openholm-color-skeleton-2: #4A4D55;
+  --openholm-color-scrim: rgba(0,0,0,.56);
+
+  --openholm-shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.3);
+  --openholm-shadow-2: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+
+    --openholm-color-bg: #101113;
+    --openholm-color-surface: #17181B;
+    --openholm-color-raised: #1E2024;
+    --openholm-color-sunken: #0B0C0E;
+    --openholm-color-hover: #222429;
+    --openholm-color-press: #2A2C32;
+    --openholm-color-line: #25272C;
+    --openholm-color-line-2: #363940;
+    --openholm-color-line-ctl: #7A7D86;
+    --openholm-color-text: #ECECEE;
+    --openholm-color-text-2: #B6B8BF;
+    --openholm-color-text-3: #979BA3;
+    --openholm-color-ctl: #7A7D86;
+    --openholm-color-ink: #ECECEE;
+    --openholm-color-ink-hover: #FFFFFF;
+    --openholm-color-on-ink: #101113;
+    --openholm-color-accent: #4CC3CB;
+    --openholm-color-accent-soft: #123335;
+    --openholm-color-focus: #4CC3CB;
+    --openholm-color-focus-on-ink: #0A6F78;
+    --openholm-color-draft: #A6A9B1;
+    --openholm-color-draft-bg: #24262B;
+    --openholm-color-review: #B9A5F6;
+    --openholm-color-review-bg: #2A2443;
+    --openholm-color-scheduled: #8FB3FF;
+    --openholm-color-scheduled-bg: #1A2947;
+    --openholm-color-published: #72D39C;
+    --openholm-color-published-bg: #14301F;
+    --openholm-color-changed: #F0B34A;
+    --openholm-color-changed-bg: #37290F;
+    --openholm-color-unpublished: #B6B8BF;
+    --openholm-color-trashed: #FF8E84;
+    --openholm-color-trashed-bg: #3B1A17;
+    --openholm-color-warning: #FFA066;
+    --openholm-color-warning-bg: #3A2213;
+    --openholm-color-error: #FF8E84;
+    --openholm-color-error-bg: #3B1A17;
+    --openholm-color-success: #72D39C;
+    --openholm-color-success-bg: #14301F;
+    --openholm-color-info: #8FB3FF;
+    --openholm-color-info-bg: #1A2947;
+    --openholm-color-ins: #7FDCA4;
+    --openholm-color-ins-bg: #143323;
+    --openholm-color-del: #FF9A90;
+    --openholm-color-del-bg: #3D1C19;
+    --openholm-color-skeleton: #3E4148;
+    --openholm-color-skeleton-2: #4A4D55;
+    --openholm-color-scrim: rgba(0,0,0,.56);
+
+    --openholm-shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.3);
+    --openholm-shadow-2: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px rgba(0,0,0,.55);
+  }
+}

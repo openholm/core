@@ -1,0 +1,4 @@
+{
+  "preview.bar.draft": "This is a draft, not the live page. The link works until {expiresAt}.",
+  "preview.bar.contact": "Feedback: {contact}"
+}

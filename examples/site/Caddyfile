@@ -1,0 +1,12 @@
+# Caddy in front of the site. Locally it serves plain http on the port compose publishes. On a server, replace
+# ":80" with your domains (for example "example.com, www.example.com, admin.example.com") and drop "auto_https off":
+# Caddy then gets the certificates itself.
+{
+	auto_https off
+}
+
+:80 {
+	reverse_proxy site:8080 {
+		health_uri /_health
+	}
+}

@@ -1,0 +1,301 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-16);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--openholm-space-12);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--openholm-type-title-size);
+  line-height: var(--openholm-type-title-lh);
+  font-weight: var(--openholm-type-title-weight);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.note {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  padding-top: var(--openholm-space-12);
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--openholm-type-label-size);
+  line-height: var(--openholm-type-label-lh);
+  font-weight: var(--openholm-type-label-weight);
+  letter-spacing: var(--openholm-type-label-tracking);
+  text-transform: uppercase;
+  color: var(--openholm-color-text-2);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+}
+
+/* People table */
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.personText {
+  min-width: 0;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-weight: var(--openholm-type-small-strong-weight);
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+  border-radius: var(--openholm-radius-xs);
+}
+
+/* Short values (dates, status, counts, chips) stay on one line. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.you,
+.muted {
+  color: var(--openholm-color-text-3);
+}
+
+.email {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.active {
+  color: var(--openholm-color-published);
+}
+
+.disabled {
+  color: var(--openholm-color-trashed);
+}
+
+/* Copyable link */
+.copyRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--openholm-space-8);
+}
+
+.copyLabel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.copyName {
+  font-size: var(--openholm-type-small-strong-size);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.copyInput {
+  width: 100%;
+  min-height: var(--openholm-size-control-md);
+  padding: var(--openholm-space-6) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text);
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-type-mono-size);
+}
+
+.copyInput:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+/* Roles matrix */
+.matrixWrap {
+  overflow-x: auto;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+}
+
+.matrix {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--openholm-type-body-size);
+  line-height: var(--openholm-type-body-lh);
+}
+
+.matrix th,
+.matrix td {
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  text-align: left;
+  font-weight: inherit;
+}
+
+.matrix thead th {
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+  vertical-align: top;
+}
+
+.roleHead {
+  min-width: 112px;
+  text-align: center !important;
+}
+
+.roleName {
+  display: block;
+  color: var(--openholm-color-text);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.roleCount {
+  display: block;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 400;
+}
+
+.group {
+  background: var(--openholm-color-sunken);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-label-size) !important;
+  font-weight: var(--openholm-type-label-weight) !important;
+  letter-spacing: var(--openholm-type-label-tracking);
+  text-transform: uppercase;
+}
+
+.permission {
+  color: var(--openholm-color-text);
+}
+
+.cell {
+  text-align: center !important;
+}
+
+.box {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--openholm-color-accent);
+}
+
+.box:disabled {
+  cursor: default;
+}
+
+.box:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+/* Language picker (the languages a member can edit) */
+.pickBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-6);
+}
+
+.pickLabel {
+  font-size: var(--openholm-type-label-size);
+  line-height: var(--openholm-type-label-lh);
+  font-weight: var(--openholm-type-label-weight);
+  color: var(--openholm-color-text);
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-6);
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  height: var(--openholm-size-control-sm);
+  padding: 0 10px;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-2);
+  font: inherit;
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--openholm-color-hover);
+}
+
+.pick:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.pickOn {
+  border-color: var(--openholm-color-text);
+  color: var(--openholm-color-text);
+}
+
+/* Summary of what a limited member can do */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  padding: var(--openholm-space-12);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-sunken);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  color: var(--openholm-color-text-2);
+}
+
+.summaryTitle {
+  margin: 0;
+  font-weight: 600;
+  color: var(--openholm-color-text);
+}
+
+.summaryList {
+  margin: 0;
+  padding-left: var(--openholm-space-16);
+}
