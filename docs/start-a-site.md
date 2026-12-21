@@ -47,7 +47,8 @@ printf '%s\n' 'a password of 12+ chars' | docker compose run --rm -T site user c
 docker compose run --rm -T site site create --name example --host example.localhost --locale en --theme starter
 ```
 
-Then sign in at `http://admin.localhost:8095` and see the site at `http://example.localhost:8095`. Without Docker,
+Then sign in at `http://admin.localhost:8095` and publish a page with the slug `home`: it is the site's home page at
+`http://example.localhost:8095`. Until then the new site has no pages and shows its theme's "Page not found". Without Docker,
 `go run ./cmd/server serve` runs the same binary on SQLite in `./data`.
 
 The rest is in [self-hosting.md](self-hosting.md): the settings (`OPENHOLM_*`), PostgreSQL, storage, several copies and

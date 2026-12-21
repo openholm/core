@@ -10,7 +10,7 @@
 #   docker compose up -d --build --wait
 #   printf '%s\n' 'a password of 12+ chars' | docker compose run --rm -T site user create --email you@example.com --owner
 #   docker compose run --rm -T site site create --name example --host example.localhost --locale en --theme starter
-#   open http://admin.localhost:8095 (sign in) and http://example.localhost:8095
+#   open http://admin.localhost:8095 (sign in), publish a page with the slug "home", open http://example.localhost:8095
 #   docker compose down -v                  # stop and delete everything, data included
 #
 # The passwords and keys below are for this example only: put your own in an .env file or your platform's secrets.
@@ -82,8 +82,11 @@ services:
       - "127.0.0.1:${SITE_PORT:-8095}:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    # Caddy starts once the site answers: its first health check then passes, so it never marks the site down for
+    # the first check interval.
     depends_on:
-      - site
+      site:
+        condition: service_healthy
 
 configs:
   # Run once by the postgres image on an empty data dir: a role of its own for the site, its schema, and the role's

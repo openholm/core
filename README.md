@@ -20,7 +20,8 @@ printf '%s\n' 'a password of 12+ chars' | docker compose run --rm -T site user c
 docker compose run --rm -T site site create --name example --host example.localhost --locale en --theme starter
 ```
 
-Sign in at http://admin.localhost:8095 and see the site at http://example.localhost:8095.
+Sign in at http://admin.localhost:8095 and publish a page with the slug `home`: it is the site's home page at
+http://example.localhost:8095. Until then the new site has no pages and shows its theme's "Page not found".
 
 ## Docs
 
