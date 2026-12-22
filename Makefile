@@ -45,7 +45,7 @@ DOCKER_NODE = docker run --rm \
 	-e pnpm_config_store_dir=/pnpm-store/store \
 	$(NODE_IMAGE)
 
-.PHONY: test test-go test-admin test-s3 test-pg test-pgbouncer openapi get dist
+.PHONY: test test-go test-admin test-s3 test-pg test-pgbouncer openapi get dist release
 # make test ARGS="-run TestX ./app/" narrows the go test run.
 test: test-go test-admin
 
@@ -135,3 +135,30 @@ dist: openapi
 	@docker volume create openholm-admin-nm >/dev/null
 	$(DOCKER_NODE) sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm gen && pnpm build && \
 		pnpm licenses list --prod --json | node scripts/licenses.mjs'
+
+# make release VERSION=v0.1.1 makes a release of the core: a commit with the built admin beside main, and the tag on it.
+# The commit is made through a git index of its own, so the branch and the usual index stay as they are, and the
+# placeholder page comes back afterwards. A failure leaves no tag. It pushes nothing: a pushed version is public for
+# good (the module proxy keeps it), so the push is a step of its own.
+release:
+	@v='$(VERSION)'; \
+	die() { echo "release: $$*" >&2; exit 1; }; \
+	printf '%s\n' "$$v" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+' || die "usage: make release VERSION=v0.1.1"; \
+	[ "$$(git branch --show-current)" = main ] || die "not on main"; \
+	s=$$(git status --porcelain) || die "git status failed"; \
+	[ -z "$$s" ] || die "the working tree is dirty, commit first"; \
+	git fetch -q --tags origin main || die "git fetch failed"; \
+	[ "$$(git rev-parse HEAD)" = "$$(git rev-parse FETCH_HEAD)" ] || die "main differs from origin/main: push or pull first"; \
+	if git rev-parse -q --verify "refs/tags/$$v" >/dev/null; then die "the tag $$v exists"; fi; \
+	grep -qF "const Version = \"$${v#v}\"" version/version.go || die "version/version.go does not say $${v#v}"; \
+	trap 'git restore admin/dist/index.html' EXIT; trap 'exit 130' INT TERM HUP; \
+	$(MAKE) dist GO_WORK=off || die "the admin did not build"; \
+	grep -q 'id="root"' admin/dist/index.html || die "admin/dist holds no built admin"; \
+	index="$$(git rev-parse --absolute-git-dir)/release-index"; \
+	GIT_INDEX_FILE="$$index" git read-tree HEAD && \
+	GIT_INDEX_FILE="$$index" git add -f admin/dist && \
+	tree=$$(GIT_INDEX_FILE="$$index" git write-tree) && \
+	commit=$$(git commit-tree "$$tree" -p HEAD -m "Built admin for $$v" \
+		-m "Signed-off-by: $$(git config user.name) <$$(git config user.email)>") && \
+	git tag -a "$$v" -m "Openholm $${v#v}" "$$commit" || die "no release commit"; \
+	echo "Tagged $$v. Publish it: git push origin $$v"

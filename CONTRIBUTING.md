@@ -26,6 +26,17 @@ submit it under this repository's licence (MIT).
 git commit -s -m "Short summary of the change"
 ```
 
+## Releases (maintainers)
+
+`version/version.go` names the version; the tag is the same with a `v`. With that change on `main` and pushed:
+
+```sh
+make release VERSION=v0.1.1   # builds the admin into a commit beside main and tags it
+git push origin v0.1.1        # publishes it; a published version never changes
+```
+
+Only the tagged commit holds the built admin, so a site requires a tag, not `main`.
+
 ## Style
 
 - Go: `gofmt`, doc comments on exported names, comments that say why. Lines up to 120 characters.
