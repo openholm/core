@@ -117,6 +117,9 @@ that needs one (a start-time check, a hook on the build) belongs in a module the
   blocks; `x-openholm-*` marks and the media marks work as there. `blocks/<type>.html` is `{{define "block/<type>"}}`.
 - Block type names are unique across all modules and all compiled themes; a collision is a start error. Prefix your
   own (`starter-pricing`). A `blocks/<type>.html` with no schema is only allowed when it overrides a module block.
+- `"x-openholm-visible-when": {"field": "kind", "equals": "video"}` shows a field only while a sibling has that value
+  ([modules.md](modules.md#fields-that-depend-on-another-field)). A hidden value is kept and reaches the template, so
+  check the controlling field: `{{ if eq .kind "video" }}`.
 - `"x-openholm-text": true` counts on top-level properties of the block's schema and on the properties of the objects
   inside a top-level array (`items[].title`; what the text helpers read, item by item); a mark deeper than that is
   ignored.

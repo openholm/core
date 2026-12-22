@@ -306,6 +306,30 @@ field marked `"x-openholm-widget": "lead"` (blog's post `summary`), else `descri
 string one (pages). A marked field may name its placeholder and tooltip as admin string keys, `"x-openholm-placeholder"`
 and `"x-openholm-help"` (else its label shows); the side panel leaves it out.
 
+## Fields that depend on another field
+
+A property of a block, a content type or a settings group may show only while a sibling (a property of the same object)
+has a certain value:
+
+```json
+"kind":  {"type": "string", "enum": ["image", "video"], "default": "image"},
+"url":   {"type": "string", "x-openholm-visible-when": {"field": "kind", "equals": "video"}},
+"ratio": {"type": "string", "x-openholm-visible-when": {"field": "kind", "in": ["image", "video"]}},
+"note":  {"type": "string", "x-openholm-visible-when": {"field": "url"}}
+```
+
+- `{"field": …}` alone holds while the sibling is set: not absent, `null`, `false`, `0`, `""`, an empty list or an object
+  of only such values.
+- An absent sibling counts as its `default`. A hidden sibling hides the fields that depend on it.
+- It works at the top level, in nested objects, in the rows of a list and behind a local `$ref`.
+- While hidden, the field is not in the form and nothing about it stops a save or a publish, `required` included. The
+  server applies the same rule (`formschema`).
+- A build does not start with a condition that names an unknown field or the field itself, makes a cycle, or asks for a
+  value the sibling's `enum` lacks. `theme check` reports the same for a theme's blocks.
+- The title, the lead and `seo` are edited outside the form: a condition on them does not hide them there.
+- **The value of a hidden field is kept and still reaches the template.** A template checks the controlling field, not
+  the hidden one (`{{ if eq .kind "video" }}`), and a required field that is hidden may be absent.
+
 ## Permission check in an API handler
 
 `adminapi.Can(ctx, perm)` tells whether the signed-in user of the request holds `perm` on the site of the request, for

@@ -37,7 +37,8 @@ same name.
   sites that use the theme. Type names are unique across all modules and all compiled themes (a collision is a start
   error). A Go prepare step is registered with `ThemeRegistrar.PrepareBlock`. After a theme switch a block the new
   theme lacks renders nothing on the public site (logged once per theme and block type) and is a locked card in the
-  editor.
+  editor. A field with `x-openholm-visible-when` shows only while its condition on a sibling holds; its value is kept and
+  reaches the template also while hidden ([modules.md](modules.md#fields-that-depend-on-another-field)).
 - Theme settings: `settings` in `theme.json` is a JSON Schema of theme-specific values. Templates read the active
   theme's values with `.Setting "theme.<field>"` (saved value, else the schema default); values computed by the
   theme's `DeriveSettings` are merged over them. They are stored per site and per theme.

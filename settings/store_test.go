@@ -325,3 +325,27 @@ func TestGeneralEditorListItems(t *testing.T) {
 		}
 	}
 }
+
+// A field hidden by its condition does not refuse a value, and what it holds is kept.
+func TestSettingsPutHiddenField(t *testing.T) {
+	s, st, _ := newStore(t)
+	ctx := context.Background()
+	if err := s.Define(module.SettingsGroup{ID: "push", Label: "Push", Schema: json.RawMessage(`{"type":"object","required":["key"],
+		"properties":{"mode":{"type":"string","enum":["off","on"],"default":"off"},
+			"key":{"type":"string","minLength":3,"x-openholm-visible-when":{"field":"mode","equals":"on"}}}}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(ctx, st.ID, "push", json.RawMessage(`{}`), 0); err != nil {
+		t.Errorf("hidden and missing: %v", err)
+	}
+	var vv module.ValidationError
+	if err := s.Put(ctx, st.ID, "push", json.RawMessage(`{"mode":"on"}`), 0); !errors.As(err, &vv) {
+		t.Errorf("visible and missing: err = %v, want a ValidationError", err)
+	}
+	if err := s.Put(ctx, st.ID, "push", json.RawMessage(`{"mode":"off","key":"k"}`), 0); err != nil {
+		t.Errorf("hidden and too short: %v", err)
+	}
+	if got := getMap(t, s, st.ID, "push")["key"]; got != "k" {
+		t.Errorf("stored key = %v, want k", got)
+	}
+}

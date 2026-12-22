@@ -561,3 +561,16 @@ func TestDevLogsFieldFindings(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckBlockVisibleWhen(t *testing.T) {
+	withoutCoreDefault(t)
+	th := goTheme(t, "bl", map[string]string{
+		"blocks/clip.schema.json": `{"label":"Clip","schema":{"type":"object","properties":{
+			"url":{"type":"string","x-openholm-visible-when":{"field":"nope"}}}}}`,
+		"blocks/clip.html": `{{define "block/clip"}}<p></p>{{end}}`,
+	}, nil)
+	got := strings.Join(checkLines(t, checkApp(t, blocksMod(), th), "bl"), "\n")
+	if !strings.Contains(got, "blocks/clip.schema.json:1: the schema does not compile: ") || !strings.Contains(got, `unknown field "nope"`) {
+		t.Errorf("findings:\n%s", got)
+	}
+}

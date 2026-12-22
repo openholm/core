@@ -22,6 +22,7 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
+	"openholm.com/core/formschema"
 	"openholm.com/core/module"
 	"openholm.com/core/site"
 )
@@ -36,7 +37,7 @@ var groupID = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // group is a declared group with its compiled schema and defaults.
 type group struct {
 	def      module.SettingsGroup
-	schema   *jsonschema.Schema
+	schema   *formschema.Schema
 	defaults map[string]any
 }
 
@@ -117,13 +118,7 @@ func compile(def module.SettingsGroup) (*group, error) {
 	if !ok || root["type"] != "object" {
 		return nil, errors.New(`schema: must be an object schema ("type": "object")`)
 	}
-	c := jsonschema.NewCompiler()
-	c.DefaultDraft(jsonschema.Draft2020)
-	const url = "mem:///settings.json"
-	if err := c.AddResource(url, doc); err != nil {
-		return nil, fmt.Errorf("schema: %w", err)
-	}
-	sch, err := c.Compile(url)
+	sch, err := formschema.Compile("settings", def.Schema)
 	if err != nil {
 		return nil, fmt.Errorf("schema: %w", err)
 	}

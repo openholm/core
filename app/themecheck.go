@@ -29,6 +29,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"golang.org/x/mod/semver"
 
+	"openholm.com/core/formschema"
 	"openholm.com/core/module"
 	"openholm.com/core/site"
 	"openholm.com/core/theme"
@@ -746,18 +747,8 @@ func (c *checker) collection(typ string) (module.CollectionDef, bool) {
 }
 
 // compileSchema compiles a block data schema the way the blocks module does.
-func compileSchema(raw json.RawMessage) (*jsonschema.Schema, error) {
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
-		return nil, err
-	}
-	comp := jsonschema.NewCompiler()
-	comp.DefaultDraft(jsonschema.Draft2020)
-	const url = "mem:///block.json"
-	if err := comp.AddResource(url, doc); err != nil {
-		return nil, err
-	}
-	return comp.Compile(url)
+func compileSchema(raw json.RawMessage) (*formschema.Schema, error) {
+	return formschema.Compile("block", raw)
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
