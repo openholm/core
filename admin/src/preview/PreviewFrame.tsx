@@ -45,8 +45,10 @@ export interface PreviewFrameProps {
   savedAt: Date | null;
   // The block selected in the canvas; the page outlines it and tags it with the label.
   highlight: { block: string; label: string } | null;
-  // A block clicked in the page.
-  onSelect: (block: string) => void;
+  // A block clicked in the page, with the field of its data that was hit when the theme marks it.
+  onSelect: (block: string, field?: string) => void;
+  // A field of the entry itself clicked in the page.
+  onField: (field: string) => void;
   // A button of the tag on the selected block; missing for a read-only user, whose tag then shows only the label.
   onAction?: (action: BlockAction, block: string) => void;
   // Full-width Preview mode (else the Split panel).
@@ -59,7 +61,7 @@ export interface PreviewFrameProps {
 type Phase = "loading" | "updating" | "ready";
 
 // The entry's draft on the site host, framed.
-export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSelect, onAction, full, onBack, onShare }: PreviewFrameProps) {
+export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare }: PreviewFrameProps) {
   const { site } = useShell();
   const { link, failed, retry, renewIfDue } = usePanelLink(site.id, type, entryId);
   const openInTab = useOpenInTab(type, entryId);
@@ -74,6 +76,8 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
   highlightRef.current = highlight;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const onFieldRef = useRef(onField);
+  onFieldRef.current = onField;
   const onActionRef = useRef(onAction);
   onActionRef.current = onAction;
   const phaseRef = useRef(phase);
@@ -112,8 +116,11 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
       },
       // Only right after the user clicked into the page (the frame then has the focus): a page script posting
       // on its own cannot move the editor's focus or selection. Selecting moves the focus to the canvas.
-      onSelect(block) {
-        if (document.activeElement === el) onSelectRef.current(block);
+      onSelect(block, field) {
+        if (document.activeElement === el) onSelectRef.current(block, field);
+      },
+      onField(field) {
+        if (document.activeElement === el) onFieldRef.current(field);
       },
       // The same rule for the tag's buttons, and only on the block the tag is on; a delete still asks in the admin.
       onAction(action, block) {

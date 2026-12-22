@@ -1,3 +1,5 @@
+// @ts-expect-error The admin has no Node types; only this test reads a file.
+import { readFileSync } from "node:fs";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -67,6 +69,55 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The page's own script, run in this window with a stand-in for the admin around it.
+describe("bridge.js", () => {
+  const parent = Object.getOwnPropertyDescriptor(window, "parent")!;
+  const posted = vi.fn();
+  let listeners: [EventTarget, string, EventListener, unknown][] = [];
+
+  beforeEach(() => {
+    posted.mockReset();
+    const script = document.createElement("script");
+    script.setAttribute("data-admin-origin", "http://admin.localhost");
+    Object.defineProperty(document, "currentScript", { configurable: true, value: script });
+    Object.defineProperty(window, "parent", { configurable: true, value: { postMessage: posted } });
+    for (const target of [document, window]) {
+      const add = target.addEventListener.bind(target);
+      vi.spyOn(target, "addEventListener").mockImplementation((type: string, fn: unknown, opts?: unknown) => {
+        listeners.push([target, type, fn as EventListener, opts]);
+        add(type, fn as EventListener, opts as boolean);
+      });
+    }
+    new Function(readFileSync("../preview/bridge.js", "utf8"))();
+    document.body.innerHTML = `<h1 data-openholm-field="/title"><a href="/x"><b id="entry">Page</b></a></h1>
+      <div data-openholm-block="b1"><section><h2 data-openholm-field="/items/0/title"><i id="marked">Title</i></h2><p id="plain">Text</p>
+      <div data-openholm-field="/form"><div data-openholm-block="b2"><p id="nested">Form</p></div></div></section></div><p id="none">-</p>`;
+  });
+  afterEach(() => {
+    for (const [target, type, fn, opts] of listeners) target.removeEventListener(type, fn, opts as boolean);
+    listeners = [];
+    Reflect.deleteProperty(document, "currentScript");
+    Object.defineProperty(window, "parent", parent);
+    document.body.innerHTML = "";
+  });
+
+  it.each([
+    ["marked", { kind: "openholm-select", block: "b1", field: "/items/0/title" }],
+    ["plain", { kind: "openholm-select", block: "b1" }],
+    ["nested", { kind: "openholm-select", block: "b2" }],
+    ["entry", { kind: "openholm-field", field: "/title" }],
+  ])("a click on %s names what was clicked", (id, message) => {
+    const followed = fireEvent.click(document.getElementById(id)!);
+    expect(posted.mock.calls).toEqual([[message, "http://admin.localhost"]]);
+    expect(followed).toBe(false);
+  });
+
+  it("a click outside every mark says nothing", () => {
+    fireEvent.click(document.getElementById("none")!);
+    expect(posted).not.toHaveBeenCalled();
+  });
+});
+
 describe("bridge", () => {
   afterEach(() => document.querySelectorAll("body > iframe").forEach((f) => f.remove()));
 
@@ -74,7 +125,7 @@ describe("bridge", () => {
     const own = document.createElement("iframe");
     const other = document.createElement("iframe");
     document.body.append(own, other);
-    const handlers = { onReady: vi.fn(), onSelect: vi.fn(), onScroll: vi.fn(), onAction: vi.fn() };
+    const handlers = { onReady: vi.fn(), onSelect: vi.fn(), onScroll: vi.fn(), onAction: vi.fn(), onField: vi.fn() };
     const stop = listen(own, SITE, handlers);
     const post = (data: unknown, origin: string, source: Window | null) => window.dispatchEvent(new MessageEvent("message", { data, origin, source }));
     return { own, other, handlers, stop, post };
@@ -93,13 +144,24 @@ describe("bridge", () => {
     post(msg, SITE, window);
     post(msg, SITE, null);
     expect(handlers.onSelect).not.toHaveBeenCalled();
+    expect(handlers.onField).not.toHaveBeenCalled();
 
     post(msg, SITE, own.contentWindow);
-    expect(handlers.onSelect).toHaveBeenCalledExactlyOnceWith("p1");
+    expect(handlers.onSelect).toHaveBeenCalledExactlyOnceWith("p1", undefined);
 
     stop();
     post(msg, SITE, own.contentWindow);
     expect(handlers.onSelect).toHaveBeenCalledOnce();
+  });
+
+  it("passes a field with its block, and a field of the entry", () => {
+    const { own, handlers, post } = setup();
+    post({ kind: "openholm-select", block: "p1", field: "/items/0/title" }, SITE, own.contentWindow);
+    expect(handlers.onSelect).toHaveBeenCalledExactlyOnceWith("p1", "/items/0/title");
+    post({ kind: "openholm-field", field: "/title" }, "http://evil.localhost:8080", own.contentWindow);
+    expect(handlers.onField).not.toHaveBeenCalled();
+    post({ kind: "openholm-field", field: "/title" }, SITE, own.contentWindow);
+    expect(handlers.onField).toHaveBeenCalledExactlyOnceWith("/title");
   });
 
   it("bridge ignores unknown shapes", () => {
@@ -118,6 +180,15 @@ describe("bridge", () => {
       { kind: "openholm-action", action: "explode", block: "p1" },
       { kind: "openholm-action", action: "delete", block: "p1", extra: 1 },
       { kind: "openholm-select", block: "p1", action: "delete" },
+      { kind: "openholm-select", block: "p1", field: "" },
+      { kind: "openholm-select", block: "p1", field: "title" },
+      { kind: "openholm-select", block: "p1", field: 1 },
+      { kind: "openholm-select", block: "p1", field: undefined },
+      { kind: "openholm-select", block: "p1", field: "/" + "x".repeat(512) },
+      { kind: "openholm-select", block: "p1", field: "/title", extra: 1 },
+      { kind: "openholm-field" },
+      { kind: "openholm-field", field: "title" },
+      { kind: "openholm-field", field: "/title", block: "p1" },
       { kind: "openholm-ready", marks: -1 },
       { kind: "openholm-ready", marks: 1.5 },
       { kind: "openholm-ready", marks: "3" },
@@ -128,6 +199,7 @@ describe("bridge", () => {
       send(bad);
     }
     expect(handlers.onSelect).not.toHaveBeenCalled();
+    expect(handlers.onField).not.toHaveBeenCalled();
     expect(handlers.onReady).not.toHaveBeenCalled();
     expect(handlers.onScroll).not.toHaveBeenCalled();
 
@@ -719,5 +791,98 @@ describe("share links", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Open history"]);
     expect(screen.queryByRole("button", { name: "Open preview in new window" })).toBeNull();
+  });
+});
+
+// A click on a marked field of the page puts the focus in that field of the editor.
+describe("field clicks", () => {
+  const cardsSchema = {
+    type: "object",
+    properties: {
+      items: { type: "array", items: { type: "object", properties: { title: { type: "string" }, text: { type: "string" } } } },
+      picture: { type: "object", properties: { id: { type: "string" } } },
+    },
+  };
+  const cards = { id: "c1", type: "cards", data: { items: [{ title: "A", text: "a" }, { title: "B", text: "b" }], picture: { id: "x" } } };
+
+  function open() {
+    const m = manifestOf(1, false);
+    const pages = m.collections.pages as unknown as { blocks: Record<string, unknown>; fields: { properties: Record<string, unknown> } };
+    pages.blocks = { ...pages.blocks, cards: { label: "Cards", schema: cardsSchema } };
+    pages.fields = { ...pages.fields, properties: { ...pages.fields.properties, cover: { type: "object", title: "Cover", properties: { id: { type: "string" } } } } };
+    signedIn({
+      "GET /sites/1/manifest": () => json(m),
+      ["GET " + ONE]: () => json(entryOf({ blocks: [paragraph("Intro", "p1"), cards], fields: { title: "About", cover: { id: "x" } } })),
+      ["POST " + ONE + "/preview"]: () => panel(),
+    });
+    renderApp("/c/pages/e1");
+  }
+  function clickField(message: Record<string, string>) {
+    act(() => frame().focus());
+    fromSite(message);
+  }
+  const focused = () => (document.activeElement as HTMLElement | null)?.dataset["pointer"];
+  const select = (field: string) => clickField({ kind: "openholm-select", block: "c1", field });
+
+  it("opens the card and focuses the field, then another field of the open card, then the same again", async () => {
+    open();
+    await openSplit();
+    select("/items/1/title");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/items/1/title"));
+    select("/items/0/text");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/items/0/text"));
+    select("/items/0/text");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/items/0/text"));
+  });
+
+  it("focuses the control of a field that holds an object", async () => {
+    open();
+    await openSplit();
+    select("/picture");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/picture/id"));
+  });
+
+  it("only selects the block when the form has no such field", async () => {
+    open();
+    await openSplit();
+    select("/items/7/title");
+    await waitFor(() => expect((canvas().state.selection as NodeSelection).node?.attrs["id"]).toBe("c1"));
+    await act(async () => {});
+    expect(focused()).toBeUndefined();
+    // Typing in the opened form later is not interrupted by the old click.
+    const field = document.querySelector<HTMLElement>('[data-pointer="/blocks/1/data/items/0/title"]')!;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "New" } });
+    expect(focused()).toBe("/blocks/1/data/items/0/title");
+  });
+
+  it("focuses a field of the entry, opening the panel when it is there", async () => {
+    open();
+    await openSplit();
+    clickField({ kind: "openholm-field", field: "/title" });
+    await waitFor(() => expect(focused()).toBe("/fields/title"));
+    expect(document.querySelector('[data-pointer="/fields/cover/id"]')).toBeNull(); // collapsed in Split
+    clickField({ kind: "openholm-field", field: "/cover" });
+    await waitFor(() => expect(focused()).toBe("/fields/cover/id"));
+  });
+
+  it("from the full preview goes to Split first", async () => {
+    open();
+    await openSplit();
+    fireEvent.click(screen.getByRole("radio", { name: "Preview" }));
+    clickField({ kind: "openholm-field", field: "/cover" });
+    await waitFor(() => expect(focused()).toBe("/fields/cover/id"));
+    expect(screen.getByRole("radio", { name: "Split" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Preview" }));
+    select("/items/1/text");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/items/1/text"));
+  });
+
+  it("ignores a field message while the frame has no focus", async () => {
+    open();
+    await openSplit();
+    const before = document.activeElement;
+    fromSite({ kind: "openholm-field", field: "/title" });
+    expect(document.activeElement).toBe(before);
   });
 });

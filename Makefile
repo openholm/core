@@ -32,10 +32,12 @@ S3_SECRET := openholmtest-secret
 # Postgres for make test-pg: the lowest version Openholm supports is 14, the tests run on 17.
 PG_IMAGE := postgres:17-alpine
 
-# The admin runs at the same path as the Go runs, so a node_modules volume shared with a dev setup stays valid.
+# The admin runs at the same path as the Go runs, so a node_modules volume shared with a dev setup stays valid. Its
+# tests also run preview/bridge.js.
 # pnpm itself comes from corepack at the version pinned in admin/package.json.
 DOCKER_NODE = docker run --rm \
 	-v $(CURDIR)/admin:$(GO_DIR)/admin \
+	-v $(CURDIR)/preview:$(GO_DIR)/preview:ro \
 	-v openholm-admin-nm:$(GO_DIR)/admin/node_modules \
 	-v openholm-pnpm:/pnpm-store \
 	-w $(GO_DIR)/admin \

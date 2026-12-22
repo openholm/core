@@ -44,8 +44,8 @@ export function usePreviewMode(canvas: RefObject<CanvasHandle | null>) {
     setFromPreview((b) => (b === block ? b : null));
   }
 
-  function select(block: string) {
-    if (!canvas.current?.select(block)) return;
+  function select(block: string, field?: string) {
+    if (!canvas.current?.select(block, field)) return;
     setSelectedState(block);
     setFromPreview(block);
   }
@@ -60,7 +60,7 @@ export function usePreviewMode(canvas: RefObject<CanvasHandle | null>) {
     setMode("split");
   }
 
-  const selectFromPreview = (block: string) => inCanvas(() => select(block));
+  const selectFromPreview = (block: string, field?: string) => inCanvas(() => select(block, field));
 
   return { mode, setMode, selected, setSelected, fromPreview, selectFromPreview, inCanvas };
 }

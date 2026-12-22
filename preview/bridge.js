@@ -1,5 +1,5 @@
 // Openholm preview bridge: the only channel between a preview page and the admin framing it (origin on the script tag).
-// Out: openholm-ready {marks}, openholm-select {block}, openholm-scroll {y}, openholm-action {action, block}.
+// Out: openholm-ready {marks}, openholm-select {block, field?}, openholm-field {field}, openholm-scroll {y}, openholm-action {action, block}.
 // In: openholm-highlight {block, label, actions} (false: label only), openholm-scroll-to {y}.
 (function () {
   "use strict";
@@ -101,11 +101,15 @@
     paint(hovered, "1px dashed #8B8478", "2px");
   });
 
-  // Clicks (middle too) and forms never navigate away; a click in a block selects it in the editor.
+  // Clicks (middle too) and forms never navigate away; a click in a block selects it in the editor, with the field it
+  // hit (a mark of its own, not of a block around it); a mark outside the blocks is a field of the entry.
   function click(e) {
-    var b = up(e, K);
-    if (b || up(e, "a[href]")) e.preventDefault();
-    if (b && e.type == "click") send({ kind: "openholm-select", block: b.getAttribute("data-openholm-block") });
+    var b = up(e, K), f = up(e, "[data-openholm-field]");
+    if (b || f || up(e, "a[href]")) e.preventDefault();
+    if (e.type != "click" || !(b || f)) return;
+    var m = b ? { kind: "openholm-select", block: b.getAttribute("data-openholm-block") } : { kind: "openholm-field" };
+    if (f && (!b || b.contains(f))) m.field = f.getAttribute("data-openholm-field");
+    send(m);
   }
   document.addEventListener("click", click, true);
   document.addEventListener("auxclick", click, true);

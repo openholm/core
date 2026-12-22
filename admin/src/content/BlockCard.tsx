@@ -9,6 +9,7 @@ import { Button, Menu } from "../ui";
 import { useFormNames } from "../forms-builder/api";
 import { MediaLine } from "../media/MediaField";
 import { useMediaScope } from "../media/scope";
+import { fieldAt } from "./jump";
 import type { FieldRow, RowValue } from "./canvas/fieldRows";
 import styles from "./BlockCard.module.css";
 
@@ -38,6 +39,10 @@ export interface BlockCardProps {
   onChange: (data: unknown) => void;
   // The field rows under the closed card (Edit mode); undefined: none.
   rows?: FieldRow[];
+  // A field asked for from outside (a click in the preview), as a pointer inside the data: focused once the form is on
+  // screen, then reported by onFocused. A field the form does not have is left alone.
+  focus?: string;
+  onFocused?: () => void;
 }
 
 // Controls the form puts focus on when a row names no control of its own.
@@ -85,7 +90,7 @@ function RowText({ id, value }: { id: string; value: RowValue }) {
 
 // A structured block inside the canvas: icon, name and summary line, ⋯ menu; a click
 // opens the block's schema form inline, Collapse closes it.
-export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows }: BlockCardProps) {
+export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows, focus, onFocused }: BlockCardProps) {
   const locked = schema === undefined;
   const expandable = open !== undefined;
   const hasSummary = summary !== "" && summary !== null && summary !== undefined;
@@ -98,12 +103,17 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
     const root = body.current;
     setTarget(null);
     if (!root) return;
-    const marked = [...root.querySelectorAll<HTMLElement>("[data-pointer]")];
-    const el =
-      marked.find((e) => e.dataset["pointer"] === target) ?? marked.find((e) => e.dataset["pointer"]?.startsWith(`${target}/`)) ?? root.querySelector<HTMLElement>(FOCUSABLE);
+    const el = fieldAt(root, target) ?? root.querySelector<HTMLElement>(FOCUSABLE);
     el?.focus();
     el?.scrollIntoView?.({ block: "center" });
   }, [open, target]);
+  useEffect(() => {
+    if (!open || focus === undefined) return;
+    const el = fieldAt(body.current, `${pointer}${focus}`);
+    el?.focus();
+    el?.scrollIntoView?.({ block: "center" });
+    onFocused?.();
+  }, [open, focus, pointer, onFocused]);
   const card = (
     <div className={`${styles.card} ${locked ? styles.locked : ""} ${selected ? styles.selected : ""} ${invalid ? styles.invalid : ""}`}>
       <div className={styles.header} onClick={() => expandable && !open && onToggle()}>

@@ -37,9 +37,12 @@ export interface CanvasCtx {
   pendingOf: (id: string) => { id: number; onRemove: () => void } | null;
   // Edit mode: closed cards list their fields under them, `limit` items per list (0: all); null: no rows.
   rows: { limit: number } | null;
+  // The field of a card to focus (a click in the preview), until the card has done it.
+  focus: { id: string; field: string } | null;
+  focused: () => void;
 }
 
-export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null });
+export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {} });
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -149,6 +152,8 @@ export function CardView(props: NodeViewProps) {
         readOnly={ctx.readOnly}
         menu={ctx.readOnly ? undefined : cardMenu(props, def === undefined)}
         onChange={(v) => updateAttributes({ data: v })}
+        focus={ctx.focus !== null && ctx.focus.id === id ? ctx.focus.field : undefined}
+        onFocused={ctx.focused}
         rows={ctx.rows && def && expandable ? fieldRows(def.schema, data, ctx.rows.limit) : undefined}
       />
       </PendingUploadContext>

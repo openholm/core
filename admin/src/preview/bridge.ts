@@ -6,7 +6,8 @@ export type BlockAction = "insert-above" | "move" | "delete";
 
 export type FromPreview =
   | { kind: "openholm-ready"; marks: number }
-  | { kind: "openholm-select"; block: string }
+  | { kind: "openholm-select"; block: string; field?: string }
+  | { kind: "openholm-field"; field: string }
   | { kind: "openholm-scroll"; y: number }
   | { kind: "openholm-action"; action: BlockAction; block: string };
 
@@ -16,16 +17,22 @@ export type ToPreview = { kind: "openholm-highlight"; block: string; label: stri
 export interface BridgeHandlers {
   // The page loaded; marks = how many blocks it marked (0: the theme renders blocks without marks).
   onReady?: (marks: number) => void;
-  onSelect?: (block: string) => void;
+  // field: the JSON pointer of the clicked field inside the block's data, when the theme marks it.
+  onSelect?: (block: string, field?: string) => void;
+  // A field of the entry itself, as a pointer inside its fields ("/title").
+  onField?: (field: string) => void;
   onScroll?: (y: number) => void;
   onAction?: (action: BlockAction, block: string) => void;
 }
 
 // Block ids are short; anything longer is not one of ours.
 const MAX_ID = 128;
+const MAX_FIELD = 512;
 const ACTIONS: readonly string[] = ["insert-above", "move", "delete"];
 
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
+
+const isField = (v: unknown): v is string => typeof v === "string" && v.startsWith("/") && v.length <= MAX_FIELD;
 
 // The shapes the preview may send, exactly (no extra keys); anything else is null.
 export function parseMessage(data: unknown): FromPreview | null {
@@ -38,8 +45,14 @@ export function parseMessage(data: unknown): FromPreview | null {
       return keys === 2 && typeof marks === "number" && Number.isInteger(marks) && marks >= 0 ? { kind: "openholm-ready", marks } : null;
     }
     case "openholm-select": {
-      const block = d["block"];
-      return keys === 2 && isId(block) ? { kind: "openholm-select", block } : null;
+      const { block, field } = d;
+      if (!isId(block)) return null;
+      if (keys === 2) return { kind: "openholm-select", block };
+      return keys === 3 && isField(field) ? { kind: "openholm-select", block, field } : null;
+    }
+    case "openholm-field": {
+      const field = d["field"];
+      return keys === 2 && isField(field) ? { kind: "openholm-field", field } : null;
     }
     case "openholm-scroll": {
       const y = d["y"];
@@ -62,7 +75,8 @@ export function listen(frame: HTMLIFrameElement, siteOrigin: string, handlers: B
     const m = parseMessage(e.data);
     if (!m) return;
     if (m.kind === "openholm-ready") handlers.onReady?.(m.marks);
-    else if (m.kind === "openholm-select") handlers.onSelect?.(m.block);
+    else if (m.kind === "openholm-select") handlers.onSelect?.(m.block, m.field);
+    else if (m.kind === "openholm-field") handlers.onField?.(m.field);
     else if (m.kind === "openholm-action") handlers.onAction?.(m.action, m.block);
     else handlers.onScroll?.(m.y);
   }

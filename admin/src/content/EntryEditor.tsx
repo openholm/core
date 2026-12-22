@@ -34,7 +34,7 @@ import styles from "./EntryEditor.module.css";
 import type { Base } from "./editorState";
 import { issueErrors, NEW_STATE, stateOf } from "./editorState";
 import { addressHead, addressWith, baseOf, isHome } from "./address";
-import { jumpTo } from "./jump";
+import { fieldAt, jumpTo } from "./jump";
 import { MenuPanel } from "./MenuPanel";
 import { SaveIndicator } from "./SaveIndicator";
 import { inMore, inSeo, SeoPanel } from "./SeoPanel";
@@ -209,6 +209,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const termTree = useVocabularyTree(site.id, vocabOf(type), entry?.locale ?? "", "", taxonomy && !isNew);
   const treeTerm = taxonomy && entry !== undefined && termTree.data?.vocabulary.tree === true;
   const subterms = treeTerm ? (termTree.data?.terms.find((x) => x.doc === entry?.docId)?.children ?? 0) : 0;
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
   const onBlockAction = useBlockActions(canvas, view.inCanvas, confirm);
   const openInTab = useOpenInTab(type, entry?.id ?? "");
   const root = useRef<HTMLDivElement>(null);
@@ -528,6 +530,26 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     setTimeout(jump, 0);
   }
 
+  // A field of the entry clicked in the preview: in the head, or in the panel, which opens for it.
+  const [fieldAsk, setFieldAsk] = useState<{ pointer: string } | null>(null);
+  function focusField(pointer: string): boolean {
+    const el = fieldAt(root.current, pointer);
+    el?.focus();
+    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    return el !== undefined;
+  }
+  function fieldFromPreview(field: string) {
+    const pointer = `/fields${field}`;
+    view.inCanvas(() => {
+      if (focusField(pointer)) return;
+      panelRef.current.show("document");
+      setFieldAsk({ pointer });
+    });
+  }
+  useEffect(() => {
+    if (fieldAsk) focusField(fieldAsk.pointer);
+  }, [fieldAsk]);
+
   // Scroll to the first marked field once the errors are on screen, or to the list when no field shows one.
   useEffect(() => {
     if (scrollTick === 0) return;
@@ -740,6 +762,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
               savedAt={autosave.savedAt}
               highlight={view.selected === null ? null : { block: view.selected, label: labelOfBlock(draft.blocks, view.selected, defs) }}
               onSelect={view.selectFromPreview}
+              onField={fieldFromPreview}
               onAction={readOnly ? undefined : onBlockAction}
               full={view.mode === "preview"}
               onBack={() => view.setMode("edit")}

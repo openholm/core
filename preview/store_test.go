@@ -136,8 +136,8 @@ func TestListAndRevoke(t *testing.T) {
 }
 
 func TestBridgeScriptSize(t *testing.T) {
-	if n := len(Bridge); n == 0 || n > 6656 {
-		t.Errorf("bridge.js is %d bytes, want 1..6656", n)
+	if n := len(Bridge); n == 0 || n > 7168 {
+		t.Errorf("bridge.js is %d bytes, want 1..7168", n)
 	}
 	if len(BridgeVersion) != 12 {
 		t.Errorf("BridgeVersion = %q", BridgeVersion)

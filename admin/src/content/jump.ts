@@ -2,6 +2,13 @@ import type { RefObject } from "react";
 import type { CanvasHandle } from "./canvas/Canvas";
 import { blockId, blockIndexOf } from "./draft";
 
+// The control of the field at pointer inside root: the one marked with it (data-pointer), else the first one below it
+// (a picture's, an object's).
+export function fieldAt(root: HTMLElement | null, pointer: string): HTMLElement | undefined {
+  const marked = [...(root?.querySelectorAll<HTMLElement>("[data-pointer]") ?? [])];
+  return marked.find((el) => el.dataset["pointer"] === pointer) ?? marked.find((el) => el.dataset["pointer"]?.startsWith(`${pointer}/`));
+}
+
 // "Go to" of the publish checklist: the block in the canvas, else the field carrying that pointer (data-pointer),
 // else the first marked field on the screen.
 export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>) {

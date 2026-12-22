@@ -33,8 +33,9 @@ import styles from "./canvas.module.css";
 export interface CanvasHandle {
   // Takes the block ids of the server's copy of the same blocks, without an undo step.
   adoptIds: (blocks: unknown[]) => void;
-  // Selects the block with this id (a card opens) and scrolls to it; false when there is none.
-  select: (id: string) => boolean;
+  // Selects the block with this id (a card opens) and scrolls to it, or to the field of its data at the pointer; false
+  // when there is none.
+  select: (id: string, field?: string) => boolean;
   // A new paragraph above the block with "/" typed, so the block menu opens there.
   insertAbove: (id: string) => boolean;
   // Selects the block and opens its block menu.
@@ -160,6 +161,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const onBlockRef = useRef(onBlock);
   onBlockRef.current = onBlock;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [focus, setFocus] = useState<CanvasCtx["focus"]>(null);
+  const focused = useCallback(() => setFocus(null), []);
   const toggle = useCallback((id: string) => {
     setOpen((s) => {
       const next = new Set(s);
@@ -227,8 +230,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const [hover, setHover] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Selects the block with this id (a card opens) and scrolls to it.
-  function selectBlock(id: string): boolean {
+  // Selects the block with this id (a card opens) and scrolls to it; a card then focuses the field, when one is given.
+  function selectBlock(id: string, field?: string): boolean {
     const index = editor ? indexOfId(editor.state.doc, id) : -1;
     if (!editor || index < 0) return false;
     const { doc } = editor.state;
@@ -238,6 +241,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     const sel = node.isAtom ? NodeSelection.create(doc, at) : TextSelection.near(doc.resolve(at + 1));
     editor.view.dispatch(editor.state.tr.setSelection(sel));
     if (node.type.name === "openholmBlock") setOpen((s) => (s.has(id) ? s : new Set([...s, id])));
+    setFocus(field !== undefined && node.type.name === "openholmBlock" ? { id, field } : null);
     editor.view.focus();
     const dom = editor.view.nodeDOM(at);
     if (dom instanceof HTMLElement) dom.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -261,7 +265,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         });
         if (tr.docChanged) editor.view.dispatch(tr.setMeta("addToHistory", false));
       },
-      select: (id) => selectBlock(id),
+      select: (id, field) => selectBlock(id, field),
       insertAbove(id) {
         const at = editor && !readOnly ? indexOfId(editor.state.doc, id) : -1;
         if (!editor || at < 0) return false;
@@ -365,8 +369,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const pendingOf = media.pendingOf;
   const rowLimit = rows?.limit;
   const ctx: CanvasCtx = useMemo(
-    () => ({ defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit } }),
-    [defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rowLimit],
+    () => ({ defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus, focused }),
+    [defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rowLimit, focus, focused],
   );
 
   if (!editor || !ui) return null;
