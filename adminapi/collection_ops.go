@@ -41,7 +41,7 @@ type EntryOut struct {
 	Live      *LiveOut        `json:"live" doc:"The published copy; null when the entry is not live"`
 	Changed   bool            `json:"changed" doc:"Live, and the draft differs from the live copy"`
 	Issues    []IssueOut      `json:"issues" doc:"Problems of the draft: its schema's, and its files' (missing alt text, a deleted file); publishing is refused while there are any. Empty in lists"`
-	Warnings  []IssueOut      `json:"warnings" nullable:"false" doc:"What the publish checklist shows without stopping publishing (a block of a theme the site no longer uses). Empty in lists"`
+	Warnings  []IssueOut      `json:"warnings" nullable:"false" doc:"What the publish checklist shows without stopping publishing (a block of a theme the site no longer uses, a missing meta description). Empty in lists"`
 	CreatedBy *int64          `json:"createdBy"`
 	UpdatedBy *int64          `json:"updatedBy"`
 	// The people's display names; empty when the id is null or the account is gone.

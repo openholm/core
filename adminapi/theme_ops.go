@@ -215,6 +215,12 @@ func shownBy(view ManifestCollection, blocksJSON json.RawMessage, pointer string
 	return false
 }
 
+// hidesError reports whether a warning of e is a schema error in a value the theme of view shows (shownBy); advice
+// about a valid value is none.
+func hidesError(view ManifestCollection, e module.Entry) bool {
+	return slices.ContainsFunc(e.Warnings, func(w module.FieldError) bool { return !w.Advice && shownBy(view, e.Blocks, w.Pointer) })
+}
+
 // themeImpact counts the documents of the site (of the modules on there) whose draft or live copy holds a theme
 // block that theme to lacks or a module block it does not support, and lists the current theme's menu slots to does not declare.
 func (d Deps) themeImpact(ctx context.Context, s site.Site, to theme.Manifest) (ThemeImpact, error) {
@@ -258,7 +264,7 @@ func (d Deps) themeImpact(ctx context.Context, s site.Site, to theme.Manifest) (
 				if len(types) > 0 && (hasBlockOf(e.Blocks, types) || (e.Live != nil && hasBlockOf(e.Live.Blocks, types))) {
 					docs[r.DocID] = true
 				}
-				if slices.ContainsFunc(e.Warnings, func(w module.FieldError) bool { return shownBy(view, e.Blocks, w.Pointer) }) {
+				if hidesError(view, e) {
 					hidden[r.DocID] = true
 				}
 			}

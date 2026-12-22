@@ -22,7 +22,12 @@ var (
 
 // FieldError is one invalid input. Pointer is a JSON pointer into the request body,
 // e.g. "/slug", "/fields/title", "/blocks/2/data/title".
-type FieldError struct{ Pointer, Message string }
+type FieldError struct {
+	Pointer, Message string
+	// Advice marks a suggestion about a valid value (a long page title), not a schema error. Only Entry.Warnings holds
+	// such ones.
+	Advice bool
+}
 
 // ValidationError is the answer for input a collection refuses.
 type ValidationError struct{ Errors []FieldError }
@@ -75,7 +80,7 @@ type Entry struct {
 	Changed              bool         // live, and the draft differs from the live copy
 	PublishedVersion     int          // version number live now; 0 when not live
 	Issues               []FieldError // schema problems of the draft; Publish refuses while any
-	Warnings             []FieldError // what publishing should know but does not stop it (a block of another theme)
+	Warnings             []FieldError // what publishing should know but does not stop it (a block of another theme, advice of other modules)
 	Version              string       // opaque; equals UpdatedAt in the storage time format with nanoseconds
 
 	// Translations. SourceLocale is the language this entry was translated from ("" for
