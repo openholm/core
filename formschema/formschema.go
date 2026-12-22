@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"strconv"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -19,7 +20,7 @@ type Schema struct {
 }
 
 // Compile compiles raw (draft 2020-12) under the resource name, which error texts carry, and refuses a condition that
-// can never work: an unknown sibling, a cycle, a value the sibling's enum lacks.
+// can never work: an unknown sibling, a cycle, a value the sibling's enum lacks, a place where none is applied.
 func Compile(name string, raw []byte) (*Schema, error) {
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
@@ -37,46 +38,85 @@ func Compile(name string, raw []byte) (*Schema, error) {
 	}
 	s := &Schema{Schema: sch}
 	s.root, _ = doc.(map[string]any)
-	s.conditional, err = checkConditions(s.root, s.root)
-	if err != nil {
+	ck := checker{root: s.root, seen: map[visit]bool{}}
+	if err := ck.check(s.root, ""); err != nil {
 		return nil, err
 	}
+	s.conditional = ck.found
 	return s, nil
 }
 
-// Validate checks v and returns nil or a *jsonschema.ValidationError without the problems of hidden fields: neither a
-// missing required one nor anything at or under a stored one.
+// Validate checks v as if its hidden fields were neither stored nor asked for; it returns nil or a
+// *jsonschema.ValidationError.
 func (s *Schema) Validate(v any) error {
 	err := s.Schema.Validate(v)
 	if err == nil || !s.conditional {
 		return err
 	}
+	h := &hiddenTree{}
+	findHidden(s.root, s.root, v, h)
+	// Without the hidden values, so a keyword on the object itself (not, oneOf, unevaluatedProperties) does not see them.
+	if err = s.Schema.Validate(without(v, h)); err == nil {
+		return nil
+	}
 	var ve *jsonschema.ValidationError
 	if !errors.As(err, &ve) {
 		return err
 	}
-	h := &hiddenTree{}
-	findHidden(s.root, s.root, v, h)
 	if ve = prune(ve, h); ve == nil {
 		return nil // not a nil *ValidationError in an error
 	}
 	return ve
 }
 
-// prune copies the error tree without the problems at or under hidden fields; nil when none is left.
-func prune(e *jsonschema.ValidationError, h *hiddenTree) *jsonschema.ValidationError {
-	if h.covers(e.InstanceLocation) {
-		return nil
+// without copies v leaving out the hidden fields; what holds none is shared.
+func without(v any, h *hiddenTree) any {
+	if h == nil || len(h.under) == 0 {
+		return v
 	}
+	switch v := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, sub := range v {
+			if next := h.under[k]; next == nil || !next.hidden {
+				out[k] = without(sub, next)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, sub := range v {
+			out[i] = without(sub, h.under[strconv.Itoa(i)])
+		}
+		return out
+	}
+	return v
+}
+
+// prune copies the error tree without the demands for hidden fields; nil when nothing else is wrong.
+func prune(e *jsonschema.ValidationError, h *hiddenTree) *jsonschema.ValidationError {
 	out := *e
-	if req, ok := e.ErrorKind.(*kind.Required); ok {
-		missing := slices.DeleteFunc(slices.Clone(req.Missing), func(name string) bool {
+	visible := func(names []string) []string {
+		return slices.DeleteFunc(slices.Clone(names), func(name string) bool {
 			return h.covers(append(slices.Clone(e.InstanceLocation), name))
 		})
+	}
+	alternatives := false
+	switch k := e.ErrorKind.(type) {
+	case *kind.Required:
+		missing := visible(k.Missing)
 		if len(missing) == 0 {
 			return nil
 		}
 		out.ErrorKind = &kind.Required{Missing: missing}
+	case *kind.DependentRequired:
+		missing := visible(k.Missing)
+		if len(missing) == 0 {
+			return nil
+		}
+		out.ErrorKind = &kind.DependentRequired{Prop: k.Prop, Missing: missing}
+	case *kind.AnyOf, *kind.OneOf:
+		alternatives = true
 	}
 	if len(e.Causes) == 0 {
 		return &out
@@ -87,9 +127,8 @@ func prune(e *jsonschema.ValidationError, h *hiddenTree) *jsonschema.ValidationE
 			out.Causes = append(out.Causes, c)
 		}
 	}
-	_, anyOf := e.ErrorKind.(*kind.AnyOf)
-	// One alternative without problems satisfies an anyOf.
-	if len(out.Causes) == 0 || anyOf && len(out.Causes) < len(e.Causes) {
+	// One alternative without problems is enough.
+	if len(out.Causes) == 0 || alternatives && len(out.Causes) < len(e.Causes) {
 		return nil
 	}
 	return &out

@@ -175,3 +175,88 @@ func TestCompileRefuses(t *testing.T) {
 		}
 	}
 }
+
+// Keywords on the object itself see it without its hidden fields.
+func TestValidateObjectKeywords(t *testing.T) {
+	schema := func(more string) string {
+		return `{"type": "object", ` + more + `, "properties": {"kind": {"enum": ["image", "video"], "default": "image"}, "file": {},
+			"title": {"type": "string"}, "url": {"type": "string", "maxLength": 5, "x-openholm-visible-when": {"field": "kind", "equals": "video"}}}}`
+	}
+	const (
+		not      = `"not": {"required": ["url", "file"]}`
+		depends  = `"dependentRequired": {"title": ["url"]}`
+		oneOf    = `"oneOf": [{"required": ["url"]}, {"required": ["file"]}]`
+		anyOf    = `"anyOf": [{"required": ["url"]}, {"required": ["file"]}]`
+		atLeast2 = `"dependentRequired": {"title": ["file", "url"]}`
+	)
+	for _, tc := range []struct {
+		more, value string
+		ok          bool
+	}{
+		{not, `{"kind":"image","file":"f","url":"u"}`, true},
+		{not, `{"kind":"video","file":"f","url":"u"}`, false},
+		{depends, `{"title":"t"}`, true},
+		{depends, `{"title":"t","kind":"video"}`, false},
+		{atLeast2, `{"title":"t"}`, false},
+		{oneOf, `{}`, true},
+		{oneOf, `{"kind":"image","file":"f","url":"u"}`, true},
+		{oneOf, `{"kind":"video"}`, false},
+		{oneOf, `{"kind":"video","file":"f","url":"u"}`, false},
+		{anyOf, `{}`, true},
+		{anyOf, `{"kind":"video"}`, false},
+	} {
+		if err := mustCompile(t, schema(tc.more)).Validate(decode(t, tc.value)); (err == nil) != tc.ok {
+			t.Errorf("%s with %s: %v, want ok %v", tc.more, tc.value, err, tc.ok)
+		}
+	}
+	behind := mustCompile(t, `{"$ref": "#/$defs/o", "unevaluatedProperties": false, "$defs": {"o": `+schema(`"title": "O"`)+`}}`)
+	if err := behind.Validate(decode(t, `{"kind":"image","title":"t","url":"too long"}`)); err != nil {
+		t.Errorf("unevaluatedProperties: %v", err)
+	}
+}
+
+// A $ref may point anywhere in the document: the schema there is checked and applied as one in $defs.
+func TestRefOutsideDefs(t *testing.T) {
+	rows := func(row string) string {
+		return `{"type": "object", "properties": {"rows": {"type": "array", "items": {"$ref": "#/definitions/row"}}}, "definitions": {"row": ` + row + `}}`
+	}
+	s := mustCompile(t, rows(object))
+	if got := problems(t, s.Validate(decode(t, `{"rows":[{}]}`))); !slices.Equal(got, []string{"missing /rows/0/title"}) {
+		t.Errorf("rows behind definitions: %q", got)
+	}
+	_, err := Compile("test", []byte(rows(`{"properties": {"a": {"x-openholm-visible-when": {"field": "b"}}, "b": {"x-openholm-visible-when": {"field": "a"}}}}`)))
+	if err == nil || !strings.Contains(err.Error(), "cycle") {
+		t.Errorf("a cycle behind definitions: %v", err)
+	}
+	mustCompile(t, `{"type": "object", "properties": {"child": {"$ref": "#"}, "on": {}, "x": {"x-openholm-visible-when": {"field": "on"}}}}`) // refers to itself
+}
+
+func TestCompileRefusesConditionNeverApplied(t *testing.T) {
+	for _, key := range []string{"allOf", "anyOf", "oneOf", "prefixItems"} {
+		for _, sub := range []string{object, `{"$ref": "#/$defs/o"}`} {
+			_, err := Compile("test", []byte(`{"`+key+`": [`+sub+`], "$defs": {"o": `+object+`}}`))
+			if err == nil || !strings.Contains(err.Error(), `not applied inside "`+key+`"`) {
+				t.Errorf("%s %s: %v", key, sub[:8], err)
+			}
+		}
+	}
+	for _, key := range []string{"then", "additionalProperties"} {
+		if _, err := Compile("test", []byte(`{"`+key+`": `+object+`}`)); err == nil || !strings.Contains(err.Error(), `not applied inside "`+key+`"`) {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+}
+
+func TestHiddenIn(t *testing.T) {
+	covers := HiddenIn(json.RawMessage(object), json.RawMessage(`{"url":"u"}`))
+	for pointer, want := range map[string]bool{"/url": true, "/url/alt": true, "/note": true, "/kind": false, "/title": false, "": false} {
+		if got := covers(pointer); got != want {
+			t.Errorf("covers %q = %v", pointer, got)
+		}
+	}
+	for _, raw := range []string{`{}`, `not json`, ``} {
+		if HiddenIn(json.RawMessage(raw), json.RawMessage(`{"url":"u"}`))("/url") || HiddenIn(json.RawMessage(object), json.RawMessage(`[`))("/url") {
+			t.Errorf("%q hides a field", raw)
+		}
+	}
+}

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { mediaSummary } from "../content/canvas/BlockNode";
 import { shownPointers } from "./fields";
 import { SchemaForm } from "./SchemaForm";
 import { validate } from "./validate";
@@ -52,6 +53,7 @@ describe("hiddenNames", () => {
     expect(hidden({ a: "embed" }, of({ field: "a", in: ["video", "embed"] }))).toEqual([]);
     expect(hidden({ a: "image" }, of({ field: "a", in: ["video", "embed"] }))).toEqual(["b"]);
     expect(hidden({ a: 2 }, of({ field: "a", equals: 2 }))).toEqual([]);
+    expect(hidden({}, of({ field: "a", equals: null }))).toEqual([]);
     for (const a of [undefined, null, false, 0, "", [], {}, { a: "" }]) expect(hidden({ a }, of({ field: "a" }))).toEqual(["b"]);
     for (const a of [true, 1, "a", ["a"], [""], { id: "x" }]) expect(hidden({ a }, of({ field: "a" }))).toEqual([]);
   });
@@ -103,4 +105,13 @@ describe("errors of hidden fields", () => {
   it("a server error left on a hidden field is not one to list elsewhere", () => {
     expect(shownPointers(object, { kind: "image", url: "x" }, { "/fields/url": "bad", "/fields/url/0": "bad" }, "/fields").sort()).toEqual(["/fields/url", "/fields/url/0"]);
   });
+});
+
+it("a closed media card says nothing of a hidden file", () => {
+  const picture = { type: "object", "x-openholm-widget": "media", properties: { id: { type: "string" }, alt: { type: "string" } }, ...when({ field: "kind", equals: "image" }) };
+  const schema = { type: "object", properties: { kind: { type: "string" }, picture } };
+  const def = { label: "Clip", group: "media", schema } as unknown as Parameters<typeof mediaSummary>[0];
+  const file = { id: "0123456789ab", alt: "A" };
+  expect(mediaSummary(def, { kind: "video", picture: file })).toBeNull();
+  expect(mediaSummary(def, { kind: "image", picture: file })).not.toBeNull();
 });

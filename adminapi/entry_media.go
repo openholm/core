@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"openholm.com/core/formschema"
 	"openholm.com/core/media"
 	"openholm.com/core/module"
 )
@@ -61,12 +62,19 @@ func (c collCall) refs(fields, blocks json.RawMessage) []media.Ref {
 	return EntryRefs(c.def, c.d.themeIDs(c.site.Theme), fields, blocks)
 }
 
-// issueRefs is refs with the uses inside a block the site's theme does not offer marked Loose: the site does not
-// render that block and the editor cannot edit it, so they raise no publish issue.
+// issueRefs is refs with the uses the editor cannot edit marked Loose, so they raise no publish issue: those inside a
+// block the site's theme does not offer (the site does not render it) and those in a field its condition hides.
 func (c collCall) issueRefs(fields, blocks json.RawMessage) []media.Ref {
 	refs := c.refs(fields, blocks)
+	hidden := formschema.HiddenIn(c.def.Fields, fields)
+	for i, r := range refs {
+		if p, ok := strings.CutPrefix(r.Path, "/fields"); ok && hidden(p) {
+			refs[i].Loose = true
+		}
+	}
 	var items []struct {
-		Type string `json:"type"`
+		Type string          `json:"type"`
+		Data json.RawMessage `json:"data"`
 	}
 	if json.Unmarshal(blocks, &items) != nil {
 		return refs
@@ -75,16 +83,26 @@ func (c collCall) issueRefs(fields, blocks json.RawMessage) []media.Ref {
 	if c.def.Blocks != nil {
 		offered = c.def.Blocks(c.site.Theme)
 	}
+	hiddenAt := map[int]func(string) bool{} // by block, made at its first file
 	for i, r := range refs {
 		rest, ok := strings.CutPrefix(r.Path, "/blocks/")
 		if !ok {
 			continue
 		}
-		n, err := strconv.Atoi(strings.SplitN(rest, "/", 2)[0])
+		index, inBlock, _ := strings.Cut(rest, "/")
+		n, err := strconv.Atoi(index)
 		if err != nil || n < 0 || n >= len(items) {
 			continue
 		}
-		if _, on := offered[items[n].Type]; !on {
+		b, on := offered[items[n].Type]
+		if !on {
+			refs[i].Loose = true
+			continue
+		}
+		if hiddenAt[n] == nil {
+			hiddenAt[n] = formschema.HiddenIn(b.Schema, items[n].Data)
+		}
+		if p, ok := strings.CutPrefix(inBlock, "data"); ok && hiddenAt[n](p) {
 			refs[i].Loose = true
 		}
 	}

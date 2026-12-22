@@ -321,14 +321,18 @@ has a certain value:
 - `{"field": …}` alone holds while the sibling is set: not absent, `null`, `false`, `0`, `""`, an empty list or an object
   of only such values.
 - An absent sibling counts as its `default`. A hidden sibling hides the fields that depend on it.
-- It works at the top level, in nested objects, in the rows of a list and behind a local `$ref`.
-- While hidden, the field is not in the form and nothing about it stops a save or a publish, `required` included. The
-  server applies the same rule (`formschema`).
+- It works at the top level, in nested objects, in the rows of a list and behind a local `$ref`; not inside `allOf`,
+  `anyOf`, `oneOf`, `if`/`then`/`else` and the like, where a condition is refused.
+- While hidden, the field is not in the form and nothing about it stops a save or a publish: neither `required` nor a
+  picture without alt text. The server applies the same rule (`formschema`).
 - A build does not start with a condition that names an unknown field or the field itself, makes a cycle, or asks for a
   value the sibling's `enum` lacks. `theme check` reports the same for a theme's blocks.
-- The title, the lead and `seo` are edited outside the form: a condition on them does not hide them there.
+- The title, the lead and `seo` are edited outside the form: a condition on them does not hide them there, and a field
+  should not depend on a lead that has a `default` or a condition.
 - **The value of a hidden field is kept and still reaches the template.** A template checks the controlling field, not
-  the hidden one (`{{ if eq .kind "video" }}`), and a required field that is hidden may be absent.
+  the hidden one (`{{ if eq .kind "video" }}`), and a required field that is hidden may be absent. A field nobody touched
+  is absent too: the template gets no `default`, so write the default case as the `else`.
+- Hidden text marked `x-openholm-text` still counts in the generated summaries, the word count and the reading time.
 
 ## Permission check in an API handler
 

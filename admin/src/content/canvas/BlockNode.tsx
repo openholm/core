@@ -3,6 +3,7 @@ import { NodeViewContent, NodeViewWrapper, useEditorState } from "@tiptap/react"
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 import { resolveSchema } from "../../forms/resolve";
+import { hiddenNames } from "../../forms/visible";
 import type { FieldErrors, Schema } from "../../forms/SchemaForm";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
@@ -53,13 +54,15 @@ function propertiesOf(schema: unknown): Record<string, unknown> {
 // when the block holds no media.
 export function mediaSummary(def: BlockDef, data: unknown): ReactNode {
   if (!isObject(data)) return null;
+  const root = def.schema as Schema;
+  const hidden = hiddenNames(root, resolveSchema(root, root) ?? {}, data);
   const one = mediaSlot(def, false);
-  if (one) {
+  if (one && !hidden.has(one.name)) {
     const v = data[one.name];
     return isMediaValue(v) ? <MediaLine pid={v.id} alt={v.alt ?? ""} /> : null;
   }
   const list = mediaSlot(def, true);
-  const items = list && Array.isArray(data[list.name]) ? (data[list.name] as unknown[]).filter(isMediaValue) : null;
+  const items = list && !hidden.has(list.name) && Array.isArray(data[list.name]) ? (data[list.name] as unknown[]).filter(isMediaValue) : null;
   if (!items || items.length === 0) return null;
   const without = items.filter((v) => (v.alt ?? "").trim() === "").length;
   const count = t(items.length === 1 ? "media.gallery.countOne" : "media.gallery.count", { n: items.length });

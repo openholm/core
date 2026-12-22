@@ -14,7 +14,8 @@ function isSet(v: unknown): boolean {
   return Boolean(v);
 }
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+// An absent value equals null, as in Go.
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 // The properties of one object that their "x-openholm-visible-when" hides: {field, equals}, {field, in: [...]} or
 // {field} (the sibling is set). An absent sibling counts as its "default"; a hidden one hides what depends on it.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -404,5 +405,35 @@ func TestWhereInNamesBlocks(t *testing.T) {
 	got := c.issuesOut(e, []module.FieldError{{Pointer: "/blocks/0/data/items", Message: "Images: add at least one"}})
 	if len(got) != 1 || got[0].Where != "Gallery (block 1)" || got[0].Message != "Images: add at least one" {
 		t.Errorf("issuesOut = %+v", got)
+	}
+}
+
+// A file in a field hidden by its condition (x-openholm-visible-when) raises no issue: the author cannot see it.
+func TestHiddenFieldFileNoIssue(t *testing.T) {
+	when := `"x-openholm-visible-when": {"field": "kind", "equals": "image"}, `
+	field := strings.Replace(media.Field(media.FieldOpts{}), "{", "{"+when, 1)
+	schema := json.RawMessage(`{"type": "object", "properties": {"title": {"type": "string"}, "kind": {"type": "string"}, "picture": ` + field + `}}`)
+	c := newCollEnvWith(t, func(d *module.CollectionDef) {
+		d.Fields = schema
+		d.Blocks = func(string) map[string]module.BlockSchema {
+			return map[string]module.BlockSchema{"clip": {Label: "Clip", Schema: schema}}
+		}
+	})
+	img := c.file(c.s1.ID, media.KindImage)
+	ed := withCookie(c.cookies["editor"])
+	for _, kind := range []string{"video", "image"} {
+		data := map[string]any{"title": "P", "kind": kind, "picture": mediaVal(img.PID, "")}
+		c.put(module.Entry{ID: kind, DocID: "d-" + kind, SiteID: c.s1.ID, Locale: "en", Slug: kind, Status: "draft",
+			Fields: raw(t, data), Blocks: raw(t, []any{map[string]any{"id": "b1", "type": "clip", "data": data}})})
+		issues, code := 0, 200
+		if kind == "image" {
+			issues, code = 2, 422
+		}
+		if got := issuesOf(t, c.do("GET", c.path("/"+kind), nil, ed).Body.Bytes()); len(got) != issues {
+			t.Errorf("%s: issues = %+v, want %d", kind, got, issues)
+		}
+		if rec := c.do("POST", c.path("/"+kind+"/publish"), map[string]any{"version": "v1"}, ed); rec.Code != code {
+			t.Errorf("%s: publish = %d %s, want %d", kind, rec.Code, rec.Body, code)
+		}
 	}
 }

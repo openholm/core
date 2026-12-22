@@ -1,6 +1,7 @@
 package formschema
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -153,6 +154,9 @@ func resolve(root map[string]any, node any) map[string]any {
 	return nil
 }
 
+// unescape decodes one token of a JSON pointer.
+func unescape(tok string) string { return strings.NewReplacer("~1", "/", "~0", "~").Replace(tok) }
+
 // lookup follows the JSON pointer of a $ref's fragment from root.
 func lookup(root any, fragment string) (any, bool) {
 	path, err := url.PathUnescape(fragment)
@@ -167,7 +171,7 @@ func lookup(root any, fragment string) (any, bool) {
 	}
 	node := root
 	for _, tok := range strings.Split(path[1:], "/") {
-		tok = strings.NewReplacer("~1", "/", "~0", "~").Replace(tok)
+		tok = unescape(tok)
 		switch n := node.(type) {
 		case map[string]any:
 			next, ok := n[tok]
@@ -247,7 +251,7 @@ func findHidden(root map[string]any, node, v any, h *hiddenTree) {
 	}
 }
 
-// hiddenNames decides every property of one object. The conditions were checked: they parse and have no cycle.
+// hiddenNames decides every property of one object; a condition that does not parse hides nothing.
 func hiddenNames(root, props, value map[string]any) map[string]bool {
 	hidden := map[string]bool{}
 	var decide func(name string) bool
@@ -255,6 +259,7 @@ func hiddenNames(root, props, value map[string]any) map[string]bool {
 		if h, done := hidden[name]; done {
 			return h
 		}
+		hidden[name] = false // ends a cycle, which Compile refuses but HiddenIn may meet
 		h := false
 		if raw, ok := resolve(root, props[name])[VisibleWhen]; ok {
 			if c, err := parseCondition(raw); err == nil {
@@ -274,39 +279,79 @@ func hiddenNames(root, props, value map[string]any) map[string]bool {
 	return hidden
 }
 
-// checkConditions checks the conditions of node and the schemas inside it; found is whether there is one. $refs are not
-// followed: their targets are inside the document.
-func checkConditions(root map[string]any, node any) (found bool, err error) {
+// checker checks the conditions of a document.
+type checker struct {
+	root  map[string]any
+	seen  map[visit]bool
+	found bool // some property has a condition
+}
+
+// visit is a schema object (by identity) checked inside a keyword.
+type visit struct {
+	schema uintptr
+	inside string
+}
+
+// check checks node and the schemas inside it, $refs followed. findHidden walks properties, items and $refs only: a
+// condition inside another keyword ("" for none) would never be applied, so it is refused.
+func (ck *checker) check(node any, inside string) error {
 	schema, ok := node.(map[string]any)
 	if !ok {
-		return false, nil
+		return nil
 	}
-	var inside []any
-	for _, key := range []string{"properties", "$defs"} {
-		m, _ := schema[key].(map[string]any)
-		for _, name := range slices.Sorted(maps.Keys(m)) {
-			inside = append(inside, m[name])
-		}
+	at := visit{reflect.ValueOf(schema).Pointer(), inside}
+	if ck.seen[at] {
+		return nil
 	}
-	inside = append(inside, schema["items"])
-	for _, key := range []string{"allOf", "anyOf", "oneOf"} {
-		list, _ := schema[key].([]any)
-		inside = append(inside, list...)
-	}
-	for _, sub := range inside {
-		f, err := checkConditions(root, sub)
-		if err != nil {
-			return false, err
-		}
-		found = found || f
-	}
+	ck.seen[at] = true
 	props, _ := schema["properties"].(map[string]any)
-	f, err := checkSiblings(root, props)
-	return found || f, err
+	found, err := checkSiblings(ck.root, props, inside)
+	if err != nil {
+		return err
+	}
+	ck.found = ck.found || found
+	if ref, _ := schema["$ref"].(string); strings.HasPrefix(ref, "#") {
+		if target, ok := lookup(ck.root, ref[1:]); ok {
+			if err := ck.check(target, inside); err != nil {
+				return err
+			}
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(schema)) {
+		in := inside
+		switch key {
+		case "properties", "$defs", "definitions", "items":
+		case "allOf", "anyOf", "oneOf", "prefixItems", "not", "if", "then", "else", "contains", "additionalProperties",
+			"patternProperties", "dependentSchemas", "unevaluatedProperties", "unevaluatedItems":
+			in = cmp.Or(inside, key)
+		default:
+			continue // not a schema
+		}
+		var subs []any
+		switch v := schema[key].(type) {
+		case []any:
+			subs = v
+		case map[string]any:
+			subs = []any{v}
+			switch key {
+			case "properties", "$defs", "definitions", "patternProperties", "dependentSchemas":
+				subs = nil
+				for _, name := range slices.Sorted(maps.Keys(v)) {
+					subs = append(subs, v[name])
+				}
+			}
+		}
+		for _, sub := range subs {
+			if err := ck.check(sub, in); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // checkSiblings checks the conditions between the properties of one object schema.
-func checkSiblings(root, props map[string]any) (found bool, err error) {
+func checkSiblings(root, props map[string]any, inside string) (found bool, err error) {
 	controls := map[string]string{} // property → the sibling it depends on
 	for _, name := range slices.Sorted(maps.Keys(props)) {
 		raw, ok := resolve(root, props[name])[VisibleWhen]
@@ -314,6 +359,9 @@ func checkSiblings(root, props map[string]any) (found bool, err error) {
 			continue
 		}
 		bad := func(err error) error { return fmt.Errorf("property %q: %s: %w", name, VisibleWhen, err) }
+		if inside != "" {
+			return false, bad(fmt.Errorf("a condition is not applied inside %q", inside))
+		}
 		c, err := parseCondition(raw)
 		if err != nil {
 			return false, bad(err)
