@@ -1,6 +1,7 @@
 import type { components } from "../../api/schema";
 import { humanize, kindOf } from "../../forms/fields";
 import { isUnused } from "../../forms/labels";
+import { hiddenNames } from "../../forms/visible";
 import { child, escapeToken, tokens } from "../../forms/pointer";
 import type { Schema } from "../../forms/resolve";
 import { resolveSchema } from "../../forms/resolve";
@@ -69,6 +70,12 @@ function requiredIn(schema: Schema, name: string): boolean {
   return Array.isArray(schema["required"]) && schema["required"].includes(name);
 }
 
+// The fields of an object their condition hides on both sides; one that shows on either side keeps its row.
+function hiddenOnBoth(root: Schema, schema: Schema, source: unknown, target: unknown): Set<string> {
+  const there = hiddenNames(root, schema, target);
+  return new Set([...hiddenNames(root, schema, source)].filter((name) => there.has(name)));
+}
+
 interface Walk {
   root: Schema;
   group: string;
@@ -86,7 +93,9 @@ function walk(w: Walk, parent: Schema, name: string, pointer: string, prefix: st
   if (kind === "object" && depth < MAX_DEPTH) {
     const src = isObject(source) ? source : {};
     const tgt = isObject(target) ? target : {};
+    const hidden = hiddenOnBoth(w.root, schema, src, tgt);
     for (const key of Object.keys(schema["properties"] as Record<string, unknown>)) {
+      if (hidden.has(key)) continue;
       walk(w, schema, key, child(pointer, key), label, src[key], tgt[key], depth + 1);
     }
     return;
@@ -133,8 +142,10 @@ export function buildRows(source: Side, target: Side, coll: Collection): Row[] |
 
   const fields: Row[] = [];
   const sharedRows: Row[] = [];
+  const hidden = hiddenOnBoth(fieldsSchema, top, src, tgt);
   const sharedGroup = t("translate.shared.title");
   for (const name of Object.keys(props)) {
+    if (hidden.has(name)) continue;
     if (isUnused(props[name])) continue; // the site's theme does not use it
     const pointer = `/fields/${escapeToken(name)}`;
     if (!shared.includes(name)) {
@@ -172,8 +183,9 @@ export function buildRows(source: Side, target: Side, coll: Collection): Row[] |
     const a = blockData(block);
     const b = blockData(targetBlocks[i]);
     const w = { root, group: t("translate.group.block", { n: i + 1, label: def.label }), out: blocks };
+    const hiddenHere = hiddenOnBoth(root, schema, a, b);
     for (const key of Object.keys(blockProps)) {
-      if (isUnused(blockProps[key])) continue;
+      if (hiddenHere.has(key) || isUnused(blockProps[key])) continue;
       walk(w, schema, key, `/blocks/${i}/data/${escapeToken(key)}`, "", isObject(a) ? a[key] : undefined, isObject(b) ? b[key] : undefined, 0);
     }
   });

@@ -30,6 +30,13 @@ describe("cardSummary", () => {
     expect(cardSummary(schema, { title: "Hidden", lead: "Shown", link: { label: "Go" } })).toBe("Shown");
   });
 
+  it("leaves out what a condition hides", () => {
+    const lead = { type: "string", "x-openholm-visible-when": { field: "on" } };
+    const schema = { type: "object", properties: { on: { type: "boolean" }, lead, items: { type: "array", items: { type: "object", properties: { on: { type: "boolean" }, lead } } } } };
+    expect(cardSummary(schema, { on: false, lead: "Hidden", items: [{ lead: "no" }, { on: true, lead: "yes" }] })).toBe("2 items: yes");
+    expect(cardSummary(schema, { on: true, lead: "Shown" })).toBe("Shown");
+  });
+
   it("eyebrow never leads", () => {
     expect(cardSummary(productHero, { eyebrow: "$ ./audit", title: "", lead: "Шаблони" })).toBe("Шаблони");
     expect(cardSummary(productHero, { eyebrow: "$ ./audit", title: "Audit" })).toBe("Audit");

@@ -24,6 +24,14 @@ describe("fieldRows", () => {
     expect(labels(fieldRows(schema, { title: "T", caption: "C" }, 5))).toEqual(["Title"]);
   });
 
+  it("skips fields their condition hides, in the block and in a list item", () => {
+    const caption = { type: "string", "x-openholm-visible-when": { field: "title", equals: "T" } };
+    const schema = obj({ title: str, caption, items: { type: "array", title: "Items", items: obj({ title: str, caption }) } });
+    const rows = fieldRows(schema, { title: "X", caption: "C", items: [{ title: "T", caption: "one" }, { title: "Y", caption: "two" }] }, 5);
+    expect(rows.map((r) => r.pointer)).toEqual(["/title", "/items/0", "/items/1"]);
+    expect(rows.slice(1).map((r) => r.value)).toEqual([{ kind: "text", text: "T · one" }, { kind: "text", text: "Y" }]);
+  });
+
   it("fields in form order with form labels", () => {
     const schema = obj({ title: { type: "string", title: "Headline" }, lead: { type: "string", "x-openholm-label": "forms.spans.label" }, buttonLabel: str }, { "x-openholm-order": ["lead", "title"] });
     expect(labels(fieldRows(schema, { title: "T", lead: "L", buttonLabel: "B" }, 5))).toEqual(["Text", "Headline", "Button label"]);

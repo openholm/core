@@ -1,5 +1,6 @@
 import { isSpanList } from "../../forms/inline/spans";
 import { isUnused } from "../../forms/labels";
+import { hiddenNames } from "../../forms/visible";
 import { resolveSchema } from "../../forms/resolve";
 import type { Schema } from "../../forms/SchemaForm";
 import { t } from "../../i18n/t";
@@ -27,6 +28,13 @@ function propsOf(root: Schema, schema: unknown): Props {
 export function textOf(v: unknown): string {
   const text = typeof v === "string" ? v : isSpanList(v) ? v.map((s) => s.text).join("") : "";
   return text.replace(/\s+/g, " ").trim();
+}
+
+// data without the fields a condition hides.
+function visibleData(root: Schema, schema: unknown, data: Record<string, unknown>): Record<string, unknown> {
+  const s = resolveSchema(root, schema);
+  const hidden = s ? hiddenNames(root, s, data) : null;
+  return hidden && hidden.size > 0 ? Object.fromEntries(Object.entries(data).filter(([k]) => !hidden.has(k))) : data;
 }
 
 // The first non-empty text among HEAD_FIELDS, else the first non-empty text field in schema order (not eyebrow).
@@ -61,7 +69,7 @@ function listOf(root: Schema, props: Props, data: Record<string, unknown>): stri
     if (!Array.isArray(v) || v.length === 0 || !v.every(isObject) || isSpanList(v)) continue;
     const itemSchema = isObject(prop) ? resolveSchema(root, prop) : null;
     const itemProps = propsOf(root, itemSchema?.["items"]);
-    const names = v.slice(0, MAX_NAMES).map((item) => headOf(itemProps, item)).filter((n) => n !== "");
+    const names = v.slice(0, MAX_NAMES).map((item) => headOf(itemProps, visibleData(root, itemSchema?.["items"], item))).filter((n) => n !== "");
     const count = v.length === 1 ? t("editor.card.itemsOne") : t("editor.card.items", { n: v.length });
     if (names.length === 0) return count;
     return `${count}: ${names.join(", ")}${v.length > MAX_NAMES ? ", …" : ""}`;
@@ -73,10 +81,10 @@ function listOf(root: Schema, props: Props, data: Record<string, unknown>): stri
 export function cardSummary(schema: unknown, data: unknown): string {
   if (!isObject(data) || !isObject(schema)) return "";
   const root = schema as Schema;
-  // Fields the site's theme does not use are left out, as the form leaves them out.
+  // Fields the site's theme does not use and those a condition hides are left out, as the form leaves them out.
   const all = propsOf(root, root);
   const props = Object.fromEntries(Object.entries(all).filter(([, p]) => !isUnused(p)));
-  const shown = Object.fromEntries(Object.entries(data).filter(([k]) => !Object.hasOwn(all, k) || !isUnused(all[k])));
+  const shown = Object.fromEntries(Object.entries(visibleData(root, root, data)).filter(([k]) => !Object.hasOwn(all, k) || !isUnused(all[k])));
   const line = [headOf(props, shown), buttonOf(shown), listOf(root, props, shown)].filter((p) => p !== "").join(" · ");
   return line.length > MAX_LEN ? `${line.slice(0, MAX_LEN - 1)}…` : line;
 }

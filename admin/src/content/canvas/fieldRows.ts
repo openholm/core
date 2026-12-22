@@ -1,6 +1,7 @@
 import type { Kind } from "../../forms/fields";
 import { kindOf } from "../../forms/fields";
 import { fieldLabel, orderedNames } from "../../forms/labels";
+import { hiddenNames } from "../../forms/visible";
 import { child } from "../../forms/pointer";
 import type { Schema } from "../../forms/resolve";
 import { resolveSchema } from "../../forms/resolve";
@@ -62,9 +63,11 @@ function scalarText(kind: Kind, schema: Schema, v: unknown): string {
 function partsOf(root: Schema, schema: Schema | null, value: Record<string, unknown>): string[] {
   const props = schema ? propsOf(schema) : {};
   const names = schema && Object.keys(props).length > 0 ? orderedNames(schema) : Object.keys(value);
+  const hidden = schema ? hiddenNames(root, schema, value) : null;
   const words: string[] = [];
   const rest: string[] = [];
   for (const name of names) {
+    if (hidden?.has(name)) continue;
     const v = value[name];
     const sub = resolveSchema(root, props[name]) ?? {};
     const into = sub["x-openholm-text"] === true ? words : rest;
@@ -165,7 +168,9 @@ export function fieldRows(schema: unknown, data: unknown, limit: number): FieldR
   if (!top) return [];
   const props = propsOf(top);
   const required = Array.isArray(top["required"]) ? top["required"] : [];
+  const hidden = hiddenNames(root, top, data);
   return orderedNames(top).flatMap((name) => {
+    if (hidden.has(name)) return [];
     const sub = resolveSchema(root, props[name]);
     return sub ? propRows(root, sub, name, data[name], required.includes(name), limit) : [];
   });

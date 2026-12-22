@@ -49,6 +49,18 @@ describe("buildRows", () => {
     expect(rows.some((r) => r.key === "/blocks/0/data/title")).toBe(true);
   });
 
+  it("leaves out a field its condition hides on both sides", () => {
+    const lead = { type: "string", "x-openholm-visible-when": { field: "title", equals: "Show" } };
+    const c = {
+      fields: { type: "object", properties: { title: { type: "string" }, summary: lead, seo: { type: "object", properties: { title: { type: "string" }, lead } } } },
+      blocks: { hero: { label: "Hero", schema: { type: "object", properties: { title: { type: "string" }, lead } } } },
+    };
+    const side = (title: string) => ({ fields: { title, summary: "s", seo: { title, lead: "l" } }, blocks: [hero("b1", title, "l")] });
+    const conditional = (a: string, b: string) => rowsOf(buildRows(side(a), side(b), c)).map((r) => r.key).filter((k) => !k.endsWith("title"));
+    expect(conditional("Hide", "Hide")).toEqual([]);
+    expect(conditional("Hide", "Show")).toEqual(["/fields/summary", "/fields/seo/lead", "/blocks/0/data/lead"]);
+  });
+
   it("lists the top fields in schema order, then each block's fields, then the shared ones", () => {
     const rows = rowsOf(buildRows(source, target, coll));
     expect(rows.map((r) => r.key)).toEqual([

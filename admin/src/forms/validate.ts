@@ -2,6 +2,7 @@ import { t } from "../i18n/t";
 import { child } from "./pointer";
 import type { Schema } from "./resolve";
 import { resolveSchema } from "./resolve";
+import { hiddenNames } from "./visible";
 
 export type FieldErrors = Record<string, string>;
 
@@ -66,7 +67,7 @@ function typeOk(type: unknown, v: unknown): boolean {
 // Own checker for the subset of JSON Schema the forms render: type, enum, required, properties,
 // additionalProperties:false, items (one schema), minLength/maxLength, minItems/maxItems, minimum/maximum,
 // pattern and local $ref. It is hand-written because ajv builds validators with new Function(), which the
-// admin CSP (no 'unsafe-eval') forbids.
+// admin CSP (no 'unsafe-eval') forbids. A field hidden by "x-openholm-visible-when" has no errors.
 // NOT checked (the server is the authority): const, exclusiveMinimum/Maximum, multipleOf, uniqueItems,
 // allOf/anyOf/oneOf/not, if/then/else, format, tuple items. Fields using them render as unsupported anyway.
 function interpret(root: Schema, schemaIn: unknown, value: unknown, pointer: string, out: Issue[]): void {
@@ -109,16 +110,17 @@ function interpret(root: Schema, schemaIn: unknown, value: unknown, pointer: str
   }
   if (isObject(value)) {
     const props = isObject(schema["properties"]) ? schema["properties"] : {};
+    const hidden = hiddenNames(root, schema, value);
     if (Array.isArray(schema["required"])) {
       for (const name of schema["required"]) {
-        if (typeof name === "string" && !Object.hasOwn(value, name)) out.push({ pointer: child(pointer, name), keyword: "required" });
+        if (typeof name === "string" && !hidden.has(name) && !Object.hasOwn(value, name)) out.push({ pointer: child(pointer, name), keyword: "required" });
       }
     }
     if (schema["additionalProperties"] === false && Object.keys(value).some((k) => !Object.hasOwn(props, k))) {
       out.push({ pointer, keyword: "additionalProperties" });
     }
     for (const [name, sub] of Object.entries(props)) {
-      if (Object.hasOwn(value, name)) interpret(root, sub, value[name], child(pointer, name), out);
+      if (!hidden.has(name) && Object.hasOwn(value, name)) interpret(root, sub, value[name], child(pointer, name), out);
     }
   }
 }

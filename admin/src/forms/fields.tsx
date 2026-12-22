@@ -19,6 +19,7 @@ import { child } from "./pointer";
 import type { Schema } from "./resolve";
 import { resolveSchema } from "./resolve";
 import type { FieldErrors } from "./validate";
+import { hiddenNames } from "./visible";
 import { timeZones } from "./zones";
 import { fieldLabel, humanize, isUnused, orderedNames } from "./labels";
 
@@ -209,8 +210,13 @@ export function shownPointers(root: Schema, value: unknown, errors: FieldErrors,
     } else if (kind === "object") {
       const props = schema["properties"] as Record<string, unknown>;
       const obj = isObject(v) ? v : {};
+      const hidden = hiddenNames(root, schema, obj);
       for (const name of Object.keys(props)) {
-        if (!isUnused(props[name])) walk(resolveSchema(root, props[name]) ?? {}, obj[name], child(p, name), depth + 1);
+        if (hidden.has(name)) {
+          // An error the server sent before a condition hid the field: nothing to fix, so not one to list elsewhere.
+          const at = child(p, name);
+          out.push(...Object.keys(errors).filter((k) => k === at || k.startsWith(`${at}/`)));
+        } else if (!isUnused(props[name])) walk(resolveSchema(root, props[name]) ?? {}, obj[name], child(p, name), depth + 1);
       }
     } else if (kind === "repeater") {
       const items = Array.isArray(v) ? v : [];
@@ -498,7 +504,9 @@ function ObjectNode({ ctx, schema, value, onChange, pointer, depth, bare, label,
   const props = schema["properties"] as Record<string, unknown>;
   const requiredNames = Array.isArray(schema["required"]) ? schema["required"] : [];
 
-  const fields = orderedNames(schema).map((name) => {
+  const hidden = hiddenNames(ctx.root, schema, obj);
+
+  const fields = orderedNames(schema).filter((name) => !hidden.has(name)).map((name) => {
     const sub = resolveSchema(ctx.root, props[name]);
     const isRequired = requiredNames.includes(name);
     // A shared field of a translation: the whole field is disabled (its widgets read readOnly) and says where it
