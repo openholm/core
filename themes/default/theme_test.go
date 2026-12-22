@@ -22,10 +22,10 @@ func TestFormHoneypotHiddenByClass(t *testing.T) {
 	}
 }
 
-// load parses the theme folder with a stub for img, the one func its layout needs from a module.
+// load parses the theme folder with a stub for img and the core's field.
 func load(t *testing.T) *theme.Theme {
 	t.Helper()
-	funcs := template.FuncMap{"img": func(...any) template.HTML { return "<img>" }}
+	funcs := template.FuncMap{"img": func(...any) template.HTML { return "<img>" }, "field": module.FieldAttr}
 	th, err := theme.Load(".", nil, nil, funcs, nil)
 	if err != nil {
 		t.Fatal(err)

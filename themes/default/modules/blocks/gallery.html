@@ -1,1 +1,1 @@
-{{define "block/gallery"}}<div class="gallery"{{ if .Anchor }} id="{{ .Anchor }}"{{ end }}>{{ range .Data.items }}{{ with . }}<figure>{{ img . "thumb" "sizes=(max-width: 30rem) calc(100vw - 2rem), 20rem" }}</figure>{{ end }}{{ end }}</div>{{end}}
+{{define "block/gallery"}}<div class="gallery"{{ if .Anchor }} id="{{ .Anchor }}"{{ end }}>{{ range $i, $m := .Data.items }}{{ with $m }}<figure{{ field $.Data "items" $i }}>{{ img . "thumb" "sizes=(max-width: 30rem) calc(100vw - 2rem), 20rem" }}</figure>{{ end }}{{ end }}</div>{{end}}
