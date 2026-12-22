@@ -106,6 +106,22 @@ describe("Field", () => {
 });
 
 describe("Modal", () => {
+  it("pads its body in both sizes unless the content lays out its own panes", () => {
+    const body = (props: { size?: "wide"; flush?: boolean }) => {
+      const { unmount } = render(
+        <Modal open title="T" onClose={() => {}} {...props}>
+          <p>content</p>
+        </Modal>,
+      );
+      const names = screen.getByText("content").parentElement!.className;
+      unmount();
+      return names;
+    };
+    expect(body({})).not.toContain("flush");
+    expect(body({ size: "wide" })).not.toContain("flush");
+    expect(body({ size: "wide", flush: true })).toContain("flush");
+  });
+
   function Harness({ onClose }: { onClose?: () => void }) {
     const [open, setOpen] = useState(false);
     return (

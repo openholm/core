@@ -18,6 +18,8 @@ export interface ModalProps {
   dismissible?: boolean;
   // "wide": a picker-sized dialog, 920 × 640.
   size?: "default" | "wide";
+  // True: the body has no padding, for content that lays out its own panes.
+  flush?: boolean;
 }
 
 const FOCUSABLE =
@@ -51,7 +53,7 @@ export function Modal({ open, ...rest }: ModalProps) {
   return createPortal(<ModalContent {...rest} />, document.body);
 }
 
-function ModalContent({ title, onClose, children, footer, initialFocus, dismissible = true, size = "default" }: Omit<ModalProps, "open">) {
+function ModalContent({ title, onClose, children, footer, initialFocus, dismissible = true, size = "default", flush = false }: Omit<ModalProps, "open">) {
   const titleId = useId();
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -124,7 +126,7 @@ function ModalContent({ title, onClose, children, footer, initialFocus, dismissi
           </h2>
           <IconButton ref={closeButton} label={t("ui.close")} icon={<X size={16} />} onClick={onClose} />
         </header>
-        <div className={styles.body}>{children}</div>
+        <div className={`${styles.body} ${flush ? styles.flush : ""}`}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>
     </div>

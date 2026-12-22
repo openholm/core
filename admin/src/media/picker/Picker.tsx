@@ -36,7 +36,7 @@ type Tab = "library" | "upload" | "recent" | "url";
 export function Picker({ open, title, onClose, ...rest }: PickerProps) {
   const scope = useMediaScope();
   return (
-    <Modal open={open && scope !== null} title={title} onClose={onClose} size="wide">
+    <Modal open={open && scope !== null} title={title} onClose={onClose} size="wide" flush>
       {scope && <PickerBody scope={scope} onClose={onClose} {...rest} />}
     </Modal>
   );
