@@ -346,6 +346,7 @@ export function Node(p: NodeProps) {
           value={Array.isArray(value) ? (value as Span[]) : []}
           onChange={onChange}
           readOnly={ctx.readOnly}
+          pointer={pointer}
         />
       );
     case "select": {

@@ -60,13 +60,15 @@ export interface InlineEditorProps {
   error?: string;
   required?: boolean;
   readOnly?: boolean;
+  // Its place in the data (data-pointer), by which a jump finds it.
+  pointer?: string;
 }
 
 function normalized(spans: Span[]): string {
   return JSON.stringify(docToSpans(spansToDoc(spans)));
 }
 
-export function InlineEditor({ label, value, onChange, hint, error, required, readOnly = false }: InlineEditorProps) {
+export function InlineEditor({ label, value, onChange, hint, error, required, readOnly = false, pointer }: InlineEditorProps) {
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   // The last span list that either side agreed on; stops echoes from resetting the editor.
@@ -108,7 +110,7 @@ export function InlineEditor({ label, value, onChange, hint, error, required, re
                 setLinkHref(editor.getAttributes("link")["href"] as string | undefined);
                 setLinkOpen(true);
               }} />}
-          {editor && <Surface editor={editor} label={label} control={control} />}
+          {editor && <Surface editor={editor} label={label} control={control} pointer={pointer} />}
           {editor && (
             <LinkDialog
               open={linkOpen}
@@ -131,7 +133,7 @@ export function InlineEditor({ label, value, onChange, hint, error, required, re
 }
 
 // Wires the Field's id and aria attributes onto the contenteditable element.
-function Surface({ editor, label, control }: { editor: Editor; label: string; control: FieldControlProps }) {
+function Surface({ editor, label, control, pointer }: { editor: Editor; label: string; control: FieldControlProps; pointer: string | undefined }) {
   const { id, "aria-describedby": describedBy, "aria-invalid": invalid, "aria-required": required } = control;
   useEffect(() => {
     // Set on the DOM node: ProseMirror only manages the attributes it was given at creation.
@@ -143,12 +145,13 @@ function Surface({ editor, label, control }: { editor: Editor; label: string; co
       "aria-describedby": describedBy,
       "aria-invalid": invalid ? "true" : undefined,
       "aria-required": required ? "true" : undefined,
+      "data-pointer": pointer,
     };
     for (const [name, v] of Object.entries(attributes)) {
       if (v === undefined) dom.removeAttribute(name);
       else dom.setAttribute(name, v);
     }
-  }, [editor, id, describedBy, invalid, required, label]);
+  }, [editor, id, describedBy, invalid, required, label, pointer]);
   return <EditorContent editor={editor} className={styles.surface} />;
 }
 

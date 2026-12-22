@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allPerms, entryOf, manifestOf, meOf } from "../test/fixtures";
+import { paragraphSchema } from "../test/schemas";
 import { json, mockApi, noContent } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
 import { listen } from "./bridge";
@@ -796,14 +797,18 @@ describe("share links", () => {
 
 // A click on a marked field of the page puts the focus in that field of the editor.
 describe("field clicks", () => {
+  const spansSchema = (paragraphSchema["properties"] as Record<string, unknown>)["spans"];
   const cardsSchema = {
     type: "object",
+    $defs: paragraphSchema["$defs"],
     properties: {
       items: { type: "array", items: { type: "object", properties: { title: { type: "string" }, text: { type: "string" } } } },
       picture: { type: "object", properties: { id: { type: "string" } } },
+      points: { type: "array", "x-openholm-widget": "tags", items: { type: "string" } },
+      body: { type: "array", items: { type: "object", properties: { spans: spansSchema } } },
     },
   };
-  const cards = { id: "c1", type: "cards", data: { items: [{ title: "A", text: "a" }, { title: "B", text: "b" }], picture: { id: "x" } } };
+  const cards = { id: "c1", type: "cards", data: { items: [{ title: "A", text: "a" }, { title: "B", text: "b" }], picture: { id: "x" }, points: ["one", "two"], body: [{ spans: [{ text: "Rich" }] }] } };
 
   function open() {
     const m = manifestOf(1, false);
@@ -840,6 +845,21 @@ describe("field clicks", () => {
     await openSplit();
     select("/picture");
     await waitFor(() => expect(focused()).toBe("/blocks/1/data/picture/id"));
+  });
+
+  it("focuses the list that holds an item with no control of its own", async () => {
+    open();
+    await openSplit();
+    select("/points/1");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/points"));
+  });
+
+  it("focuses a formatted text", async () => {
+    open();
+    await openSplit();
+    select("/body/0/spans");
+    await waitFor(() => expect(focused()).toBe("/blocks/1/data/body/0/spans"));
+    expect(document.activeElement?.textContent).toBe("Rich");
   });
 
   it("only selects the block when the form has no such field", async () => {

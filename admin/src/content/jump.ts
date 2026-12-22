@@ -3,10 +3,12 @@ import type { CanvasHandle } from "./canvas/Canvas";
 import { blockId, blockIndexOf } from "./draft";
 
 // The control of the field at pointer inside root: the one marked with it (data-pointer), else the first one below it
-// (a picture's, an object's).
+// (a picture's, an object's), else the one of the list it is an item of (tags have one control for all).
 export function fieldAt(root: HTMLElement | null, pointer: string): HTMLElement | undefined {
   const marked = [...(root?.querySelectorAll<HTMLElement>("[data-pointer]") ?? [])];
-  return marked.find((el) => el.dataset["pointer"] === pointer) ?? marked.find((el) => el.dataset["pointer"]?.startsWith(`${pointer}/`));
+  const at = (p: string) => marked.find((el) => el.dataset["pointer"] === p);
+  const list = /^(.+)\/\d+$/.exec(pointer)?.[1];
+  return at(pointer) ?? marked.find((el) => el.dataset["pointer"]?.startsWith(`${pointer}/`)) ?? (list === undefined ? undefined : at(list));
 }
 
 // "Go to" of the publish checklist: the block in the canvas, else the field carrying that pointer (data-pointer),
