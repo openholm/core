@@ -23,6 +23,8 @@ export interface DocHeadProps {
   readOnly: boolean;
   // Split: only the heading, at 32/40; the meta line and the lead stay in Edit.
   compact: boolean;
+  // The lead in Split too: it was clicked in the preview.
+  showLead: boolean;
 }
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -128,7 +130,7 @@ export function DocHead(p: DocHeadProps) {
           onChange={(v) => p.onFields({ ...p.fields, [p.titleField]: v })}
         />
       </h1>
-      {p.lead && !p.compact && <Lead {...p} lead={p.lead} />}
+      {p.lead && (!p.compact || p.showLead) && <Lead {...p} lead={p.lead} />}
     </div>
   );
 }

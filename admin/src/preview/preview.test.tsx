@@ -886,6 +886,27 @@ describe("field clicks", () => {
     await waitFor(() => expect(focused()).toBe("/fields/cover/id"));
   });
 
+  // Split leaves the lead (a summary, a description) out of the head until it is asked for.
+  it("shows the lead in Split when it is clicked, and keeps it there", async () => {
+    open();
+    await openSplit();
+    expect(document.querySelector('[data-pointer="/fields/description"]')).toBeNull();
+    clickField({ kind: "openholm-field", field: "/description" });
+    await waitFor(() => expect(focused()).toBe("/fields/description"));
+    expect(document.querySelector('[data-pointer="/fields/cover/id"]')).toBeNull(); // the panel stays collapsed
+    clickField({ kind: "openholm-field", field: "/title" });
+    await waitFor(() => expect(focused()).toBe("/fields/title"));
+    expect(document.querySelector('[data-pointer="/fields/description"]')).not.toBeNull();
+  });
+
+  it("leaves the panel alone for a field the entry does not have", async () => {
+    open();
+    await openSplit();
+    clickField({ kind: "openholm-field", field: "/sumary" });
+    await act(async () => {});
+    expect(document.querySelector('[data-pointer="/fields/cover/id"]')).toBeNull();
+  });
+
   it("from the full preview goes to Split first", async () => {
     open();
     await openSplit();

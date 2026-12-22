@@ -438,4 +438,6 @@ box. The blocks module (0.2.9 and later) refuses any other name when the type is
 A block type the module defines through the blocks module (0.2.3 and later) may set `blocks.Def.Prepare`: it gets the
 request's context and the stored data and returns what the template sees as `.Data`. It is where a block reads the
 request (`module.RequestFrom`), marks the page `rendercache.NoStore` (a form) and resolves `module.Text`. An error
-fails the page.
+fails the page. In a draft preview each non-empty object of the data also holds the reserved key of its field mark
+([theme-guide.md](theme-guide.md#fields-in-the-preview)): read fields by name, and keep the stored objects when you build
+new lists from them, so a click still finds their fields.

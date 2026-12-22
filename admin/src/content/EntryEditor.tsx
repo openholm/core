@@ -13,6 +13,7 @@ import { useShell } from "../shell/context";
 import { useLeaveGuard } from "../shell/useLeaveGuard";
 import { useTabUnsaved } from "../shell/tabs/unsaved";
 import { validZone } from "../forms/datetime";
+import { tokens } from "../forms/pointer";
 import { altSignature } from "../media/altSignature";
 import { refreshLibrary } from "../media/libraryApi";
 import { useMediaDrawer } from "../media/MediaDrawer";
@@ -530,7 +531,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     setTimeout(jump, 0);
   }
 
-  // A field of the entry clicked in the preview: in the head, or in the panel, which opens for it.
+  // A field of the entry clicked in the preview: in the head (Split shows the lead from then on), or in the panel, which
+  // opens for it. A field the entry does not have is left alone.
+  const [showLead, setShowLead] = useState(false);
   const [fieldAsk, setFieldAsk] = useState<{ pointer: string } | null>(null);
   function focusField(pointer: string): boolean {
     const el = fieldAt(root.current, pointer);
@@ -542,7 +545,10 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     const pointer = `/fields${field}`;
     view.inCanvas(() => {
       if (focusField(pointer)) return;
-      panelRef.current.show("document");
+      const name = tokens(field)?.[0] ?? "";
+      if (name === doc.lead?.name) setShowLead(true);
+      else if (isObject(doc.rest?.["properties"]) && Object.hasOwn(doc.rest["properties"], name)) panelRef.current.show("document");
+      else return;
       setFieldAsk({ pointer });
     });
   }
@@ -625,6 +631,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         errors={errors}
         readOnly={readOnly}
         compact={view.mode === "split"}
+        showLead={showLead}
       />
       {unshown.length > 0 && <UnshownErrors ref={listed} pointers={unshown} errors={errors} blocks={draft.blocks} defs={defs} unavailable={locked} />}
       {hasBlocks && (
