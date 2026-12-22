@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -67,5 +68,21 @@ func TestCheck(t *testing.T) {
 	}
 	if len(r.logs) != 1 || r.logs[0] != `theme.json:1: warning: block hero: field "caption" is offered in the editor but nothing renders it` {
 		t.Errorf("logs = %q", r.logs)
+	}
+}
+
+func TestStripMarks(t *testing.T) {
+	const public = `<ul class="a"><li><h3>A</h3><div>x</div></li></ul>` + "\n" + `<div><p>B</p></div>`
+	const preview = `<div data-openholm-block="b1" style="display:contents"><ul class="a"><li><h3 data-openholm-field="/items/0/title">A</h3><div data-openholm-field="/items/0/image">x</div></li></ul></div>` +
+		"\n" + `<div data-openholm-block="b2" style="display:contents"><div><p data-openholm-field="/a&#34;b">B</p></div></div>`
+	if got := themetest.StripMarks(preview); got != public {
+		t.Errorf("StripMarks = %q, want %q", got, public)
+	}
+	if got := themetest.StripMarks(public); got != public {
+		t.Errorf("public changed: %q", got)
+	}
+	want := []string{"/items/0/title", "/items/0/image", `/a"b`}
+	if got := themetest.Marks(preview); !slices.Equal(got, want) {
+		t.Errorf("Marks = %q, want %q", got, want)
 	}
 }

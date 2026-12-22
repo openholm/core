@@ -135,6 +135,27 @@ that needs one (a start-time check, a hook on the build) belongs in a module the
   module `sections`; a theme draws them with its own `block/<type>` templates and hides the fields it does not use with
   `supports`.
 
+### Fields in the preview
+
+In the editor's preview a click selects the block. Mark the elements that show one stored field, and the click goes on
+to that field:
+
+```html
+{{ range .Data.items }}<li><h3{{ field . "title" }}>{{ .title }}</h3>{{ with .link }}<a{{ field . "label" }} href="{{ .href }}">{{ .label }}</a>{{ end }}</li>{{ end }}
+```
+
+- No space before `{{ field`: it prints its own, and nothing on the public site.
+- Mark an element whose whole content is one field. A picture is marked on the element around it. Do not add an element
+  only for the mark.
+- Inside `with` and `range` the dot is the object, so shared parts need nothing else. `{{ with .title }}` makes the dot
+  the text: name the object from outside, `{{ with .title }}<h2{{ field $ "title" }}>`.
+- A `dict` is a new object and knows no place. Pass the original along: `(dict "Title" .title "Of" .)`, then
+  `{{ field .Of "title" }}`.
+- Text blocks (`paragraph`, `heading`, `list`) need no marks: a click already puts the caret there.
+- In a preview each object of the data holds one more key for this. Read fields by name; do not `range` over an object
+  or print it whole.
+- `themetest.StripMarks(preview)` must equal the public markup: test it for each block.
+
 ### Content and layout
 
 A template does not change content text and does not infer structure from block order. The person who edits sees a list

@@ -511,7 +511,7 @@ func TestTemplateFuncNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"asset", "assetPreloads", "assetTag", "boundFn", "cached", "defined", "img", "include", "newFn", "oldBound", "oldFn"}
+	want := []string{"asset", "assetPreloads", "assetTag", "boundFn", "cached", "defined", "field", "img", "include", "newFn", "oldBound", "oldFn"}
 	if got := a.TemplateFuncNames(); !reflect.DeepEqual(got, want) {
 		t.Errorf("TemplateFuncNames = %v, want %v", got, want)
 	}

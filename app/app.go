@@ -292,7 +292,8 @@ func (a *App) init(mods []module.Module, themes []module.Theme) error {
 	funcs := template.FuncMap{}
 	bound := newBoundFuncs()
 	a.funcs, a.bound, a.funcBy = funcs, bound, map[string]string{}
-	// The core's theme-bound cached and img; a module registering the name fails like any duplicate.
+	// The core's field, and its theme-bound cached and img; a module registering the name fails like any duplicate.
+	funcs["field"] = module.FieldAttr
 	bound.names["cached"] = true
 	bound.names["img"] = true
 	bound.builders = append(bound.builders, a.cachedFuncs, a.imgFuncs)
@@ -419,7 +420,8 @@ func (a *App) Sites() *site.Store { return a.sites }
 func (a *App) Menus() *menus.Store { return a.menus }
 
 // TemplateFuncNames lists, sorted, every func a theme template can call: the modules' plain and
-// theme-bound funcs (deprecated aliases included) and the core's asset, assetTag, assetPreloads, cached, defined, img and include.
+// theme-bound funcs (deprecated aliases included) and the core's asset, assetTag, assetPreloads, cached, defined, field,
+// img and include.
 func (a *App) TemplateFuncNames() []string {
 	names := []string{"asset", "assetPreloads", "assetTag", "defined", "include"}
 	for k := range a.funcs {
