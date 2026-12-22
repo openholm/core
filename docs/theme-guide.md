@@ -148,13 +148,13 @@ to that field:
 - Mark an element whose whole content is one field. A picture is marked on the element around it. Do not add an element
   only for the mark.
 - Inside `with` and `range` the dot is the object, so shared parts need nothing else. `{{ with .title }}` makes the dot
-  the text: name the object from outside, `{{ with .title }}<h2{{ field $ "title" }}>`.
+  the text: name the object from outside, `{{ range $it := .Data.items }}{{ with .text }}<p{{ field $it "text" }}>`.
 - A `dict` is a new object and knows no place. Pass the original along: `(dict "Title" .title "Of" .)`, then
   `{{ field .Of "title" }}`.
 - Text blocks (`paragraph`, `heading`, `list`) need no marks: a click already puts the caret there.
 - In a preview each object of the data holds one more key for this. Read fields by name; do not `range` over an object
   or print it whole.
-- `themetest.StripMarks(preview)` must equal the public markup: test it for each block.
+- `themetest.CheckMarks` compares a block's preview with its public markup: test each block with it.
 
 ### Content and layout
 

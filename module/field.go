@@ -1,6 +1,7 @@
 package module
 
 import (
+	"fmt"
 	"html/template"
 	"strconv"
 	"strings"
@@ -46,8 +47,9 @@ func MarkRoot(data map[string]any) {
 
 // FieldAttr is the template func field: the attribute that names the field called name of v, with a space before it.
 // v is an object of a block's data or, for a field of the entry itself, the page's View. Outside a preview, and for
-// anything else, it is empty.
-func FieldAttr(v any, name string) template.HTMLAttr {
+// anything else, it is empty. More steps (indexes and names) reach inside a field whose items carry no mark: a list of
+// pictures or of texts.
+func FieldAttr(v any, name string, steps ...any) template.HTMLAttr {
 	var pointer string
 	switch t := v.(type) {
 	case map[string]any:
@@ -64,5 +66,8 @@ func FieldAttr(v any, name string) template.HTMLAttr {
 		return ""
 	}
 	pointer += "/" + pointerEscaper.Replace(name)
+	for _, step := range steps {
+		pointer += "/" + pointerEscaper.Replace(fmt.Sprint(step))
+	}
 	return template.HTMLAttr(` data-openholm-field="` + template.HTMLEscapeString(pointer) + `"`)
 }

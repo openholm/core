@@ -49,6 +49,18 @@ func TestMarkFields(t *testing.T) {
 	}
 }
 
+// More steps after the name reach an item of a list, which cannot carry a mark of its own (a picture, a text).
+func TestFieldAttrSteps(t *testing.T) {
+	d := map[string]any{"items": []any{"a", "b"}}
+	MarkFields(d)
+	if got := FieldAttr(d, "items", 1); got != fieldAttr("/items/1") {
+		t.Errorf("got %q", got)
+	}
+	if got := FieldAttr(d, "items", 1, "x/y"); got != fieldAttr("/items/1/x~1y") {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestMarkRoot(t *testing.T) {
 	d := map[string]any{"title": "T"}
 	MarkRoot(d)

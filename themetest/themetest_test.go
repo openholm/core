@@ -86,3 +86,40 @@ func TestStripMarks(t *testing.T) {
 		t.Errorf("Marks = %q, want %q", got, want)
 	}
 }
+
+func TestStripMarksOfPage(t *testing.T) {
+	const public = `<head><title>T</title></head><body><p>x</p></body>`
+	const preview = `<head><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>T</title></head><body><p>x</p>` +
+		`<script src="/_openholm/bridge.js?v=0123456789ab" data-admin-origin="http://admin.localhost"></script></body>`
+	if got := themetest.StripMarks(preview); got != public {
+		t.Errorf("StripMarks = %q, want %q", got, public)
+	}
+}
+
+// failures counts what a check reports instead of failing the test.
+type failures struct {
+	testing.TB
+	n int
+}
+
+func (f *failures) Helper()               {}
+func (f *failures) Errorf(string, ...any) { f.n++ }
+
+func TestCheckMarks(t *testing.T) {
+	data := json.RawMessage(`{"items":[{"title":"A"}]}`)
+	for _, c := range []struct {
+		name, public, preview string
+		fails                 int
+	}{
+		{"right", `<p>A</p>`, `<p data-openholm-field="/items/0/title">A</p>`, 0},
+		{"no such field", `<p>A</p>`, `<p data-openholm-field="/items/1/title">A</p>`, 1},
+		{"other markup", `<p>A</p>`, `<p data-openholm-field="/items/0/title">B</p>`, 1},
+		{"public marked", `<p data-openholm-field="/items">A</p>`, `<p data-openholm-field="/items">A</p>`, 2},
+	} {
+		f := &failures{}
+		themetest.CheckMarks(f, c.public, c.preview, data)
+		if f.n != c.fails {
+			t.Errorf("%s: %d failures, want %d", c.name, f.n, c.fails)
+		}
+	}
+}
