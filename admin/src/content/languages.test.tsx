@@ -347,7 +347,7 @@ describe("SEO panel", () => {
     await userEvent.click(within(screen.getByRole("list", { name: "Publish checklist" })).getByRole("button", { name: "Go to" }));
     const canonical = await screen.findByRole("textbox", { name: "Canonical URL" });
     await waitFor(() => expect(document.activeElement).toBe(canonical));
-    expect(screen.getByRole("button", { name: "More: social text, canonical" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "More: social text and image, canonical" }).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("edits a project's summary as its meta description", async () => {
@@ -394,15 +394,51 @@ describe("SEO panel", () => {
     expect(screen.queryByRole("textbox", { name: "Meta description" })).toBeNull();
   });
 
+  // One warning at pointer on the entry e1 with fields; the checklist open.
+  async function withWarning(pointer: string, fields: Record<string, unknown>, collections?: Record<string, unknown>) {
+    const api = signedIn({ [`GET ${BASE}/e1`]: () => json(entryOf({ id: "e1", fields, warnings: [{ pointer, message: "Look here" }] })) }, { permissions: ["pages.create", "media.upload"], ...(collections ? { collections } : {}) });
+    renderApp("/c/pages/e1");
+    await userEvent.click(await screen.findByRole("button", { name: /^Publish checklist/ }));
+    const goTo = () => userEvent.click(within(screen.getByRole("list", { name: "Publish checklist" })).getByRole("button", { name: "Go to" }));
+    return { api, goTo };
+  }
+
+  it("Go to opens More for the social image, each time", async () => {
+    const { goTo } = await withWarning("/fields/seo/image/id", { title: "About", description: "Short." });
+    const focused = () => (document.activeElement as HTMLElement | null)?.dataset["pointer"];
+    await goTo();
+    await waitFor(() => expect(focused()).toBe("/fields/seo/image/id"));
+    const more = screen.getByRole("button", { name: "More: social text and image, canonical" });
+    await userEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await goTo();
+    await waitFor(() => expect(focused()).toBe("/fields/seo/image/id"));
+  });
+
+  it("Go to reaches a summary", async () => {
+    const projects = { ...manifestOf(1).collections.pages, fields: projectFieldsSchema, descriptionField: "summary", fixedSlugs: [] };
+    const { goTo } = await withWarning("/fields/summary", { title: "Nimbus" }, { pages: projects });
+    await goTo();
+    await waitFor(() => expect((document.activeElement as HTMLElement | null)?.dataset["pointer"]).toBe("/fields/summary"));
+  });
+
+  it("SEO warnings leave Publish enabled", async () => {
+    await withWarning("/fields/description", { title: "About" });
+    expect((screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Ready · 1 suggestion")).toBeTruthy();
+  });
+
   it("keeps social text and canonical behind More", async () => {
     signedIn({ [`GET ${BASE}/e1`]: () => json(entryOf({ id: "e1", fields: { title: "About", description: "Short.", seo: { socialTitle: "Hi" } } })) });
     renderApp("/c/pages/e1");
     await userEvent.click(await screen.findByRole("button", { name: /^SEO/ }));
     expect(screen.queryByRole("textbox", { name: "Canonical URL" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "More: social text, canonical" }));
+    await userEvent.click(screen.getByRole("button", { name: "More: social text and image, canonical" }));
     expect((screen.getByRole("textbox", { name: "Social title" }) as HTMLInputElement).value).toBe("Hi");
     expect(screen.getByRole("textbox", { name: "Social description" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Canonical URL" })).toBeTruthy();
+    expect(document.querySelector('[data-pointer="/fields/seo/image/id"]')).not.toBeNull();
+    expect(screen.getByText("Social image")).toBeTruthy();
   });
 });
 

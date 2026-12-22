@@ -132,7 +132,9 @@ export const pageFieldsSchema: Schema = JSON.parse(String.raw`{
         "noindex": {"type": "boolean", "title": "Hide from search engines"},
         "canonical": {"type": "string", "title": "Canonical URL", "maxLength": 500, "pattern": "^(https://\\S+)?$"},
         "socialTitle": {"type": "string", "title": "Social title", "maxLength": 200},
-        "socialDescription": {"type": "string", "title": "Social description", "maxLength": 300}
+        "socialDescription": {"type": "string", "title": "Social description", "maxLength": 300},
+        "image": {"type": "object", "title": "Social image", "x-openholm-widget": "media", "x-openholm-media": {"types": ["image"], "pair": false},
+          "additionalProperties": false, "required": ["id"], "properties": {"id": {"type": "string"}, "alt": {"type": "string", "maxLength": 300}}}
       }
     }
   }

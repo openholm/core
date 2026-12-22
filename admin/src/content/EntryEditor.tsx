@@ -37,7 +37,7 @@ import { addressHead, addressWith, baseOf, isHome } from "./address";
 import { jumpTo } from "./jump";
 import { MenuPanel } from "./MenuPanel";
 import { SaveIndicator } from "./SaveIndicator";
-import { inSeo, SeoPanel } from "./SeoPanel";
+import { inMore, inSeo, SeoPanel } from "./SeoPanel";
 import { UnshownErrors, whereOf } from "./UnshownErrors";
 import { useAutosave } from "./useAutosave";
 import { useConflict } from "./useConflict";
@@ -192,6 +192,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     void autosave.flush();
   });
   const [scrollTick, setScrollTick] = useState(0);
+  // Raised by a jump to a field under More of the SEO section.
+  const [moreAsk, setMoreAsk] = useState(0);
   const [sharing, setSharing] = useState(false);
   // The delete dialog of a document in more than one language.
   const [askDelete, setAskDelete] = useState(false);
@@ -522,6 +524,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas);
     if (!inSeo(pointer)) return jump();
     panel.show("seo");
+    if (inMore(pointer)) setMoreAsk((n) => n + 1);
     setTimeout(jump, 0);
   }
 
@@ -646,6 +649,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           errors={errors}
           readOnly={readOnly}
           state={panel}
+          moreAsk={moreAsk}
         />
       )}
       {langs.section}

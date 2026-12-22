@@ -24,12 +24,14 @@ const TITLE_HINT = 60;
 // The seo settings' default title pattern (openholm.com/modules/seo), used when the settings cannot be read.
 const DEFAULT_PATTERN = "{page} — {site}";
 // The fields under "More", in the order the design gives; the SEO title and noindex have their own controls.
-const MORE = ["socialTitle", "socialDescription", "canonical"];
+const MORE = ["socialTitle", "socialDescription", "image", "canonical"];
 
 const text = (v: unknown) => (typeof v === "string" ? v : "");
 
 // A pointer into the seo object, which only this section shows.
 export const inSeo = (pointer: string) => pointer.startsWith("/fields/seo/");
+// A pointer into a field under "More".
+export const inMore = (pointer: string) => MORE.some((m) => pointer === `/fields/seo/${m}` || pointer.startsWith(`/fields/seo/${m}/`));
 
 // The site's title pattern; only groups the user may edit are listed, so others see the default.
 function useTitlePattern(site: number, enabled: boolean): string {
@@ -75,15 +77,22 @@ export interface SeoPanelProps {
   errors: FieldErrors;
   readOnly: boolean;
   state: PanelState;
+  // Goes up each time a jump goes to a field under More: it opens, also after the author closed it.
+  moreAsk: number;
 }
 
 // The SEO section of the panel: the Google result and social card, the meta description with its counter, "Hide
-// from search engines", and social text and canonical behind More.
+// from search engines", and social text, social image and canonical behind More.
 export function SeoPanel(p: SeoPanelProps) {
   const { site, manifest } = useShell();
   const open = p.state.expanded.has("seo");
   const pattern = useTitlePattern(site.id, open);
   const [more, setMore] = useState(false);
+  const [asked, setAsked] = useState(0);
+  if (p.moreAsk !== asked) {
+    setAsked(p.moreAsk);
+    setMore(true);
+  }
   const descId = useId();
   const helpId = useId();
 
@@ -101,7 +110,7 @@ export function SeoPanel(p: SeoPanelProps) {
   const page = own || fallback;
   const fullTitle = seoTitle(pattern, page, manifest.site.name, p.home);
   const path = p.address.split("/").filter(Boolean);
-  const moreErrors = Object.keys(p.errors).some((k) => MORE.some((m) => k === `/fields/seo/${m}`));
+  const moreErrors = Object.keys(p.errors).some(inMore);
   const showMore = more || moreErrors;
 
   // An emptied seo object goes away, so switching something on and off again leaves the fields as they were.
