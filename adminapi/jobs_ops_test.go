@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"openholm.com/core/jobs"
+	"openholm.com/core/version"
 )
 
 // lateJobs lets a test build the runner over the env's DB after the env is built.
@@ -191,4 +192,24 @@ func TestJobsOwnerOnly(t *testing.T) {
 			t.Errorf("%s: jobs item = %v, want %v (items %s)", who, got, want, m.items())
 		}
 	}
+}
+
+// The jobs screen says since when the running release runs, to tell its runs from those before it.
+func TestReleaseGet(t *testing.T) {
+	running := func(context.Context) (string, time.Time, error) {
+		return "abc1234", time.Date(2026, 12, 22, 11, 16, 0, 0, time.UTC), nil
+	}
+	e := newEnvWith(t, "admin.example", testPerms, func(d *Deps) { d.Running = running })
+	e.user("owner@site.test", true)
+	e.user("someone@site.test", false)
+	rec := e.do("GET", "/release", nil, withCookie(e.signIn("owner@site.test", goodPw)))
+	if rec.Code != 200 {
+		t.Fatalf("release = %d %s", rec.Code, rec.Body)
+	}
+	var got struct{ Release, Version, StartedAt string }
+	decode(t, rec, &got)
+	if got.Release != "abc1234" || got.Version != version.Version || got.StartedAt != "2026-12-22T11:16:00Z" {
+		t.Errorf("release = %+v", got)
+	}
+	wantProblem(t, e.do("GET", "/release", nil, withCookie(e.signIn("someone@site.test", goodPw))), 403, "forbidden")
 }

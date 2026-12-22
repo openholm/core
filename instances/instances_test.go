@@ -231,3 +231,40 @@ func TestRunBeats(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// Running says since when this copy's release runs: the earliest start of its live copies, so a copy added later does
+// not move it; copies of another release and dead ones do not count.
+func TestRunning(t *testing.T) {
+	ctx := context.Background()
+	b := newDB(t)
+	clk := jobstest.NewClock(t0)
+	start := func(release string) *Registry {
+		t.Helper()
+		r := New(b, clk.Now)
+		if _, err := r.Start(ctx, release, nil); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	since := func(r *Registry, want time.Time) {
+		t.Helper()
+		release, got, err := r.Running(ctx)
+		if err != nil || release != "R2" || !got.Equal(want) {
+			t.Errorf("Running = %q, %v, %v; want R2 since %v", release, got, err, want)
+		}
+	}
+	if release, at, err := New(b, clk.Now).Running(ctx); err != nil || release != "" || !at.IsZero() {
+		t.Errorf("Running before Start = %q, %v, %v; want nothing", release, at, err)
+	}
+	start("R1")
+	clk.Advance(5 * time.Second)
+	first := start("R2")
+	clk.Advance(5 * time.Second)
+	second := start("R2")
+	since(first, t0.Add(5*time.Second))
+	since(second, t0.Add(5*time.Second))
+
+	// The first copy dies: the second one's own start counts, also while its row is stale.
+	clk.Advance(DeadAfter)
+	since(second, t0.Add(10*time.Second))
+}

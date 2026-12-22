@@ -9,6 +9,7 @@ package instances
 import (
 	"context"
 	"crypto/rand"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -192,6 +193,28 @@ func (r *Registry) Live(ctx context.Context) ([]Instance, error) {
 		out = append(out, in)
 	}
 	return out, nil
+}
+
+// Running gives this copy's release and since when it runs: the earliest start of the live copies of that release, so a
+// copy added later does not move it. Before Start both are zero.
+func (r *Registry) Running(ctx context.Context) (release string, since time.Time, err error) {
+	if r.id == "" {
+		return "", time.Time{}, nil
+	}
+	started := r.started
+	var first sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT MIN(started_at) FROM core_instances WHERE release = ? AND seen_at > ?`,
+		r.release, r.cutoff()).Scan(&first); err != nil {
+		return "", time.Time{}, fmt.Errorf("instances: %w", err)
+	}
+	// This copy counts also while its own row is stale.
+	if first.Valid && first.String < started {
+		started = first.String
+	}
+	if since, err = time.Parse(timeLayout, started); err != nil {
+		return "", time.Time{}, fmt.Errorf("instances: %w", err)
+	}
+	return r.release, since, nil
 }
 
 // Alive reports whether the copy id was seen within DeadAfter. An unknown id is dead.

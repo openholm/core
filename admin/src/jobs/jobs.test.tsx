@@ -5,7 +5,7 @@ import { addMessages } from "../i18n/t";
 import { manifestOf, meOf, sectionIn } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
-import { jobLabel } from "./api";
+import { ageText, jobLabel, scheduleLocal } from "./api";
 
 type Run = {
   id: number;
@@ -78,6 +78,7 @@ function signedIn() {
     "GET /me": () => json(meOf()),
     "GET /sites/1/manifest": () => json(m),
     "GET /jobs": () => json(jobs),
+    "GET /release": () => json({ release: "abc1234", version: "0.1.1", startedAt: "2026-11-20T10:00:00Z" }),
     "POST /jobs/core.backup/run": () => noContent(),
     "POST /jobs/core.variants/run": () => problem(409, "not_scheduled"),
     "GET /jobs/core.variants/runs": () => json(runs),
@@ -91,7 +92,11 @@ function signedIn() {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe("background jobs", () => {
   test("a module names its jobs with <module>.job.<job>", () => {
@@ -99,6 +104,46 @@ describe("background jobs", () => {
     expect(jobLabel("forms.notify")).toBe("Form notifications");
     expect(jobLabel("forms.other")).toBe("forms.other");
     expect(jobLabel("nodot")).toBe("nodot");
+  });
+
+  test("a daily schedule is said in the browser's time zone, with its summer time", () => {
+    vi.stubEnv("TZ", "Europe/Kyiv");
+    expect(scheduleLocal("daily 03:30", new Date("2026-12-22T12:00:00Z"))).toBe("daily 05:30");
+    expect(scheduleLocal("daily 03:30", new Date("2026-07-01T12:00:00Z"))).toBe("daily 06:30");
+    expect(scheduleLocal("daily 23:15", new Date("2026-12-22T12:00:00Z"))).toBe("daily 01:15");
+    // The next run is the one that counts: the clocks change between now and then.
+    expect(scheduleLocal("daily 03:30", new Date("2026-10-24T12:00:00Z"))).toBe("daily 05:30");
+    expect(scheduleLocal("every 15m", new Date("2026-12-22T12:00:00Z"))).toBe("every 15m");
+  });
+
+  test("the age of a run", () => {
+    const now = Date.parse("2026-12-22T12:00:00Z");
+    expect(ageText("2026-12-22T11:59:30Z", now)).toBe("just now");
+    expect(ageText("2026-12-22T12:00:05Z", now)).toBe("just now"); // a server clock ahead of the browser's
+    expect(ageText("2026-12-22T11:48:00Z", now)).toBe("12 min ago");
+    expect(ageText("2026-12-22T09:01:00Z", now)).toBe("2 h ago");
+    expect(ageText("2026-12-19T11:00:00Z", now)).toBe("3 d ago");
+  });
+
+  test("times in one zone, ages and runs before the restart", async () => {
+    vi.stubEnv("TZ", "Europe/Kyiv");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T14:24:00Z") });
+    signedIn();
+    renderApp("/settings/jobs");
+    const table = await screen.findByRole("table", { name: "Background jobs" });
+    expect(await screen.findByText("Running since 2026-11-20 12:00 · release abc1234 · core 0.1.1")).toBeTruthy();
+    // Backup ran at 03:30 UTC, before the start at 10:00 UTC; the variants run came after it.
+    const backup = within(table).getByRole("button", { name: "Daily backup" }).closest("tr")!;
+    expect(within(backup).getByText("daily 05:30").getAttribute("title")).toBe("daily 03:30 UTC");
+    expect(within(backup).getByText("2026-11-20 05:30")).toBeTruthy();
+    expect(within(backup).getByText("10 h ago · before restart")).toBeTruthy();
+    const variants = within(table).getByRole("button", { name: "Image variants" }).closest("tr")!;
+    expect(within(variants).getByText("12 min ago")).toBeTruthy();
+
+    fireEvent.click(within(table).getByRole("button", { name: "Media clean-up" }));
+    const drawer = await screen.findByRole("dialog", { name: "Media clean-up" });
+    expect(await within(drawer).findByText("before restart")).toBeTruthy();
+    expect(within(drawer).getByText("daily 06:00").getAttribute("title")).toBe("daily 04:00 UTC");
   });
 
   test("jobs table, run now and retry from the drawer", async () => {
@@ -109,9 +154,9 @@ describe("background jobs", () => {
     const headers = within(table).getAllByRole("columnheader").map((h) => h.textContent);
     expect(headers.slice(0, 5)).toEqual(["Name", "Module", "Schedule", "Last run", "Status"]);
 
-    // A scheduled job: its schedule in UTC, last run in YYYY-MM-DD HH:mm, status with the time it took.
+    // A scheduled job: its schedule, last run in YYYY-MM-DD HH:mm, status with the time it took.
     const backup = within(table).getByRole("button", { name: "Daily backup" }).closest("tr")!;
-    expect(within(backup).getByText("daily 03:30 UTC")).toBeTruthy();
+    expect(within(backup).getByText(scheduleLocal("daily 03:30", new Date()))).toBeTruthy();
     expect(within(backup).getByText(formatDateTime("2026-11-20T03:30:00Z"))).toBeTruthy();
     expect(formatDateTime("2026-11-20T03:30:00Z")).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
     expect(within(backup).getByText("Done")).toBeTruthy();

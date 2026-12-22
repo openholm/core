@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"openholm.com/core/jobs"
+	"openholm.com/core/version"
 )
 
 // Jobs is what the jobs screen reads and does (*jobs.Runner).
@@ -43,6 +44,15 @@ type JobRunOut struct {
 	Error      string `json:"error,omitempty"`
 	Attempts   int    `json:"attempts"`
 }
+
+// ReleaseOut is what the installation runs.
+type ReleaseOut struct {
+	Release   string `json:"release" doc:"The release of the build, OPENHOLM_RELEASE; empty when unknown"`
+	Version   string `json:"version" doc:"The version of the core"`
+	StartedAt string `json:"startedAt,omitempty" doc:"UTC, the earliest start of the release's live copies; absent when unknown"`
+}
+
+type releaseOut struct{ Body ReleaseOut }
 
 type jobsOut struct{ Body []JobOut }
 
@@ -103,6 +113,21 @@ func registerJobsOps(api huma.API, d Deps) {
 			out = append(out, o)
 		}
 		return &jobsOut{Body: out}, nil
+	})
+
+	Register(api, access, huma.Operation{
+		OperationID: "release-get", Method: http.MethodGet, Path: "/release", Tags: tags,
+		Summary: "The release the installation runs and since when, to tell the job runs before it from those after",
+	}, func(ctx context.Context, _ *struct{}) (*releaseOut, error) {
+		out := ReleaseOut{Version: version.Version}
+		if d.Running != nil {
+			release, since, err := d.Running(ctx)
+			if err != nil {
+				return nil, fail(ctx, "release", err)
+			}
+			out.Release, out.StartedAt = release, stampOf(since)
+		}
+		return &releaseOut{Body: out}, nil
 	})
 
 	Register(api, access, huma.Operation{

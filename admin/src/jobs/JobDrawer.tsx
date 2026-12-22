@@ -7,7 +7,7 @@ import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
 import { Button, IconButton, InlineAlert, Skeleton, useToast } from "../ui";
 import type { Job, JobRun } from "./api";
-import { actionError, durationText, jobLabel, runDuration, scheduleText, useJobActions, useJobRuns } from "./api";
+import { actionError, beforeRestart, durationText, jobLabel, runDuration, scheduleText, scheduleTitle, useJobActions, useJobRuns } from "./api";
 import { JobStatus } from "./JobStatus";
 import styles from "./jobs.module.css";
 
@@ -15,6 +15,8 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 export interface JobDrawerProps {
   job: Job;
+  // When the running release started: runs before it are marked.
+  since?: string;
   onRunNow: () => void;
   onClose: () => void;
 }
@@ -22,7 +24,7 @@ export interface JobDrawerProps {
 // A job's recent runs (a drawer on the right, 480 px, built as a dialog): time, duration, status, site and error of
 // each; Retry on a failed run of a queued job (never on a skipped one), Run now for a scheduled job. Focus stays
 // inside, Escape closes and focus goes back to the row.
-export function JobDrawer({ job, onRunNow, onClose }: JobDrawerProps) {
+export function JobDrawer({ job, since, onRunNow, onClose }: JobDrawerProps) {
   const { me } = useShell();
   const runs = useJobRuns(job.name);
   const actions = useJobActions();
@@ -89,7 +91,7 @@ export function JobDrawer({ job, onRunNow, onClose }: JobDrawerProps) {
         </header>
         <div className={styles.db}>
           <p className={styles.dMeta}>
-            <span className={styles.mono}>{job.name}</span> · {job.module} · {scheduleText(job)}
+            <span className={styles.mono}>{job.name}</span> · {job.module} · <span title={scheduleTitle(job)}>{scheduleText(job)}</span>
             {job.failed > 0 && <> · <span className={styles.failedCount}>{t("jobs.failedCount", { n: job.failed })}</span></>}
           </p>
           {failed && <InlineAlert tone="error">{failed}</InlineAlert>}
@@ -116,6 +118,7 @@ export function JobDrawer({ job, onRunNow, onClose }: JobDrawerProps) {
                       {ms !== undefined && <span className={styles.muted}>{durationText(ms)}</span>}
                       <JobStatus status={r.status} retry={r.attempts > 0} />
                       {site && <span className={styles.muted}>{site}</span>}
+                      {beforeRestart(r.startedAt, since) && <span className={styles.muted}>{t("jobs.beforeRestart")}</span>}
                       <span className={styles.grow} />
                       {retryable && r.status === "failed" && (
                         <Button size="sm" icon={<RotateCw size={14} />} loading={busy === r.id} disabled={busy !== undefined} onClick={() => void retry(r)}>

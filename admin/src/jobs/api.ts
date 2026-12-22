@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ApiError, expectOk, unwrap } from "../api/errors";
 import type { components } from "../api/schema";
+import { formatTime } from "../content/format";
 import { t, tOr } from "../i18n/t";
 
 export type Job = components["schemas"]["JobOut"];
@@ -14,8 +15,16 @@ const runsKey = (name: string) => ["jobs", name, "runs"] as const;
 // Runs the drawer lists.
 const RUNS = 20;
 
+// The list is read again this often, which also keeps the ages of the runs right.
+const EVERY = 60_000;
+
 export function useJobs() {
-  return useQuery({ queryKey: jobsKey, queryFn: async () => unwrap(await api.GET("/jobs")) ?? [] });
+  return useQuery({ queryKey: jobsKey, queryFn: async () => unwrap(await api.GET("/jobs")) ?? [], refetchInterval: EVERY });
+}
+
+// The running release and since when it runs; the screen does without it when it cannot be read.
+export function useRelease() {
+  return useQuery({ queryKey: ["release"], queryFn: async () => unwrap(await api.GET("/release")), refetchInterval: EVERY });
 }
 
 export function useJobRuns(name: string) {
@@ -54,10 +63,38 @@ export function jobLabel(name: string): string {
   return tOr(`jobs.name.${name}`, tOr(own, name));
 }
 
-// What the schedule column says: the schedule (daily times are UTC) or, for a queued job, its queue.
+// A schedule as people read it: a daily time, UTC in the API, in the browser's zone at the next run after now.
+export function scheduleLocal(schedule: string, now: Date): string {
+  const m = /^daily (\d{2}):(\d{2})$/.exec(schedule);
+  if (!m) return schedule;
+  const next = new Date(now);
+  next.setUTCHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
+  return t("jobs.daily", { time: formatTime(next) });
+}
+
+// What the schedule column says: the schedule or, for a queued job, its queue.
 export function scheduleText(job: Job): string {
-  if (job.schedule === "") return t("jobs.queue", { n: job.waiting });
-  return job.schedule.startsWith("daily ") ? t("jobs.utc", { schedule: job.schedule }) : job.schedule;
+  return job.schedule === "" ? t("jobs.queue", { n: job.waiting }) : scheduleLocal(job.schedule, new Date());
+}
+
+// The tooltip of a daily schedule: its time in UTC, as the job defines it.
+export function scheduleTitle(job: Job): string | undefined {
+  return job.schedule.startsWith("daily ") ? t("jobs.utc", { schedule: job.schedule }) : undefined;
+}
+
+// "just now", "12 min ago", "2 h ago", "3 d ago".
+export function ageText(iso: string, now: number): string {
+  const min = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (min < 1) return t("jobs.age.now");
+  if (min < 60) return t("jobs.age.min", { n: min });
+  if (min < 24 * 60) return t("jobs.age.h", { n: Math.floor(min / 60) });
+  return t("jobs.age.d", { n: Math.floor(min / (24 * 60)) });
+}
+
+// Whether a run started before the running release did; false when that is unknown.
+export function beforeRestart(startedAt: string | undefined, since: string | undefined): boolean {
+  return !!startedAt && !!since && Date.parse(startedAt) < Date.parse(since);
 }
 
 // The table's few words of an error ("✕ timeout"): its first line, cut at 40 characters.

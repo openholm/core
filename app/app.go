@@ -602,6 +602,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		SetModule:   a.SetModule,
 		SwitchTheme: a.SwitchTheme,
 		Jobs:        a.jobs,
+		Running:     a.instances.Running,
 		Schedules:   a.schedules,
 		Scheduler:   a.jobs,
 		Mailer:      a.mailer,

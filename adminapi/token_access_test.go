@@ -131,6 +131,7 @@ var tokenClasses = map[string]TokenUse{
 	"job-runs":               TokenNever,
 	"job-run":                TokenNever,
 	"job-retry":              TokenNever,
+	"release-get":            TokenNever,
 	"tokens-list":            TokenNever,
 	"tokens-create":          TokenNever,
 	"tokens-revoke":          TokenNever,

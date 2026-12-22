@@ -113,6 +113,8 @@ type Deps struct {
 	SwitchTheme func(ctx context.Context, siteID int64, theme string, enable []string, by int64) error
 	// Jobs are the installation's background jobs for the jobs screen (nil: none).
 	Jobs Jobs
+	// Running gives the release this installation runs and since when, for the jobs screen (nil: unknown).
+	Running func(ctx context.Context) (release string, since time.Time, err error)
 	// Schedules keeps the entries' publish and unpublish times; Scheduler queues the job that runs each one, in the
 	// transaction that writes it (nil: no scheduling; entries show no schedule).
 	Schedules *schedule.Store

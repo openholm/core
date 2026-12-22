@@ -7,7 +7,19 @@ import { PageHead } from "../settings/PageHead";
 import { Button, EmptyState, InlineAlert, Table, useToast } from "../ui";
 import type { MenuItem, TableColumn } from "../ui";
 import type { Job } from "./api";
-import { actionError, durationText, jobLabel, scheduleText, shortError, useJobActions, useJobs } from "./api";
+import {
+  actionError,
+  ageText,
+  beforeRestart,
+  durationText,
+  jobLabel,
+  scheduleText,
+  scheduleTitle,
+  shortError,
+  useJobActions,
+  useJobs,
+  useRelease,
+} from "./api";
 import { JobDrawer } from "./JobDrawer";
 import { JobStatus } from "./JobStatus";
 import styles from "./jobs.module.css";
@@ -17,6 +29,8 @@ import styles from "./jobs.module.css";
 // the manifest lists the item for them.
 export function Jobs() {
   const jobs = useJobs();
+  const release = useRelease().data;
+  const since = release?.startedAt;
   const actions = useJobActions();
   const toast = useToast();
   const [open, setOpen] = useState<string | null>(null);
@@ -50,14 +64,27 @@ export function Jobs() {
       key: "schedule",
       header: t("jobs.col.schedule"),
       width: "160px",
-      render: (j) => <span className={`${j.schedule === "" ? styles.queue : styles.mono} ${styles.nowrap}`}>{scheduleText(j)}</span>,
+      render: (j) => (
+        <span className={`${j.schedule === "" ? styles.queue : styles.mono} ${styles.nowrap}`} title={scheduleTitle(j)}>
+          {scheduleText(j)}
+        </span>
+      ),
     },
     {
       key: "last",
       header: t("jobs.col.lastRun"),
-      width: "150px",
+      width: "190px",
       render: (j) =>
-        j.lastRun ? <span className={`${styles.mono} ${styles.nowrap}`}>{formatDateTime(j.lastRun)}</span> : <span className={styles.muted}>{t("jobs.never")}</span>,
+        j.lastRun ? (
+          <div className={styles.nameCell}>
+            <span className={`${styles.mono} ${styles.nowrap}`}>{formatDateTime(j.lastRun)}</span>
+            <span className={`${styles.muted} ${styles.nowrap}`}>
+              {[ageText(j.lastRun, jobs.dataUpdatedAt), beforeRestart(j.lastRun, since) ? t("jobs.beforeRestart") : ""].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+        ) : (
+          <span className={styles.muted}>{t("jobs.never")}</span>
+        ),
     },
     {
       key: "status",
@@ -85,6 +112,11 @@ export function Jobs() {
     <div className={styles.page}>
       <PageHead crumb={t("jobs.crumb")} title={t("jobs.title")} />
       <p className={styles.intro}>{t("jobs.intro")}</p>
+      {release?.startedAt && (
+        <p className={styles.intro}>
+          {t("jobs.runningSince", { time: formatDateTime(release.startedAt), release: release.release, version: release.version })}
+        </p>
+      )}
       {jobs.isError ? (
         <InlineAlert tone="error" action={<Button size="sm" onClick={() => void jobs.refetch()}>{t("common.retry")}</Button>}>
           {jobs.error instanceof ApiError && jobs.error.status === 403 ? t("problem.forbidden") : t("jobs.loadFailed")}
@@ -101,7 +133,7 @@ export function Jobs() {
           empty={<EmptyState icon={<Timer size={24} />} title={t("jobs.empty")} />}
         />
       )}
-      {openJob && <JobDrawer key={openJob.name} job={openJob} onRunNow={() => void runNow(openJob)} onClose={() => setOpen(null)} />}
+      {openJob && <JobDrawer key={openJob.name} job={openJob} since={since} onRunNow={() => void runNow(openJob)} onClose={() => setOpen(null)} />}
     </div>
   );
 }
