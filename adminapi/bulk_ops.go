@@ -34,6 +34,7 @@ const (
 	reasonOrder       = "the unpublish must come after the publish"
 	reasonNothing     = "nothing scheduled"
 	reasonFailed      = "could not be done"
+	reasonInUse       = "used on pages"
 )
 
 // BulkItemIn is an entry a bulk call names, at the version the list showed.
@@ -366,6 +367,8 @@ func (bc bulkCall) refused(it *BulkItemOut, err error) {
 	case "forbidden":
 		// A live language of a document going to the trash; the action's own permission is checked before.
 		it.Reason = reasonNeedPublish
+	case "in_use":
+		it.Reason = reasonInUse
 	case "fixed":
 		it.Outcome, it.Reason = "skipped", reasonFixed
 	case "not_published":

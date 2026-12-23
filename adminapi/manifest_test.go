@@ -662,3 +662,33 @@ func TestManifestTextsItem(t *testing.T) {
 		t.Errorf("editor items = %s, want no texts", got)
 	}
 }
+
+// A block of kind global is offered whatever the theme's supports list, and carries its kind; other module blocks the
+// supports leave out stay unsupported.
+func TestManifestGlobalKindAlwaysOffered(t *testing.T) {
+	def := module.CollectionDef{Type: "pages.page", Blocks: func(string) map[string]module.BlockSchema {
+		return map[string]module.BlockSchema{
+			"hero":   {Label: "Hero", Schema: json.RawMessage(`{"type":"object"}`)},
+			"quote":  {Label: "Quote", Schema: json.RawMessage(`{"type":"object"}`)},
+			"global": {Label: "Global block", Schema: json.RawMessage(`{"type":"object"}`), Kind: module.BlockKindGlobal},
+		}
+	}}
+	sup := &theme.Supports{Blocks: map[string]theme.FieldList{"hero": {All: true}}}
+	c := manifestCollection(def, "t", sup, map[string]bool{})
+	if b, ok := c.Blocks["global"]; !ok || b.Kind != "global" {
+		t.Errorf("global = %+v (%v), want offered with kind global", b, ok)
+	}
+	if _, ok := c.UnsupportedBlocks["global"]; ok {
+		t.Error("global is listed as unsupported")
+	}
+	if _, ok := c.UnsupportedBlocks["quote"]; !ok {
+		t.Error("quote is not unsupported")
+	}
+	if b := c.Blocks["hero"]; b.Kind != "" {
+		t.Errorf("hero kind = %q, want empty", b.Kind)
+	}
+	out, err := json.Marshal(c.Blocks["hero"])
+	if err != nil || strings.Contains(string(out), `"kind"`) {
+		t.Errorf("hero = %s (%v), want no kind key", out, err)
+	}
+}

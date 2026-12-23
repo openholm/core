@@ -312,7 +312,13 @@ func (c collCall) entryErr(err error) error {
 	var vp *module.ValidationError
 	var vv module.ValidationError
 	var ce module.ConflictError
+	var iu module.InUseError
+	var iup *module.InUseError
 	switch {
+	case errors.As(err, &iup) && iup != nil:
+		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(iup.Uses))
+	case errors.As(err, &iu):
+		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(iu.Uses))
 	case errors.Is(err, module.ErrEntryNotFound):
 		return problem(http.StatusNotFound, "not_found", "no such entry")
 	case errors.Is(err, module.ErrNotPublished):
@@ -342,6 +348,22 @@ func (c collCall) entryErr(err error) error {
 	}
 	return problem(http.StatusUnprocessableEntity, "invalid_entry", "the entry is not valid", errs...)
 }
+
+// DocUseOut is an entry that uses a document (409 in_use on an entry delete).
+type DocUseOut struct {
+	Type   string `json:"type"`
+	Doc    string `json:"doc" doc:"The document id of the entry"`
+	ID     string `json:"id" doc:"The entry id (one language)"`
+	Locale string `json:"locale"`
+	Title  string `json:"title"`
+	Draft  bool   `json:"draft" doc:"Its draft uses the document"`
+	Live   bool   `json:"live" doc:"Its live copy uses the document"`
+}
+
+// pagesInfo puts the uses of an InUseError into a problem's pages.
+type pagesInfo []module.DocUse
+
+func (p pagesInfo) Error() string { return "the document is used" }
 
 // collCall is what every collection operation resolves first: the type, the caller and
 // the site, plus a permission check against the type's declaration.

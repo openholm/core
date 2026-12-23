@@ -175,6 +175,7 @@ type ManifestBlock struct {
 	Schema json.RawMessage `json:"schema" doc:"JSON Schema of the block's data"`
 	Icon   string          `json:"icon,omitempty" enum:"pilcrow,heading,list,quote,code,minus,image,images,video,panel-top,square,layout-grid,chart-column,clock,info,mouse-pointer-click,list-ordered,text-cursor-input,download,puzzle,key-round,newspaper,star,link,list-checks,terminal,table,circle-help,rows-3,building,monitor,tag,footprints,sparkles,briefcase,box" doc:"The block's icon on its card and in the slash menu; absent: the generic one"`
 	Group  string          `json:"group,omitempty" enum:"text,media,sections" doc:"The slash menu group; absent: sections"`
+	Kind   string          `json:"kind,omitempty" enum:"global" doc:"global: the block places a global block (data {doc}); not in the slash menu's Blocks list. Absent: an ordinary block"`
 }
 
 // ManifestPerms says what the user may do with a collection on the site.
@@ -579,7 +580,7 @@ func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Sup
 		}
 		for name, b := range def.Blocks(themeID) {
 			_, fromModule := modBlocks[name]
-			if fromModule && !module.BlockSupported(sup, name) {
+			if fromModule && b.Kind != module.BlockKindGlobal && !module.BlockSupported(sup, name) {
 				c.UnsupportedBlocks[name] = ManifestUnsupportedBlock{Label: cmp.Or(b.Label, name)}
 				continue
 			}
@@ -590,7 +591,7 @@ func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Sup
 			if fromModule {
 				schema = module.MarkUnused(schema, module.UnusedBlockFields(sup, name, schema))
 			}
-			c.Blocks[name] = ManifestBlock{Label: b.Label, Schema: schema, Icon: b.Icon, Group: b.Group}
+			c.Blocks[name] = ManifestBlock{Label: b.Label, Schema: schema, Icon: b.Icon, Group: b.Group, Kind: b.Kind}
 		}
 	}
 	return c

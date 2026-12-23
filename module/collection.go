@@ -50,6 +50,18 @@ type ConflictError struct {
 func (e ConflictError) Error() string        { return ErrConflict.Error() }
 func (e ConflictError) Is(target error) bool { return target == ErrConflict }
 
+// DocUse is one entry (one language row) that uses a document, as a refusal to trash that document lists it.
+type DocUse struct {
+	Type, Doc, Entry, Locale, Title string
+	Draft, Live                     bool // the entry's draft uses it, its live copy does
+}
+
+// InUseError is a collection's refusal to move a document to the trash because other entries use it (a global block
+// that pages show). Nothing is trashed.
+type InUseError struct{ Uses []DocUse }
+
+func (e InUseError) Error() string { return "the document is used" }
+
 // LiveCopy is the published copy of an entry.
 type LiveCopy struct {
 	Slug           string
@@ -282,10 +294,16 @@ type BlockSchema struct {
 	Schema json.RawMessage
 	Icon   string
 	Group  string
+	// Kind marks a block the core treats apart: BlockKindGlobal, a reference to a global block (offered whatever the
+	// theme's supports, never in the "/" Blocks list). Empty: an ordinary block.
+	Kind string
 	// Prepared: the template gets data a prepare step reshaped (a module Def.Prepare, a theme's PrepareBlock, the
 	// listing's items), not the data as stored. Theme check does not check the type's field reads.
 	Prepared bool
 }
+
+// BlockKindGlobal is the BlockSchema.Kind of the block that places a global block (stored once per site) in an entry.
+const BlockKindGlobal = "global"
 
 // BlockIcons are the names of the icons a block type may show (lucide names; the admin draws the same set). The
 // blocks module refuses any other name when a type is defined.

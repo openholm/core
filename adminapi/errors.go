@@ -22,6 +22,8 @@ type Problem struct {
 	Existing *MediaItem `json:"existing,omitempty" doc:"409 duplicate on an upload: the file already in the library"`
 	// Set on a 409 "in_use" from a file delete: where the file is used.
 	Uses []MediaUse `json:"uses,omitempty" doc:"409 in_use on a file delete: where the file is used"`
+	// Set on a 409 "in_use" from an entry's trash: the entries that use its document.
+	Pages []DocUseOut `json:"pages,omitempty" doc:"409 in_use on an entry delete: the entries that use its document"`
 	// Set on a 409 "module_locked": what needs the module on the site.
 	LockedBy *ModuleLock `json:"lockedBy,omitempty" doc:"409 module_locked: the theme or the module that needs it"`
 	// Set on a 422 "modules_off" or "modules_not_needed" from a theme switch.
@@ -64,6 +66,11 @@ func buildProblem(status int, msg string, errs ...error) huma.StatusError {
 			p.Existing = e.item
 		case usesInfo:
 			p.Uses = e.uses
+		case pagesInfo:
+			p.Pages = make([]DocUseOut, len(e))
+			for i, u := range e {
+				p.Pages[i] = DocUseOut{Type: u.Type, Doc: u.Doc, ID: u.Entry, Locale: u.Locale, Title: u.Title, Draft: u.Draft, Live: u.Live}
+			}
 		case lockedInfo:
 			p.LockedBy = &e.by
 		case modulesOffInfo:

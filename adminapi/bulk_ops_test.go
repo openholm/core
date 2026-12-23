@@ -332,6 +332,16 @@ func TestBulkTrashReturnsIds(t *testing.T) {
 	}
 }
 
+// A document its collection reports in use is not trashed: the item fails as used on pages.
+func TestBulkTrashInUse(t *testing.T) {
+	s := newSchedEnv(t, collPerms, nil)
+	s.seedBulk()
+	s.putDoc("team", "team", map[string]string{"en": "draft"})
+	s.fc.err = module.InUseError{Uses: []module.DocUse{{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en", Title: "Home"}}}
+	_, by := s.bulkOK("editor", map[string]any{"action": "trash", "languages": "this", "items": items("team-en", "v1")})
+	wantItem(t, by, "team-en", "failed", "used on pages")
+}
+
 // schedule sets the times on each entry as entries-schedule does with one language, with a job each.
 func TestBulkSchedule(t *testing.T) {
 	s := newSchedEnv(t, collPerms, nil)

@@ -1402,6 +1402,35 @@ func TestDeleteRules(t *testing.T) {
 	wantProblem(t, c.do("DELETE", c.path("/home?version=v1"), nil, ed), 409, "fixed")
 }
 
+// A collection that refuses a trash because the document is used answers 409 in_use with the pages, for one language
+// and for all.
+func TestDeleteInUse(t *testing.T) {
+	c := newCollEnv(t)
+	c.seed()
+	ed := withCookie(c.cookies["editor"])
+	c.fc.err = module.InUseError{Uses: []module.DocUse{
+		{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en", Title: "Home", Live: true},
+		{Type: "pages.page", Doc: "d2", Entry: "e2", Locale: "uk", Title: "Про", Draft: true},
+	}}
+	for _, q := range []string{"?version=v1", "?version=v1&all=true"} {
+		rec := c.do("DELETE", c.path("/draft-other"+q), nil, ed)
+		wantProblem(t, rec, 409, "in_use")
+		var body struct {
+			Pages []struct {
+				Type, Doc, ID, Locale, Title string
+				Draft, Live                  bool
+			} `json:"pages"`
+		}
+		decode(t, rec, &body)
+		if len(body.Pages) != 2 || body.Pages[0].ID != "e1" || !body.Pages[0].Live || body.Pages[1].Title != "Про" || !body.Pages[1].Draft {
+			t.Errorf("%s: pages = %+v", q, body.Pages)
+		}
+	}
+	// A pointer to the error is read the same way.
+	c.fc.err = &module.InUseError{Uses: []module.DocUse{{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en"}}}
+	wantProblem(t, c.do("DELETE", c.path("/draft-other?version=v1"), nil, ed), 409, "in_use")
+}
+
 // all=true moves every language of the document to the trash at once, one content.trashed per language; the home document
 // (it holds the default language's fixed entry) cannot go that way either; a stale version deletes nothing.
 func TestDeleteAllLanguages(t *testing.T) {
