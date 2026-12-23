@@ -98,7 +98,7 @@ export interface SlashMenuProps {
   tabs?: { tab: SlashTab; rows: PatternRow[]; onTab: (tab: SlashTab) => void; onPickRow: (row: PatternRow) => void };
 }
 
-// The bars of a pattern row's preview (v36 E02 .pat .pv).
+// The bars of a pattern row's preview.
 const BARS = ["80%", "100%", "60%"];
 
 // The "/" menu: groups with captions, icons, matched letters in bold, the Markdown shortcut or ↵ on the right;

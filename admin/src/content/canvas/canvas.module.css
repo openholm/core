@@ -427,7 +427,7 @@
   font-size: var(--openholm-type-mono-small-size);
 }
 
-/* The "/" menu's Blocks | Patterns switch (v36 E02 insert menu). */
+/* The "/" menu's Blocks | Patterns switch. */
 .slashTabs {
   display: flex;
   align-items: center;
@@ -436,7 +436,7 @@
   padding: var(--openholm-space-4) var(--openholm-space-4) var(--openholm-space-8);
 }
 
-/* A pattern row: a preview of bars, the name and a sub line (v36 E02 .pat). */
+/* A pattern row: a preview of bars, the name and a sub line. */
 .pat {
   display: flex;
   align-items: center;

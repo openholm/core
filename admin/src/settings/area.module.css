@@ -387,7 +387,7 @@
   align-items: center;
 }
 
-/* An unsaved edit: the accent edge of the board's changed row. */
+/* An unsaved edit: the accent edge of the changed row. */
 .textRowEdited {
   box-shadow: inset 3px 0 0 var(--openholm-color-accent);
   padding-left: var(--openholm-space-8);
