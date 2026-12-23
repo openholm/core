@@ -92,7 +92,8 @@ describe("bridge.js", () => {
     new Function(readFileSync("../preview/bridge.js", "utf8"))();
     document.body.innerHTML = `<h1 data-openholm-field="/title"><a href="/x"><b id="entry">Page</b></a></h1>
       <div data-openholm-block="b1"><section><h2 data-openholm-field="/items/0/title"><i id="marked">Title</i></h2><p id="plain">Text</p>
-      <div data-openholm-field="/form"><div data-openholm-block="b2"><p id="nested">Form</p></div></div></section></div><p id="none">-</p>`;
+      <div data-openholm-field="/form"><div data-openholm-block="b2"><p id="nested">Form</p></div></div></section></div><p id="none">-</p>
+      <div data-openholm-block="r1-g1"><p id="inglobal">From a global block</p></div>`;
   });
   afterEach(() => {
     for (const [target, type, fn, opts] of listeners) target.removeEventListener(type, fn, opts as boolean);
@@ -106,6 +107,8 @@ describe("bridge.js", () => {
     ["marked", { kind: "openholm-select", block: "b1", field: "/items/0/title" }],
     ["plain", { kind: "openholm-select", block: "b1" }],
     ["nested", { kind: "openholm-select", block: "b2" }],
+    // A block of a global block carries "<reference>-<its own id>": the click names the reference on the page.
+    ["inglobal", { kind: "openholm-select", block: "r1" }],
     ["entry", { kind: "openholm-field", field: "/title" }],
   ])("a click on %s names what was clicked", (id, message) => {
     const followed = fireEvent.click(document.getElementById(id)!);

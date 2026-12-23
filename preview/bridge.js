@@ -21,11 +21,19 @@
     els.forEach(function (el) { el.style.outline = outline; el.style.outlineOffset = outline ? offset : ""; });
   }
   function up(e, q) { return e.target instanceof Element ? e.target.closest(q) : null; }
-  function find(id) {
-    var all = document.querySelectorAll(K);
-    for (var i = 0; i < all.length; i++) if (all[i].getAttribute("data-openholm-block") === id) return all[i];
-    return null;
+  // The block of the entry a mark stands for: a block of a global block is marked "<reference id>-<its own id>" (a
+  // stored block id has no dash), and stands for the reference.
+  function blockOf(el) {
+    var v = el.getAttribute("data-openholm-block") || "", at = v.indexOf("-");
+    return at < 0 ? v : v.slice(0, at);
   }
+  // Every mark of block id: one, or each block a global block placed.
+  function findAll(id) {
+    var all = document.querySelectorAll(K), out = [];
+    for (var i = 0; i < all.length; i++) if (blockOf(all[i]) === id) out.push(all[i]);
+    return out;
+  }
+  function find(id) { return findAll(id)[0] || null; }
 
   // The selected block's tag; a closed shadow root keeps page styles off.
   var tagHost = document.createElement("div");
@@ -79,10 +87,10 @@
     buttons.forEach(function (x) { x.style.display = actions ? "flex" : "none"; });
     paint(lit.concat(hovered), "", "");
     lit = hovered = [];
-    var b = find(id);
+    var bs = findAll(id), b = bs[0];
     sel = b ? id : null;
     if (b) {
-      lit = kids(b);
+      lit = [].concat.apply([], bs.map(kids));
       paint(lit, "2px solid " + ACCENT, "0");
       name.textContent = label.slice(0, 64);
       if (!tagHost.parentNode) document.body.appendChild(tagHost);
@@ -94,7 +102,7 @@
   // Dashed outline on the block under the pointer unless selected.
   document.addEventListener("mouseover", function (e) {
     var b = up(e, K);
-    var els = b && b.getAttribute("data-openholm-block") !== sel ? kids(b) : [];
+    var els = b && blockOf(b) !== sel ? kids(b) : [];
     if (els[0] === hovered[0]) return;
     paint(hovered, "", "");
     hovered = els;
@@ -107,7 +115,7 @@
     var b = up(e, K), f = up(e, "[data-openholm-field]");
     if (b || f || up(e, "a[href]")) e.preventDefault();
     if (e.type != "click" || !(b || f)) return;
-    var m = b ? { kind: "openholm-select", block: b.getAttribute("data-openholm-block") } : { kind: "openholm-field" };
+    var m = b ? { kind: "openholm-select", block: blockOf(b) } : { kind: "openholm-field" };
     if (f && (!b || b.contains(f))) m.field = f.getAttribute("data-openholm-field");
     send(m);
   }
