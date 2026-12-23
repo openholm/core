@@ -271,3 +271,102 @@ func TestOverridesCacheDrop(t *testing.T) {
 		t.Errorf("second lookup = %q, want New: the stale load was kept", got.Text())
 	}
 }
+
+// A flush of the change log (a missed event, a stalled copy, a CLI write) drops the overrides kept in memory too.
+func TestDropLocalCachesDropsTexts(t *testing.T) {
+	a, id := textsApp(t)
+	ctx := context.Background()
+	mustPut(t, a, id, str("en", "forms.send", `"Old"`))
+	if got := a.overrides(ctx, id)["en"]["forms.send"]; got.Text() != "Old" {
+		t.Fatalf("lookup = %q", got.Text())
+	}
+	// Another copy saved, and its event never reached this one.
+	if err := a.texts.Put(ctx, id, []texts.Change{{Locale: "en", Key: "forms.send", Value: json.RawMessage(`"New"`)}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	a.dropLocalCaches()
+	if got := a.overrides(ctx, id)["en"]["forms.send"]; got.Text() != "New" {
+		t.Errorf("after a flush = %q, want New", got.Text())
+	}
+}
+
+// pluralApp is textMod plus a module with a plural key, on textTheme, in en and uk.
+func pluralApp(t *testing.T) (*App, int64) {
+	t.Helper()
+	counts := regMod{"counts", func(r module.Registrar) {
+		r.PublicStrings(fstest.MapFS{
+			"en.json": {Data: []byte(`{"counts.n": {"one": "{{.Count}} item", "other": "{{.Count}} items"}}`)},
+			"uk.json": {Data: []byte(`{"counts.n": {"one": "{{.Count}} річ", "few": "{{.Count}} речі", "many": "{{.Count}} речей", "other": "{{.Count}} речі"}}`)},
+		})
+	}}
+	a, _, _ := newApp(t, textMod(), counts, textTheme(t))
+	id := createSite(t, a, "t.localhost", "ft").ID
+	if err := a.AddLocale(context.Background(), id, "uk"); err != nil {
+		t.Fatal(err)
+	}
+	return a, id
+}
+
+// A plural override needs every form a whole count can pick in its language, none empty: a missing "few" would
+// print the override's "other" for 3.
+func TestPutStringsPluralForms(t *testing.T) {
+	a, id := pluralApp(t)
+	for _, text := range []string{`{"other":"{{.Count}} штук"}`, `{"one":"a","few":"b","many":"","other":"d"}`, `{"one":"a","few":"b","many":null,"other":"d"}`} {
+		err := a.putStrings(context.Background(), id, []adminapi.StringIn{str("uk", "counts.n", text)}, 0)
+		var ve module.ValidationError
+		if !errors.As(err, &ve) || len(ve.Errors) != 1 || ve.Errors[0].Pointer != "/strings/0/text" {
+			t.Errorf("%s: err = %v, want a refusal at the text", text, err)
+		}
+	}
+	mustPut(t, a, id, str("uk", "counts.n", `{"one":"{{.Count}} штука","few":"{{.Count}} штуки","many":"{{.Count}} штук","other":"{{.Count}} штуки"}`),
+		str("en", "counts.n", `{"one":"{{.Count}} thing","other":"{{.Count}} things"}`))
+}
+
+// A language without its own text shows the default language's override, as the page does.
+func TestStringsTableDefaultFromDefaultOverride(t *testing.T) {
+	a, id := textsApp(t)
+	mustPut(t, a, id, str("en", "forms.only_en", `"Mine"`))
+	uk := tableKey(t, table(t, a, id), "forms.only_en").Langs["uk"]
+	if string(uk.Default) != `"Mine"` || uk.From != "en" || !uk.Missing {
+		t.Errorf("uk = %+v, want the en override as default", uk)
+	}
+}
+
+// Rows of a language the site no longer has are not shown, and do not make a key unused.
+func TestStringsTableSkipsRemovedLanguage(t *testing.T) {
+	a, id := textsApp(t)
+	if err := a.texts.Put(context.Background(), id, []texts.Change{{Locale: "de", Key: "gone.key", Value: json.RawMessage(`"x"`)},
+		{Locale: "de", Key: "forms.send", Value: json.RawMessage(`"Senden"`)}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	out := table(t, a, id)
+	for _, k := range out.Keys {
+		if k.Key == "gone.key" {
+			t.Errorf("gone.key listed: %+v", k)
+		}
+		if _, ok := k.Langs["de"]; ok {
+			t.Errorf("%s has a de row", k.Key)
+		}
+	}
+	if k := tableKey(t, out, "forms.send"); k.Source != "module" {
+		t.Errorf("forms.send = %+v", k)
+	}
+}
+
+// The table for one language: only that language's rows; an unknown language is refused.
+func TestStringsTableOneLocale(t *testing.T) {
+	a, id := textsApp(t)
+	out, err := a.stringsTableFor(context.Background(), id, "uk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(out.Locales, ",") != "uk" {
+		t.Errorf("locales = %v", out.Locales)
+	}
+	if k := tableKey(t, out, "forms.send"); len(k.Langs) != 1 || string(k.Langs["uk"].Default) != `"Надіслати"` {
+		t.Errorf("forms.send = %+v", k)
+	}
+	if _, err := a.stringsTableFor(context.Background(), id, "de"); !errors.Is(err, errUnknownLocale) {
+		t.Errorf("de: err = %v, want errUnknownLocale", err)
+	}
+}

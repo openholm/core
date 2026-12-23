@@ -612,7 +612,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		Modules:      a.Modules,
 		SetModule:    a.SetModule,
 		SwitchTheme:  a.SwitchTheme,
-		StringsTable: a.stringsTable,
+		StringsTable: a.stringsTableFor,
 		PutStrings:   a.putStrings,
 		Jobs:         a.jobs,
 		Running:      a.instances.Running,

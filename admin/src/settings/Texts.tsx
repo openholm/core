@@ -308,7 +308,11 @@ function LangRow({ k, locale, lang, value, edited, error, readOnly, onChange }: 
               placeholder={def[cat] ?? ""}
               readOnly={readOnly}
               value={obj[cat] ?? ""}
-              onChange={(e) => onChange({ ...obj, [cat]: e.target.value })}
+              onChange={(e) => {
+                // A new override starts from the default's forms: the server wants every form of the language.
+                const base = norm(obj) === "" ? Object.fromEntries(categories(locale).map((c) => [c, def[c] ?? ""])) : obj;
+                onChange({ ...base, [cat]: e.target.value });
+              }}
             />
           </label>
         ))}

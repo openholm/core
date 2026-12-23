@@ -201,9 +201,11 @@ func (a *App) applyChanges(ctx context.Context) error {
 	return nil
 }
 
-// dropLocalCaches drops this process's caches of database rows: the site store's and the render cache.
+// dropLocalCaches drops this process's caches of database rows: the site store's, the sites' text overrides and the
+// render cache.
 func (a *App) dropLocalCaches() {
 	a.sites.InvalidateLocal()
+	a.textCache.dropAll()
 	a.cache.DropAll()
 }
 

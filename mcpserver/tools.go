@@ -299,15 +299,18 @@ var coreTools = []tool{
 		desc: "Read the public texts of a site: every interface text of its theme, of its modules that are on and of the " +
 			"core (button labels, headings, form messages), by key, with what each of the site's languages shows without " +
 			"an override, where that comes from, whether the language has its own text (missing) and the site's own " +
-			"override. Keys only an override still has are listed as unused. Read it before set_strings.",
-		input: object([]string{"site"}, siteArg), settings: true, run: passthrough("strings-list"),
+			"override. Keys only an override still has are listed as unused. Pass locale to get one language only. " +
+			"Read it before set_strings.",
+		input: object([]string{"site"}, siteArg,
+			`"locale": {"type": "string", "description": "Only this language of the site, like uk; left out: every language"}`),
+		settings: true, run: passthrough("strings-list"),
 	},
 	{
 		name: "set_strings",
 		desc: "Set or remove the site's overrides of public texts; they go live at once, with no drafts and no undo " +
 			"history. Only the entries you send change. An empty text (\"\") removes the override, so the theme's or " +
 			"module's text shows again. Keep placeholders such as {{.Count}} and {contact} as they are. A key marked plural " +
-			"takes an object of CLDR plural forms that includes other, like {\"one\": \"{{.Count}} file\", \"other\": " +
+			"takes an object with a text for every CLDR plural form of its language (en: one, other; uk: one, few, many, other), like {\"one\": \"{{.Count}} file\", \"other\": " +
 			"\"{{.Count}} files\"}. Answers the new table, as get_strings.",
 		input: object([]string{"site", "strings"}, siteArg,
 			`"strings": {"type": "array", "description": "The overrides to set or remove", "items": {"type": "object", `+

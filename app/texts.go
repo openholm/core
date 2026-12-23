@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +32,7 @@ type textCache struct {
 	mu    sync.Mutex
 	sites map[int64]theme.Strings
 	gen   map[int64]uint64
+	epoch uint64 // bumped by dropAll
 }
 
 func newTextCache(load func(ctx context.Context, siteID int64) ([]texts.Row, error)) *textCache {
@@ -43,7 +45,7 @@ func (c *textCache) get(ctx context.Context, siteID int64) (theme.Strings, error
 		c.mu.Unlock()
 		return s, nil
 	}
-	gen := c.gen[siteID]
+	gen, epoch := c.gen[siteID], c.epoch
 	c.mu.Unlock()
 	rows, err := c.load(ctx, siteID)
 	if err != nil {
@@ -62,7 +64,7 @@ func (c *textCache) get(ctx context.Context, siteID int64) (theme.Strings, error
 		over[r.Locale][r.Key] = m
 	}
 	c.mu.Lock()
-	if c.gen[siteID] == gen {
+	if c.gen[siteID] == gen && c.epoch == epoch {
 		c.sites[siteID] = over
 	}
 	c.mu.Unlock()
@@ -73,6 +75,14 @@ func (c *textCache) drop(siteID int64) {
 	c.mu.Lock()
 	delete(c.sites, siteID)
 	c.gen[siteID]++
+	c.mu.Unlock()
+}
+
+// dropAll forgets every site, as drop does one.
+func (c *textCache) dropAll() {
+	c.mu.Lock()
+	c.sites = map[int64]theme.Strings{}
+	c.epoch++
 	c.mu.Unlock()
 }
 
@@ -185,8 +195,12 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 	if err != nil {
 		return adminapi.StringsOut{}, err
 	}
+	locales := siteLocales(s)
 	overs := map[string]map[string]texts.Row{}
 	for _, r := range rows {
+		if !slices.Contains(locales, r.Locale) {
+			continue // a language the site removed: kept, not shown
+		}
 		if _, ok := known[r.Key]; !ok {
 			known[r.Key] = keyInfo{source: "unused"}
 		}
@@ -195,7 +209,6 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 		}
 		overs[r.Key][r.Locale] = r
 	}
-	locales := siteLocales(s)
 	out := adminapi.StringsOut{Theme: s.Theme, Locales: locales, Keys: make([]adminapi.StringKeyOut, 0, len(known))}
 	if th != nil {
 		out.Theme = cmp.Or(th.Manifest.Name, s.Theme)
@@ -217,6 +230,11 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 				_, has := a.shipped(th, loc, key)
 				l.Missing = !has
 				for _, from := range []string{loc, s.DefaultLocale} {
+					// In the default language the site's own text comes first, as on the page.
+					if r, ok := overs[key][from]; ok && from != loc {
+						l.Default, l.From = r.Value, from
+						break
+					}
 					if m, ok := a.shipped(th, from, key); ok {
 						l.Default, _ = json.Marshal(m)
 						if from != loc {
@@ -302,7 +320,7 @@ func (a *App) putStrings(ctx context.Context, siteID int64, in []adminapi.String
 			refuse(i, "text", err.Error())
 			continue
 		}
-		if msg := checkText(m, a.pluralKey(th, e.Key)); msg != "" {
+		if msg := checkText(m, a.pluralKey(th, e.Key), e.Locale); msg != "" {
 			refuse(i, "text", msg)
 			continue
 		}
@@ -319,19 +337,28 @@ func (a *App) putStrings(ctx context.Context, siteID int64, in []adminapi.String
 	return nil
 }
 
-// checkText is why m cannot override a key whose shipped texts are plural (or not); "" when it can.
-func checkText(m theme.Message, plural bool) string {
+// checkText is why m cannot override, in locale, a key whose shipped texts are plural (or not); "" when it can. A
+// plural m needs a text for every form a whole count can pick in locale, and "other".
+func checkText(m theme.Message, plural bool, locale string) string {
 	switch {
 	case plural && !m.Plural():
 		return "this text has plural forms: send an object of forms"
 	case !plural && m.Plural():
 		return "this text has no plural forms: send a string"
-	case !m.HasOther():
-		return `a text with plural forms needs the "other" form`
 	}
 	texts := []string{m.Text()}
-	for _, f := range m.Forms() {
-		texts = append(texts, f)
+	if m.Plural() {
+		forms := m.Forms()
+		var lack []string
+		for _, f := range theme.PluralForms(locale) {
+			if forms[f] == "" {
+				lack = append(lack, f)
+			}
+		}
+		if len(lack) > 0 {
+			return "a text with plural forms needs every form of this language: " + strings.Join(lack, ", ")
+		}
+		texts = slices.Collect(maps.Values(forms))
 	}
 	for _, t := range texts {
 		if utf8.RuneCountInString(t) > maxStringLen {
@@ -340,3 +367,23 @@ func checkText(m theme.Message, plural bool) string {
 	}
 	return ""
 }
+
+// stringsTableFor is stringsTable with only locale's rows ("": every language); a locale the site lacks is
+// adminapi.ErrStringsLocale.
+func (a *App) stringsTableFor(ctx context.Context, siteID int64, locale string) (adminapi.StringsOut, error) {
+	out, err := a.stringsTable(ctx, siteID)
+	if err != nil || locale == "" {
+		return out, err
+	}
+	if !slices.Contains(out.Locales, locale) {
+		return adminapi.StringsOut{}, errUnknownLocale
+	}
+	out.Locales = []string{locale}
+	for i, k := range out.Keys {
+		out.Keys[i].Langs = map[string]adminapi.StringLangOut{locale: k.Langs[locale]}
+	}
+	return out, nil
+}
+
+// errUnknownLocale: the table was asked for a language the site does not have.
+var errUnknownLocale = adminapi.ErrStringsLocale

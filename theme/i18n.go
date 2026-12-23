@@ -91,6 +91,25 @@ func ParseMessage(raw json.RawMessage) (Message, error) {
 	return m, nil
 }
 
+// pluralOrder is the CLDR order of the categories.
+var pluralOrder = []string{"zero", "one", "two", "few", "many", "other"}
+
+// PluralForms are the categories a whole count can pick in locale, and "other", in CLDR order.
+func PluralForms(locale string) []string {
+	tag := language.Make(locale)
+	hit := map[plural.Form]bool{plural.Other: true}
+	for n := 0; n <= 1000; n++ {
+		hit[plural.Cardinal.MatchPlural(tag, n, 0, 0, 0, 0)] = true
+	}
+	var out []string
+	for _, name := range pluralOrder {
+		if hit[pluralForms[name]] {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // Plural reports whether m has one text per plural category.
 func (m Message) Plural() bool { return m.forms != nil }
 
@@ -142,8 +161,13 @@ func (m Message) pick(locale string, count *int) (string, bool) {
 	return t, ok
 }
 
-// Locales lists, sorted, the languages the theme has strings for (i18n/<locale>.json).
-func (t *Theme) Locales() []string { return slices.Sorted(maps.Keys(t.i18n)) }
+// Locales lists, sorted, the languages the theme has strings for (i18n/<locale>.json); none for a nil t.
+func (t *Theme) Locales() []string {
+	if t == nil {
+		return nil
+	}
+	return slices.Sorted(maps.Keys(t.i18n))
+}
 
 // HasString reports whether i18n/<locale>.json of the theme has key.
 func (t *Theme) HasString(locale, key string) bool {

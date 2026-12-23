@@ -44,7 +44,15 @@ type StringIn struct {
 	Text   json.RawMessage `json:"text" doc:"A string, or an object of texts by CLDR plural category with other; \"\" or {} removes the override"`
 }
 
+// ErrStringsLocale: the table was asked for a language the site does not have.
+var ErrStringsLocale = errors.New("not a language of this site")
+
 type stringsOut struct{ Body StringsOut }
+
+type listStringsIn struct {
+	Site   int64  `path:"site"`
+	Locale string `query:"locale" doc:"Only this language; left out: every language of the site"`
+}
 
 type putStringsIn struct {
 	Site int64 `path:"site"`
@@ -63,12 +71,15 @@ func registerStringsOps(api huma.API, d Deps) {
 	Register(api, access, huma.Operation{
 		OperationID: "strings-list", Method: http.MethodGet, Path: path, Tags: tags,
 		Summary: "The public texts of the site's theme, modules and core with what each language shows, and the site's overrides",
-	}, func(ctx context.Context, _ *siteParam) (*stringsOut, error) {
+	}, func(ctx context.Context, in *listStringsIn) (*stringsOut, error) {
 		if d.StringsTable == nil {
 			return nil, unavailable()
 		}
 		st, _ := SiteFrom(ctx)
-		out, err := d.StringsTable(ctx, st.ID)
+		out, err := d.StringsTable(ctx, st.ID, in.Locale)
+		if errors.Is(err, ErrStringsLocale) {
+			return nil, problem(http.StatusUnprocessableEntity, "invalid_locale", err.Error(), fieldErr("/locale", err.Error()))
+		}
 		if err != nil {
 			return nil, fail(ctx, "strings", err)
 		}
@@ -95,7 +106,7 @@ func registerStringsOps(api huma.API, d Deps) {
 			}
 			return nil, fail(ctx, "strings", err)
 		}
-		out, err := d.StringsTable(ctx, st.ID)
+		out, err := d.StringsTable(ctx, st.ID, "")
 		if err != nil {
 			return nil, fail(ctx, "strings", err)
 		}

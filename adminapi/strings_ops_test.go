@@ -23,7 +23,10 @@ func stringsEnv(t *testing.T) (*settingsEnv, *stringsFake) {
 	f := &stringsFake{}
 	perms := append([]module.Permission{{ID: PermThemes, Label: "Switch the theme", Group: "Site"}}, testPerms...)
 	e := newEnvWith(t, "admin.x", perms, func(d *Deps) {
-		d.StringsTable = func(_ context.Context, siteID int64) (StringsOut, error) {
+		d.StringsTable = func(_ context.Context, siteID int64, locale string) (StringsOut, error) {
+			if locale == "de" {
+				return StringsOut{}, ErrStringsLocale
+			}
 			return StringsOut{Theme: "T", Locales: []string{"en"}, Keys: []StringKeyOut{{Key: "a.b", Source: "theme",
 				Langs: map[string]StringLangOut{"en": {Default: json.RawMessage(`"A"`)}}}}}, nil
 		}
@@ -88,4 +91,9 @@ func TestStringsPut422(t *testing.T) {
 	if !found {
 		t.Errorf("errors = %+v", p.Errors)
 	}
+}
+
+func TestStringsListUnknownLocale(t *testing.T) {
+	s, _ := stringsEnv(t)
+	wantProblem(t, s.do("GET", fmt.Sprintf("/sites/%d/strings?locale=de", s.s1.ID), nil, withCookie(s.owner)), 422, "invalid_locale")
 }

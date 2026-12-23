@@ -127,6 +127,23 @@ describe("theme texts", () => {
     expect(await saveAndBody(api)).toEqual({ strings: [{ locale: "en", key: "releases.downloads", text: { one: "{{.Count}} file", other: "{{.Count}} files" } }] });
   });
 
+  test("typing one plural form fills the others from the default, so every form is sent", async () => {
+    const api = signedIn();
+    await open();
+    const g = within(group("releases.downloads"));
+    fireEvent.change(g.getByRole("textbox", { name: "releases.downloads · uk · other" }), { target: { value: "{{.Count}} файла" } });
+    expect((g.getByRole("textbox", { name: "releases.downloads · uk · few" }) as HTMLInputElement).value).toBe("{{.Count}} завантаження");
+    expect(await saveAndBody(api)).toEqual({
+      strings: [
+        {
+          locale: "uk",
+          key: "releases.downloads",
+          text: { one: "{{.Count}} завантаження", few: "{{.Count}} завантаження", many: "{{.Count}} завантажень", other: "{{.Count}} файла" },
+        },
+      ],
+    });
+  });
+
   test("Remove on an unused key removes its overrides", async () => {
     const api = signedIn();
     await open();
