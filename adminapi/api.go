@@ -419,15 +419,23 @@ func Can(ctx context.Context, perm string) (bool, error) {
 }
 
 // CanEditBlocks reports whether the caller of the API call in ctx may edit, or edit their own, the entries of some
-// collection with blocks on the site of the request: what a module needs to show a page editor the things they place on
+// collection with blocks on the site of the request (one of a module on there): what a module needs to show a page editor the things they place on
 // a page (global blocks). False outside an API call.
 func CanEditBlocks(ctx context.Context) (bool, error) {
 	r := reqFrom(ctx)
-	if r.deps == nil {
+	st, ok := SiteFrom(ctx)
+	if r.deps == nil || !ok {
 		return false, nil
 	}
 	for _, def := range r.deps.collections() {
 		if def.Blocks == nil {
+			continue
+		}
+		// The collection of a module that is off on the site is not there: its permissions open nothing.
+		if on, err := r.deps.moduleOn(ctx, st.ID, OwnedCollection, def.Type); err != nil || !on {
+			if err != nil {
+				return false, err
+			}
 			continue
 		}
 		for _, p := range []string{def.Perms.Edit, def.Perms.EditOwn} {
