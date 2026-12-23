@@ -454,13 +454,15 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     for (let i = from; i <= to; i++) nodes.push(doc.child(i));
     const blocks = docToBlocks({ type: "doc", content: nodes.map((n) => n.toJSON()) });
     const docId = await globals!.save!(name, blocks);
+    setSaving(null);
     const cur = ed.state.doc;
-    if (to >= cur.childCount) return;
+    // The blocks changed meanwhile (an edit, a collaborator's reload): the page is left as it is; the global block
+    // stays in the list and can be placed from the Patterns tab.
+    if (to >= cur.childCount || nodes.some((n, i) => cur.child(from + i) !== n)) return;
     const start = posOf(cur, from);
     const end = posOf(cur, to) + cur.child(to).nodeSize;
     const card = ed.schema.nodes["openholmBlock"]!.create({ id: newBlockId(), type: globalType ?? "global", data: { doc: docId } });
     ed.view.dispatch(ed.state.tr.replaceWith(start, end, card).scrollIntoView());
-    setSaving(null);
   }
 
   // Puts nodes in place of "/query": in the paragraph's place when it is empty, below it otherwise, in one transaction.

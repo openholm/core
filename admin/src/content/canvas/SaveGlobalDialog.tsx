@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { t } from "../../i18n/t";
 import { Button, InlineAlert, Modal, TextField } from "../../ui";
 
@@ -14,11 +14,14 @@ export interface SaveGlobalDialogProps {
 export function SaveGlobalDialog({ name: initial, onClose, onSave }: SaveGlobalDialogProps) {
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
+  // Set at once (state is not, between two key presses): one save at a time.
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = name.trim();
 
   async function save() {
-    if (trimmed === "") return;
+    if (trimmed === "" || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -26,6 +29,7 @@ export function SaveGlobalDialog({ name: initial, onClose, onSave }: SaveGlobalD
     } catch (e) {
       setError(t("editor.global.saveFailed", { reason: e instanceof Error ? e.message : String(e) }));
       setBusy(false);
+      saving.current = false;
     }
   }
 

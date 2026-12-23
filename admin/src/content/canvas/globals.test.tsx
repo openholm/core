@@ -48,6 +48,13 @@ function globalsOf(list: GlobalItem[], more: Partial<CanvasGlobals> = {}): Canva
   return { list, byDoc: new Map(list.map((g) => [g.doc, g])), ...more };
 }
 
+// Position of the top-level block at index.
+function posOfIndex(editor: Editor, index: number): number {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += editor.state.doc.child(i).nodeSize;
+  return pos;
+}
+
 function editorOf(el: HTMLElement): Editor {
   return (el as HTMLElement & { editor: Editor }).editor;
 }
@@ -210,6 +217,27 @@ describe("Save as global block", () => {
     const blocks = onChange.mock.lastCall![0] as { id: string; type: string; data: unknown }[];
     expect(blocks).toEqual([para("a00000001", "One"), { id: expect.stringMatching(ID), type: "global", data: { doc: "newdoc0001" } }]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a second Enter while saving saves nothing more", async () => {
+    const user = userEvent.setup();
+    let resolve: (doc: string) => void = () => {};
+    const save = vi.fn(() => new Promise<string>((r) => (resolve = r)));
+    const { editor, onChange } = renderCanvas([para("a00000001", "One"), { id: "h00000001", type: "hero", data: { title: "Big offer" } }, para("a00000002", "Two")], {
+      globals: globalsOf([], { save }),
+    });
+    act(() => {
+      editor.commands.setNodeSelection(posOfIndex(editor, 1));
+    });
+    await user.click(screen.getByRole("button", { name: "Actions for Hero" }));
+    await user.click(screen.getByRole("menuitem", { name: "Save as global block" }));
+    const name = within(screen.getByRole("dialog", { name: "Save as global block" })).getByLabelText(/Name/);
+    await user.type(name, "{Enter}{Enter}");
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => resolve("newdoc0001"));
+    const blocks = onChange.mock.lastCall![0] as { id: string; type: string }[];
+    expect(blocks.map((b) => b.type)).toEqual(["paragraph", "global", "paragraph"]);
+    expect(blocks[2]!.id).toBe("a00000002");
   });
 
   it("is offered on an ordinary block when save is given, never on a reference", async () => {
