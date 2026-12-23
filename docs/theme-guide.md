@@ -16,6 +16,7 @@ product/
 ├── blocks/          # theme blocks: <type>.schema.json + <type>.html; block overrides
 ├── modules/<mod>/   # templates that call funcs of module <mod> (see 3)
 ├── starters/        # page starters: <id>.json
+├── patterns/        # block patterns: <id>.json
 ├── assets/          # css, js, images, fonts
 └── i18n/            # en.json, uk.json
 ```
@@ -47,7 +48,7 @@ func New() module.Theme { return themekit.New(files, register) } // register may
   to copy.
 - With `--id` the copy is named "<name> (copy)" and its own block types, those starting with `<old id>-`, take the new
   id (`starter-pricing` → `mytheme-pricing`): the `blocks/` file names, their `{{define "block/<type>"}}` and the
-  starters' block types. Go code is not rewritten: when a `.go` file names such a type (`r.PrepareBlock("starter-pricing",
+  block types of the starters and patterns. Go code is not rewritten: when a `.go` file names such a type (`r.PrepareBlock("starter-pricing",
   …)`), the command prints a reminder to change it there too. A block type without that prefix keeps its name and
   collides with the original while both are in the build: rename it by hand (all the places above), or remove the
   original from `main.go`.
@@ -70,7 +71,7 @@ func New() module.Theme { return themekit.New(files, register) } // register may
 Constraint grammar: `>=X.Y.Z`, `<X.Y.Z`, `^X.Y[.Z]`, terms separated by spaces are AND. `^X.Y.Z` is
 `>=X.Y.Z <(X+1).0.0`; for `X = 0`, `^0.Y` is `<0.(Y+1).0`. There is no `>`, `<=` or `||`.
 
-Names: a theme id (and a `--id` for `theme copy`), a starter id and a menu slot use lower-case letters, digits, `-` and
+Names: a theme id (and a `--id` for `theme copy`), a starter id, a pattern id and a menu slot use lower-case letters, digits, `-` and
 `_`, start with a letter and have at most 64 characters (`^[a-z][a-z0-9_-]{0,63}$`). A block type follows the same
 rule without the length cap.
 
@@ -275,6 +276,14 @@ Admin: on an empty page the hint "Type / to add a block — or start from a temp
 for that content type (without starters it is "Type / to add a block"); choosing one inserts its blocks as one undo
 step.
 
+**Patterns.** `patterns/<id>.json`: `{"label": …, "description": …, "blocks": [{"type": "heading", "data": {…}}]}`, with
+`description` optional. A pattern is a ready set of blocks an editor inserts, as a copy, at the cursor of any entry
+with blocks: the "/" menu's Patterns tab lists the active theme's patterns whose every block type the content type
+offers. The sub line is `description`, or the block labels when it is empty ("Heading + Card (3)"). Once inserted the
+blocks are ordinary blocks of the entry; editing the pattern file later changes no page. `label` and `description`
+are admin string keys or plain text. The blocks follow the starters' rules, and `theme check` verifies them the same
+way. Agents read them with MCP `list_patterns`.
+
 ## 6. Security rules
 
 - Templates are trusted code. They are the theme author's, not content.
@@ -295,7 +304,7 @@ Runs in Docker like every dev target. Theme files are read from the source tree,
 
 | You change | What happens |
 |---|---|
-| template, `i18n/*.json`, `theme.json` text, starter | Theme reloaded from disk, no restart; the site's rendered pages dropped; the browser reloads itself |
+| template, `i18n/*.json`, `theme.json` text, starter, pattern | Theme reloaded from disk, no restart; the site's rendered pages dropped; the browser reloads itself |
 | block schema, settings schema, presets, requirements | Server restarts without a rebuild (these are read at start); the browser reloads |
 | CSS | Asset rebuilt; the stylesheet is swapped in the page, no reload |
 | JS, images, fonts | Asset rebuilt; the browser reloads |
@@ -330,9 +339,11 @@ A theme that does not load at all (a template parse error such as an unknown fun
   in the build.
 - Starters: every block validates against the block schemas and has `data`; a content type that is not in the build is
   a warning (the starter is never offered), a content type without blocks is an error.
+- Patterns: every block validates against the block schemas some content type offers on a site with the theme and has
+  `data`.
 - `supports` (4.1): every block type, content type and field it names exists (a warning instead of an error when an
-  optional module is missing from the build); no block of the theme itself is listed; starters use only supported
-  block types and leave unused fields empty. An error here also stops `serve`.
+  optional module is missing from the build); no block of the theme itself is listed; starters and patterns use
+  only supported block types and leave unused fields empty. An error here also stops `serve`.
 - Fields: the `block/<type>` templates (the theme's and the module defaults it does not override) and the
   `page/<content type>[/<slug>]` templates are walked with what their dot means, through variables, `with`, `range`,
   `index`, `template`/`include` calls and `dict`:

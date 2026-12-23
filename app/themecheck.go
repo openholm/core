@@ -136,6 +136,7 @@ func (a *App) checkTheme(id string) []finding {
 	c.templates()
 	c.blocks()
 	c.starters()
+	c.patterns()
 	c.supports()
 	c.fields()
 	c.goImports()
@@ -598,45 +599,69 @@ func (c *checker) starters() {
 			c.errorf(file, keys["type"], "content type %q has no blocks", s.Type)
 			continue
 		}
-		schemas := def.Blocks(c.id)
-		var bs []struct {
-			Type string          `json:"type"`
-			Data json.RawMessage `json:"data"`
+		c.blockList(file, raw, s.Blocks, def.Blocks(c.id))
+	}
+}
+
+// patterns validates each block of each block pattern against the block schemas a site with the theme offers in any
+// content type (the modules' and the theme's); a build with no content type with blocks checks none.
+func (c *checker) patterns() {
+	schemas := map[string]module.BlockSchema{}
+	for _, rc := range c.a.collections {
+		if rc.def.Blocks != nil {
+			maps.Copy(schemas, rc.def.Blocks(c.id))
 		}
-		if err := json.Unmarshal(s.Blocks, &bs); err != nil {
-			c.errorf(file, keys["blocks"], "blocks: %v", err)
+	}
+	if len(schemas) == 0 {
+		return // no content type with blocks in the build: no pattern is ever offered
+	}
+	for _, p := range c.th.Patterns() {
+		file := "patterns/" + p.ID + ".json"
+		c.blockList(file, c.read(file), p.Blocks, schemas)
+	}
+}
+
+// blockList validates blocks, the "blocks" array of file (raw), against schemas: each block's type must be one of
+// them and its data valid.
+func (c *checker) blockList(file string, raw []byte, blocks json.RawMessage, schemas map[string]module.BlockSchema) {
+	keys := keyLines(raw)
+	var bs []struct {
+		Type string          `json:"type"`
+		Data json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(blocks, &bs); err != nil {
+		c.errorf(file, keys["blocks"], "blocks: %v", err)
+		return
+	}
+	lines := elemLines(raw, "blocks")
+	for i, b := range bs {
+		line := keys["blocks"]
+		if i < len(lines) {
+			line = lines[i]
+		}
+		bad := func(format string, args ...any) {
+			c.errorf(file, line, "block %d (%s): %s", i, b.Type, fmt.Sprintf(format, args...))
+		}
+		bsch, ok := schemas[b.Type]
+		if !ok {
+			bad("no block type %q on a site with theme %q", b.Type, c.id)
 			continue
 		}
-		lines := elemLines(raw, "blocks")
-		for i, b := range bs {
-			line := keys["blocks"]
-			if i < len(lines) {
-				line = lines[i]
-			}
-			bad := func(format string, args ...any) {
-				c.errorf(file, line, "block %d (%s): %s", i, b.Type, fmt.Sprintf(format, args...))
-			}
-			bsch, ok := schemas[b.Type]
-			if !ok {
-				bad("no block type %q on a site with theme %q", b.Type, c.id)
-				continue
-			}
-			sch, err := compileSchema(bsch.Schema)
-			if err != nil {
-				continue // the block's own problem, reported where it is defined
-			}
-			if len(b.Data) == 0 {
-				bad("data is required")
-				continue
-			}
-			data, err := jsonschema.UnmarshalJSON(bytes.NewReader(b.Data))
-			if err != nil {
-				bad("data is not valid JSON: %v", err)
-				continue
-			}
-			if err := sch.Validate(data); err != nil {
-				bad("%s", oneLine(err.Error()))
-			}
+		sch, err := compileSchema(bsch.Schema)
+		if err != nil {
+			continue // the block's own problem, reported where it is defined
+		}
+		if len(b.Data) == 0 {
+			bad("data is required")
+			continue
+		}
+		data, err := jsonschema.UnmarshalJSON(bytes.NewReader(b.Data))
+		if err != nil {
+			bad("data is not valid JSON: %v", err)
+			continue
+		}
+		if err := sch.Validate(data); err != nil {
+			bad("%s", oneLine(err.Error()))
 		}
 	}
 }

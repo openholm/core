@@ -81,7 +81,7 @@ func (a *App) themeCopy(_ context.Context, args []string) error {
 	}
 	fmt.Fprintf(a.stdout, "import %s %q\n%s.New()\n", name, importPath, name)
 	for _, r := range renamed {
-		fmt.Fprintf(a.stderr, "%s: block type %q is %q in the copy's blocks/ and starters/: rename it here too\n",
+		fmt.Fprintf(a.stderr, "%s: block type %q is %q in the copy's blocks/, starters/ and patterns/: rename it here too\n",
 			r.goFile, r.from, r.to)
 	}
 	return nil
@@ -106,7 +106,7 @@ func requireEmptyDir(dir string) error {
 
 // writeTheme writes the files of src into dir, minus *_test.go. With a new id it renames the theme's own block
 // types, those named "<oldID>-…" (type names are unique build-wide, so the copy can run beside the original): the
-// blocks/ files, the "block/<type>" templates and the starters' block types. It returns the renamed types the Go
+// blocks/ files, the "block/<type>" templates and the block types of the starters and patterns. It returns the renamed types the Go
 // files still name. A failure removes what this call created.
 func writeTheme(src fs.FS, dir, pkg, oldID, newID string) (renamed []renamedType, err error) {
 	_, statErr := os.Stat(dir)
@@ -170,7 +170,7 @@ func writeTheme(src fs.FS, dir, pkg, oldID, newID string) (renamed []renamedType
 			for old, nu := range types {
 				body = bytes.ReplaceAll(body, []byte(`"block/`+old+`"`), []byte(`"block/`+nu+`"`))
 			}
-		case len(types) > 0 && strings.HasPrefix(p, "starters/") && strings.HasSuffix(p, ".json"):
+		case len(types) > 0 && (strings.HasPrefix(p, "starters/") || strings.HasPrefix(p, "patterns/")) && strings.HasSuffix(p, ".json"):
 			body = starterType.ReplaceAllFunc(body, func(m []byte) []byte {
 				sub := starterType.FindSubmatch(m)
 				if nu, ok := types[string(sub[2])]; ok {

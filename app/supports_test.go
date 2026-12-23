@@ -52,7 +52,7 @@ func supportsLines(t *testing.T, supports string, files map[string]string) []str
 	a := checkApp(t, supportsMod(), supportsTheme(t, supports, files))
 	var out []string
 	for _, l := range checkLines(t, a, "sp") {
-		if strings.Contains(l, "supports") || strings.HasPrefix(l, "starters/") {
+		if strings.Contains(l, "supports") || strings.HasPrefix(l, "starters/") || strings.HasPrefix(l, "patterns/") {
 			out = append(out, l)
 		}
 	}
@@ -108,6 +108,20 @@ func TestSupportsStarter(t *testing.T) {
 	sameLines(t, supportsLines(t, `{"blocks":{"hero":[]}}`, map[string]string{"starters/landing.json": starter}), []string{
 		`starters/landing.json:5: block 0 (hero): field "caption" is not used by the theme (supports.blocks.hero)`,
 		`starters/landing.json:6: block 1 (quote): block type "quote" is not in supports.blocks`,
+	})
+}
+
+func TestSupportsPattern(t *testing.T) {
+	pattern := `{
+  "label": "Offer",
+  "blocks": [
+    {"type": "hero", "data": {"title": "Hi", "caption": "c"}},
+    {"type": "quote", "data": {}}
+  ]
+}`
+	sameLines(t, supportsLines(t, `{"blocks":{"hero":[]}}`, map[string]string{"patterns/offer.json": pattern}), []string{
+		`patterns/offer.json:4: block 0 (hero): field "caption" is not used by the theme (supports.blocks.hero)`,
+		`patterns/offer.json:5: block 1 (quote): block type "quote" is not in supports.blocks`,
 	})
 }
 

@@ -125,6 +125,7 @@ type Theme struct {
 	i18n     map[string]map[string]Message // locale → key → message, from i18n/<locale>.json
 	blocks   []Block                       // blocks/<type>.schema.json, by type
 	starters []Starter                     // starters/<id>.json, by id
+	patterns []Pattern                     // patterns/<id>.json, by id
 	warned   sync.Map                      // Warn keys already logged
 
 	assets atomic.Pointer[builtAssets] // the last asset build; nil until BuildAssets ran
@@ -141,7 +142,7 @@ type Theme struct {
 // definitions replace earlier ones, so the theme overrides module defaults. A modules/<name>/ folder of a
 // module not in the build is never parsed: its templates may call that module's funcs.
 // <dir>/i18n/<locale>.json holds the theme's strings (see T), <dir>/blocks/<type>.schema.json its blocks (see
-// Blocks) and <dir>/starters/<id>.json its page starters (see Starters). Only <dir>/theme.json is required.
+// Blocks) and <dir>/starters/<id>.json its page starters (see Starters) and <dir>/patterns/<id>.json its block patterns (see Patterns). Only <dir>/theme.json is required.
 //
 // funcs are shared by every theme. Each bound builder is called once per theme with that theme's Handle, so
 // the funcs it returns act on the theme they are loaded into; a name defined twice across funcs and bound
@@ -218,6 +219,9 @@ func Load(dir string, built map[string]bool, defaults []fs.FS, funcs template.Fu
 		return nil, err
 	}
 	if t.starters, err = loadStarters(themeFS); err != nil {
+		return nil, err
+	}
+	if t.patterns, err = loadPatterns(themeFS); err != nil {
 		return nil, err
 	}
 	return t, nil

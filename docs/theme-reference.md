@@ -2,7 +2,7 @@
 
 Every template name the core and the modules look up, the data each one receives and every template func, with the
 module that provides it. This file is the contract for theme authors; [theme-guide.md](theme-guide.md) is the guide
-that walks through it (layout, `ThemeRegistrar`, blocks, settings, starters, security rules, `openholm dev`, `theme check`).
+that walks through it (layout, `ThemeRegistrar`, blocks, settings, starters, patterns, security rules, `openholm dev`, `theme check`).
 
 **Keep it in step with the code.** Any change that adds, renames or removes a name below updates this file in the same
 commit. A test in the site repo (`cmd/server/reference_test.go`) fails when a registered func or a `module.View` method
@@ -18,6 +18,7 @@ is missing here: each func and each view method is a table row that starts with 
 ├── blocks/*.html           # {{define "block/<type>"}} files: block overrides and theme blocks
 ├── blocks/*.schema.json    # theme blocks: {"label", "schema"}, one per blocks/<type>.html of a new type
 ├── starters/*.json         # page starters: {"label", "type", "blocks"}
+├── patterns/*.json         # block patterns: {"label", "description", "blocks"}
 ├── i18n/*.json             # strings for .T "key", one file per language
 ├── modules/<module>/*.html # templates that call <module>'s funcs; parsed only when <module> is in the build
 └── assets/                 # built at start into fingerprinted files, served at /_assets/…; link with assetTag or asset
@@ -45,6 +46,9 @@ same name.
 - Starters: `starters/<id>.json` is `{"label": …, "type": "pages.page", "blocks": [{"type": …, "data": {…}}]}`. The
   editor offers the active theme's starters for the content type on an empty page; `theme check` validates every block
   against the block schemas.
+- Patterns: `patterns/<id>.json` is `{"label": …, "description": …, "blocks": [{"type": …, "data": {…}}]}`
+  (`description` optional). The editor's "/" menu offers them, as copies inserted at the cursor, in every content type
+  that offers all of their block types; `theme check` validates them like starters; MCP `list_patterns` lists them.
 
 - An override with an empty body, only whitespace or only `{{/* */}}` comments does not replace the default. To blank a
   default, use an HTML comment body: `{{define "block/hero"}}<!-- off -->{{end}}`.

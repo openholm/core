@@ -72,6 +72,8 @@ type Deps struct {
 	Presets func(themeID string) map[string]theme.Preset
 	// Starters lists a theme's page starters (nil: none).
 	Starters func(themeID string) []theme.Starter
+	// Patterns lists a theme's block patterns (nil: none).
+	Patterns func(themeID string) []theme.Pattern
 	// Menus keeps the site menus; MenuSlots lists the slots a theme declares and Pages resolves page items
 	// (nil: none).
 	Menus      *menus.Store

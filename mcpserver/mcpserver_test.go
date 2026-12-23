@@ -351,3 +351,30 @@ func TestPreviewLinkShowContact(t *testing.T) {
 		t.Errorf("default: requests = %+v", *calls)
 	}
 }
+
+// list_patterns gives each theme pattern once, with the content types that can hold it.
+func TestListPatterns(t *testing.T) {
+	var tl tool
+	for _, x := range coreTools {
+		if x.name == "list_patterns" {
+			tl = x
+		}
+	}
+	if tl.run == nil {
+		t.Fatal("no list_patterns tool")
+	}
+	_, api := adminapi.New(adminapi.Deps{})
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"site":{"id":3},"collections":{
+			"pages.page":{"patterns":[{"id":"faq","label":"FAQ","description":"","blocks":[{"type":"heading","data":{}}]}]},
+			"blog.post":{"patterns":[{"id":"faq","label":"FAQ","description":"","blocks":[{"type":"heading","data":{}}]}]},
+			"blog.author":{"patterns":[]}}}`))
+	})
+	e := &env{d: newDispatcher(h, api.OpenAPI()), c: caller{authz: "Bearer openholm_pat_X"}}
+	res := tl.run(context.Background(), e, rawArgs(t, `{"site":3}`))
+	want := `[{"id":"faq","label":"FAQ","description":"","blocks":[{"type":"heading","data":{}}],"types":["blog.post","pages.page"]}]`
+	if res.IsError || toolText(t, res) != want {
+		t.Errorf("list_patterns = %v %s, want %s", res.IsError, toolText(t, res), want)
+	}
+}

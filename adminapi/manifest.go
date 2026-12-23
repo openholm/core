@@ -202,6 +202,8 @@ type ManifestCollection struct {
 	UnsupportedBlocks map[string]ManifestUnsupportedBlock `json:"unsupportedBlocks" nullable:"false" doc:"Module block types the site's theme does not render (theme.json supports), by type; kept in content, not offered, not rendered"`
 	// Starters are the active theme's page starters for this content type.
 	Starters []ManifestStarter `json:"starters" nullable:"false" doc:"The site theme's page starters for this content type, by id"`
+	// Patterns are the active theme's block patterns whose every block type the collection offers.
+	Patterns []ManifestPattern `json:"patterns" nullable:"false" doc:"The site theme's block patterns this content type can hold, by id"`
 	Perms    ManifestPerms     `json:"perms"`
 	Labels   ManifestLabels    `json:"labels"`
 	// ListFields are the field names the list shows beside the title, in order.
@@ -221,6 +223,14 @@ type ManifestStarter struct {
 	ID     string          `json:"id"`
 	Label  string          `json:"label" doc:"A string key of the admin's dictionary; the text itself when it has none"`
 	Blocks json.RawMessage `json:"blocks" doc:"The starter's blocks, [{type, data}], without ids"`
+}
+
+// ManifestPattern is a block pattern the editor inserts, as a copy, at the cursor.
+type ManifestPattern struct {
+	ID          string          `json:"id"`
+	Label       string          `json:"label" doc:"A string key of the admin's dictionary; the text itself when it has none"`
+	Description string          `json:"description" doc:"The menu's sub line, a string key or the text; empty: the admin sums up the blocks"`
+	Blocks      json.RawMessage `json:"blocks" doc:"The pattern's blocks, [{type, data}], without ids"`
 }
 
 // ManifestUnavailableBlock is a block type of a compiled theme other than the site's.
@@ -384,6 +394,7 @@ func registerManifestOps(api huma.API, d Deps) {
 			c := manifestCollection(def, st.Theme, d.themeManifests()[st.Theme].Supports, allowed)
 			c.UnavailableBlocks = d.unavailableIn(def, st.Theme)
 			c.Starters = d.startersFor(st.Theme, def.Type)
+			c.Patterns = d.patternsFor(st.Theme, c.Blocks)
 			m.Collections[def.Type] = c
 			route := def.Route
 			if route == "" {
@@ -419,6 +430,36 @@ func registerManifestOps(api huma.API, d Deps) {
 		d.addModuleBadges(ctx, st.ID, u.ID, m.Sections)
 		return &manifestResp{Body: m}, nil
 	})
+}
+
+// patternsFor lists the patterns of the theme whose every block type is one of blocks (a collection's offered ones).
+func (d Deps) patternsFor(themeID string, blocks map[string]ManifestBlock) []ManifestPattern {
+	out := []ManifestPattern{}
+	if d.Patterns == nil || len(blocks) == 0 {
+		return out
+	}
+	for _, p := range d.Patterns(themeID) {
+		var bs []struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(p.Blocks, &bs) != nil || len(bs) == 0 || !allOffered(bs, blocks) {
+			continue
+		}
+		out = append(out, ManifestPattern{ID: p.ID, Label: p.Label, Description: p.Description, Blocks: p.Blocks})
+	}
+	return out
+}
+
+// allOffered reports whether every block of bs has a type of blocks.
+func allOffered(bs []struct {
+	Type string `json:"type"`
+}, blocks map[string]ManifestBlock) bool {
+	for _, b := range bs {
+		if _, ok := blocks[b.Type]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // startersFor lists the starters of the theme that apply to the content type typ.
@@ -518,7 +559,7 @@ func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Sup
 	c := ManifestCollection{
 		Label: def.Label, Kind: def.Kind, TitleField: def.TitleField, DescriptionField: def.DescriptionField, FixedSlugs: append([]string{}, def.FixedSlugs...),
 		Fields: def.Fields, Blocks: map[string]ManifestBlock{}, UnavailableBlocks: map[string]ManifestUnavailableBlock{},
-		UnsupportedBlocks: map[string]ManifestUnsupportedBlock{}, Starters: []ManifestStarter{},
+		UnsupportedBlocks: map[string]ManifestUnsupportedBlock{}, Starters: []ManifestStarter{}, Patterns: []ManifestPattern{},
 		Perms: ManifestPerms{
 			Create: has(def.Perms.Create), Edit: has(def.Perms.Edit), EditOwn: has(def.Perms.EditOwn),
 			Publish: has(def.Perms.Publish), Delete: has(def.Perms.Delete),

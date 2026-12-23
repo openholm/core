@@ -63,17 +63,25 @@ func readStarter(fsys fs.FS, name, id string) (Starter, error) {
 	case strings.TrimSpace(f.Type) == "":
 		return Starter{}, errors.New("no content type")
 	}
+	if err := checkBlocks(f.Blocks); err != nil {
+		return Starter{}, err
+	}
+	return Starter{ID: id, Label: f.Label, Type: f.Type, Blocks: f.Blocks}, nil
+}
+
+// checkBlocks checks the blocks of a starter or pattern: an array of {type, data}, each with a type.
+func checkBlocks(raw json.RawMessage) error {
 	var bs []struct {
 		Type string          `json:"type"`
 		Data json.RawMessage `json:"data"`
 	}
-	if !bytes.HasPrefix(bytes.TrimSpace(f.Blocks), []byte("[")) || json.Unmarshal(f.Blocks, &bs) != nil {
-		return Starter{}, errors.New("blocks must be an array of {type, data}")
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) || json.Unmarshal(raw, &bs) != nil {
+		return errors.New("blocks must be an array of {type, data}")
 	}
 	for i, b := range bs {
 		if b.Type == "" {
-			return Starter{}, fmt.Errorf("block %d has no type", i)
+			return fmt.Errorf("block %d has no type", i)
 		}
 	}
-	return Starter{ID: id, Label: f.Label, Type: f.Type, Blocks: f.Blocks}, nil
+	return nil
 }

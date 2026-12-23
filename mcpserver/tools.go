@@ -112,6 +112,13 @@ var coreTools = []tool{
 		input: object([]string{"site"}, siteArg), run: listBlocks,
 	},
 	{
+		name: "list_patterns",
+		desc: "List the site theme's block patterns: ready sets of blocks (id, label, description, blocks as [{type, data}]) and " +
+			"the content types that can hold each. To use one, copy its blocks into an entry's blocks with update_draft; " +
+			"they become ordinary blocks of the entry.",
+		input: object([]string{"site"}, siteArg), run: listPatterns,
+	},
+	{
 		name: "search",
 		desc: "Find entries whose title or slug contains q, ignoring case, in one content type or all of a site, in one " +
 			"language or all. Returns type, id, language, slug, title and status of each; read one with get_entry. The " +
@@ -638,6 +645,30 @@ func listBlocks(ctx context.Context, e *env, args map[string]json.RawMessage) *m
 			out[name].Types = append(out[name].Types, typ)
 		}
 	}
+	return answerJSON(out)
+}
+
+func listPatterns(ctx context.Context, e *env, args map[string]json.RawMessage) *mcp.CallToolResult {
+	m, res := manifest(ctx, e, args)
+	if res != nil {
+		return res
+	}
+	type patternOut struct {
+		adminapi.ManifestPattern
+		Types []string `json:"types"`
+	}
+	out := []*patternOut{}
+	byID := map[string]*patternOut{}
+	for _, typ := range slices.Sorted(maps.Keys(m.Collections)) {
+		for _, p := range m.Collections[typ].Patterns {
+			if byID[p.ID] == nil {
+				byID[p.ID] = &patternOut{ManifestPattern: p}
+				out = append(out, byID[p.ID])
+			}
+			byID[p.ID].Types = append(byID[p.ID].Types, typ)
+		}
+	}
+	slices.SortFunc(out, func(a, b *patternOut) int { return strings.Compare(a.ID, b.ID) })
 	return answerJSON(out)
 }
 

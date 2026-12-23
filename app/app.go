@@ -468,6 +468,14 @@ func (a *App) menuSlots(themeID string) []theme.MenuSlot {
 	return nil
 }
 
+// patterns are the block patterns the theme ships; none for a theme that is not installed.
+func (a *App) patterns(themeID string) []theme.Pattern {
+	if t := a.themes()[themeID]; t != nil {
+		return t.Patterns()
+	}
+	return nil
+}
+
 // starters are the page starters the theme ships; none for a theme that is not installed.
 func (a *App) starters(themeID string) []theme.Starter {
 	if t := a.themes()[themeID]; t != nil {
@@ -597,6 +605,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		Presets:      a.sitePresets,
 		MenuSlots:    a.menuSlots,
 		Starters:     a.starters,
+		Patterns:     a.patterns,
 		Pages:        a.resolvePage,
 		SiteOrigin:   func(host string) string { return site.Origin(host, a.cfg.DevSitePort) },
 		Now:          func() time.Time { return a.now() },

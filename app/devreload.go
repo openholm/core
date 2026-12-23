@@ -76,7 +76,7 @@ func (d *devState) setFailed(src *devSource, msg string) {
 }
 
 // devThemeSig fingerprints (path, mtime, size) what theme.Load reads: the *.html and *.json files below templates/,
-// blocks/, modules/, starters/ and i18n/, and theme.json. Like devScan it skips dot files and dirs and editor backups
+// blocks/, modules/, starters/, patterns/ and i18n/, and theme.json. Like devScan it skips dot files and dirs and editor backups
 // (*~), and anything else (swap files, ___jb_tmp___, .DS_Store) is not read by the loader either, so a save that
 // writes those first never reloads twice. assets/ has its own check (Theme.CheckAssets).
 func devThemeSig(dir string) uint64 {
@@ -87,7 +87,7 @@ func devThemeSig(dir string) uint64 {
 	if info, err := os.Stat(filepath.Join(dir, "theme.json")); err == nil {
 		add("theme.json", info)
 	}
-	for _, sub := range []string{"templates", "blocks", "modules", "starters", "i18n"} {
+	for _, sub := range []string{"templates", "blocks", "modules", "starters", "patterns", "i18n"} {
 		root := filepath.Join(dir, sub)
 		filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {

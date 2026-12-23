@@ -362,6 +362,34 @@ func TestCheckBlocksAndStarters(t *testing.T) {
 	})
 }
 
+func TestCheckPatterns(t *testing.T) {
+	withoutCoreDefault(t)
+	th := goTheme(t, "bl", map[string]string{
+		"blocks/pricing.schema.json": `{"label":"Pricing","schema":{"type":"object","properties":{"plans":{"type":"array"}}}}`,
+		"blocks/pricing.html":        `{{define "block/pricing"}}<p>{{.Data.plans}}</p>{{end}}`,
+		"patterns/offer.json": `{
+  "label": "Offer",
+  "blocks": [
+    {"type": "hero", "data": {"title": "Hi"}},
+    {"type": "pricing", "data": {"plans": []}},
+    {"type": "nope", "data": {}},
+    {"type": "hero"}
+  ]
+}`,
+	}, nil)
+	a := checkApp(t, blocksMod(), th)
+	var got []string
+	for _, l := range checkLines(t, a, "bl") {
+		if strings.HasPrefix(l, "patterns/") {
+			got = append(got, l)
+		}
+	}
+	sameLines(t, got, []string{
+		`patterns/offer.json:6: block 2 (nope): no block type "nope" on a site with theme "bl"`,
+		`patterns/offer.json:7: block 3 (hero): data is required`,
+	})
+}
+
 func TestCheckBlocksWithoutBlocksModule(t *testing.T) {
 	th := goTheme(t, "nb", map[string]string{
 		"blocks/pricing.schema.json": `{"label":"Pricing","schema":{"type":"object"}}`,

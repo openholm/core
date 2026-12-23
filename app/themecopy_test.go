@@ -163,6 +163,7 @@ func TestThemeCopyRenamesOwnBlockTypes(t *testing.T) {
 		"blocks/plain.schema.json":    `{"label":"Plain","schema":{"type":"object"}}`,
 		"blocks/plain.html":           `{{define "block/plain"}}<p></p>{{end}}`,
 		"starters/landing.json":       `{"label":"L","type":"pages.page","blocks":[{"type": "acme-box","data":{"x":"acme-box"}},{"type":"hero","data":{"title":"t"}}]}`,
+		"patterns/offer.json":         `{"label":"O","blocks":[{"type":"acme-box","data":{"x":"acme-box"}}]}`,
 	}, nil)
 	a := newBareApp(t, blocksMod(), acme)
 	var out, errOut strings.Builder
@@ -183,6 +184,9 @@ func TestThemeCopyRenamesOwnBlockTypes(t *testing.T) {
 	if got := readFile(t, filepath.Join(dir, "starters/landing.json")); !strings.Contains(got, `{"type": "mine-box","data":{"x":"acme-box"}}`) {
 		t.Errorf("starter: want the block type renamed, the data kept: %s", got)
 	}
+	if got := readFile(t, filepath.Join(dir, "patterns/offer.json")); !strings.Contains(got, `{"type":"mine-box","data":{"x":"acme-box"}}`) {
+		t.Errorf("pattern: want the block type renamed, the data kept: %s", got)
+	}
 	if got := readFile(t, filepath.Join(dir, "theme.go")); !strings.Contains(got, `"acme-box"`) {
 		t.Errorf("theme.go changed: %s", got)
 	}
@@ -191,9 +195,11 @@ func TestThemeCopyRenamesOwnBlockTypes(t *testing.T) {
 	}
 
 	// The original and the copy build together: no block type of both. plain has no prefix and still clashes.
-	// The stand-in blocks module knows no theme's own types, so the starter is left out of this check.
-	if err := os.RemoveAll(filepath.Join(dir, "starters")); err != nil {
-		t.Fatal(err)
+	// The stand-in blocks module knows no theme's own types, so the starter and the pattern are left out of this check.
+	for _, sub := range []string{"starters", "patterns"} {
+		if err := os.RemoveAll(filepath.Join(dir, sub)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	b := checkApp(t, blocksMod(), acme, themekit.Dir(dir))
 	sameLines(t, checkLines(t, b, "mine"), []string{

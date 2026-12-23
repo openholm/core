@@ -16,7 +16,7 @@ import (
 // checked against the build here, for theme check (with file:line) and for serve (refused on an error).
 
 // supportsFinding is one problem of a theme's supports: in theme.json (file "theme.json", block -1) or in a block of
-// one of its starters (file "starters/<id>.json", block its index).
+// one of its starters or patterns (file "starters/<id>.json" or "patterns/<id>.json", block its index).
 type supportsFinding struct {
 	file  string
 	block int
@@ -26,7 +26,7 @@ type supportsFinding struct {
 
 // supportsFindings checks the supports of theme id against the build: the block types and content types it names
 // exist (a warning only when the theme has an optional module not in the build, which may define them), the fields
-// exist, no block of the theme itself is listed, and its starters use only supported block types and used fields.
+// exist, no block of the theme itself is listed, and its starters and patterns use only supported block types and used fields.
 func (a *App) supportsFindings(id string) []supportsFinding {
 	th := a.themes()[id]
 	if th == nil || th.Manifest.Supports == nil {
@@ -85,15 +85,27 @@ func (a *App) supportsFindings(id string) []supportsFinding {
 		}
 	}
 
+	// The blocks of the starters and of the patterns, by file.
+	type blockFile struct {
+		file   string
+		blocks json.RawMessage
+	}
+	var files []blockFile
 	for _, st := range th.Starters() {
+		files = append(files, blockFile{"starters/" + st.ID + ".json", st.Blocks})
+	}
+	for _, p := range th.Patterns() {
+		files = append(files, blockFile{"patterns/" + p.ID + ".json", p.Blocks})
+	}
+	for _, bf := range files {
 		var bs []struct {
 			Type string          `json:"type"`
 			Data json.RawMessage `json:"data"`
 		}
-		if json.Unmarshal(st.Blocks, &bs) != nil {
-			continue // reported by the starters check
+		if json.Unmarshal(bf.blocks, &bs) != nil {
+			continue // reported by the starters and patterns checks
 		}
-		file := "starters/" + st.ID + ".json"
+		file := bf.file
 		for i, b := range bs {
 			sch, ok := moduleBlocks[b.Type]
 			if !ok || own[b.Type] {

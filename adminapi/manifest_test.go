@@ -56,6 +56,10 @@ type manifestOut struct {
 			ID, Label string
 			Blocks    json.RawMessage
 		} `json:"starters"`
+		Patterns []struct {
+			ID, Label, Description string
+			Blocks                 json.RawMessage
+		} `json:"patterns"`
 		ListFields []string        `json:"listFields"`
 		Perms      map[string]bool `json:"perms"`
 	} `json:"collections"`
@@ -168,6 +172,30 @@ func TestManifestStarters(t *testing.T) {
 		if err != nil || string(out) != "[]" {
 			t.Errorf("%s: starters = %s (%v), want []", name, out, err)
 		}
+	}
+}
+
+// A collection gets the theme's patterns whose every block type it offers; patterns ride as declared.
+func TestManifestPatternsFiltered(t *testing.T) {
+	c := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) {
+		d.Patterns = func(themeID string) []theme.Pattern {
+			if themeID != "default" {
+				return nil
+			}
+			return []theme.Pattern{
+				{ID: "a", Label: "A", Description: "Hero only", Blocks: json.RawMessage(`[{"type":"hero","data":{}}]`)},
+				{ID: "b", Label: "B", Blocks: json.RawMessage(`[{"type":"hero"},{"type":"faq"}]`)},
+				{ID: "c", Label: "C", Blocks: json.RawMessage(`[{"type":"pricing"}]`)},
+			}
+		}
+	}, module.CollectionDef{Type: "blog.author", Label: "Authors", Section: "content", Perms: module.CollectionPerms{Edit: "pages.edit"}, Impl: newFakeColl()})
+	m := c.manifest("editor")
+	ps := m.Collections["pages.page"].Patterns
+	if len(ps) != 2 || ps[0].ID != "a" || ps[1].ID != "c" || ps[0].Description != "Hero only" || string(ps[0].Blocks) != `[{"type":"hero","data":{}}]` {
+		t.Errorf("pages patterns = %+v, want a and c", ps)
+	}
+	if ps := m.Collections["blog.author"].Patterns; ps == nil || len(ps) != 0 {
+		t.Errorf("author patterns = %+v, want [] (no blocks)", ps)
 	}
 }
 

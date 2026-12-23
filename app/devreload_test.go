@@ -280,6 +280,11 @@ func TestDevBlockSchemaChangeRestarts(t *testing.T) {
 	if evs := notes.take(); len(evs) != 1 || evs[0].name != "reload" {
 		t.Fatalf("starter added: events %+v, want reload", evs)
 	}
+	writeLater(t, filepath.Join(dir, "patterns", "faq.json"), `{"label": "FAQ", "blocks": []}`)
+	a.devCheckThemes()
+	if evs := notes.take(); len(evs) != 1 || evs[0].name != "reload" {
+		t.Fatalf("pattern added: events %+v, want reload", evs)
+	}
 }
 
 func TestDevAssetNotify(t *testing.T) {
