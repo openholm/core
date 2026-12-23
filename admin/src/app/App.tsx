@@ -25,6 +25,7 @@ import { People } from "../settings/People";
 import { Redirects } from "../settings/Redirects";
 import { Roles } from "../settings/Roles";
 import { SiteSettings } from "../settings/SiteSettings";
+import { Texts } from "../settings/Texts";
 import { Theme } from "../settings/Theme";
 import { TermList } from "../taxonomy/TermList";
 import { Shell } from "../shell/Shell";
@@ -73,6 +74,7 @@ export function App() {
         <Route path="settings/site/:group" element={<SiteSettings />} />
         <Route path="settings/domain" element={<Gated item="domain"><Domain /></Gated>} />
         <Route path="settings/theme" element={<Gated item="theme"><Theme /></Gated>} />
+        <Route path="settings/texts" element={<Gated item="texts"><Texts /></Gated>} />
         <Route path="settings/modules" element={<Gated item="modules"><Modules /></Gated>} />
         <Route path="settings/languages" element={<Gated item="languages"><Languages /></Gated>} />
         <Route path="settings/redirects" element={<Gated item="redirects"><Redirects /></Gated>} />

@@ -354,3 +354,102 @@
   margin: 0;
   padding-left: var(--openholm-space-16);
 }
+
+/* Theme texts: search and filter above one card per key; rows as the per-language fields of the settings forms. */
+.textsTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-12);
+}
+
+.textsSearch {
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.textKey .secBody {
+  gap: var(--openholm-space-8);
+}
+
+.textKeyTitle {
+  margin: 0;
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-13);
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.textRow {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: var(--openholm-space-4) 10px;
+  align-items: center;
+}
+
+/* An unsaved edit: the accent edge of the board's changed row. */
+.textRowEdited {
+  box-shadow: inset 3px 0 0 var(--openholm-color-accent);
+  padding-left: var(--openholm-space-8);
+}
+
+.textCode {
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-2);
+}
+
+.textCell {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+}
+
+.textCell > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.textForms {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.textForm {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--openholm-space-8);
+  align-items: center;
+}
+
+.textFormName,
+.textMissing {
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-text-3);
+  white-space: nowrap;
+}
+
+.textChanged {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--openholm-color-accent);
+  white-space: nowrap;
+}
+
+.textUnused {
+  flex: 1;
+  min-width: 0;
+  color: var(--openholm-color-text-2);
+  overflow-wrap: anywhere;
+}
+
+.textError {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--openholm-font-size-12);
+  color: var(--openholm-color-error);
+}
