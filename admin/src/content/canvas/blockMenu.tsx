@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Box, Copy, Trash2 } from "lucide-react";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
 
@@ -47,8 +47,8 @@ export function deleteBlock(ed: Editor, index: number) {
 }
 
 // The block menu's items for the block at index: a block of another theme can only be deleted, a locked one is not
-// duplicated.
-export function blockMenuItems(ed: Editor, index: number, opts: { locked: boolean; otherTheme: boolean }): MenuItem[] {
+// duplicated; saveGlobal, when given, saves the block (or the blocks the selection covers) as a global block.
+export function blockMenuItems(ed: Editor, index: number, opts: { locked: boolean; otherTheme: boolean; saveGlobal?: () => void }): MenuItem[] {
   const del: MenuItem = { id: "delete", label: t("editor.block.delete"), icon: <Trash2 size={16} />, danger: true, onSelect: () => deleteBlock(ed, index) };
   if (opts.otherTheme) return [del];
   const last = ed.state.doc.childCount - 1;
@@ -56,6 +56,7 @@ export function blockMenuItems(ed: Editor, index: number, opts: { locked: boolea
     { id: "up", label: t("editor.block.moveUp"), icon: <ArrowUp size={16} />, disabled: index === 0, onSelect: () => moveBlock(ed, index, index - 1) },
     { id: "down", label: t("editor.block.moveDown"), icon: <ArrowDown size={16} />, disabled: index === last, onSelect: () => moveBlock(ed, index, index + 1) },
     ...(opts.locked ? [] : [{ id: "duplicate", label: t("editor.block.duplicate"), icon: <Copy size={16} />, onSelect: () => duplicateBlock(ed, index) }]),
+    ...(opts.saveGlobal ? [{ id: "global", label: t("editor.global.save"), icon: <Box size={16} />, onSelect: opts.saveGlobal }] : []),
     del,
   ];
 }

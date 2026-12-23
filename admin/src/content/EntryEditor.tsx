@@ -28,9 +28,11 @@ import { useMovedToTrash } from "../trash/api";
 import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLive } from "./DeleteEntryDialog";
 import { DocHead } from "./DocHead";
 import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
-import type { BlockDef, Draft, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
+import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
 import { adoptIds, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
+import type { CanvasGlobals } from "./globals";
+import { GLOBAL_TYPE, useCreateGlobal, useGlobals } from "./globals";
 import styles from "./EntryEditor.module.css";
 import type { Base } from "./editorState";
 import { issueErrors, NEW_STATE, stateOf } from "./editorState";
@@ -134,6 +136,7 @@ interface EditorBodyProps {
 const NO_BLOCKS: Record<string, UnavailableDef> = {};
 const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
 const NO_STARTERS: StarterDef[] = [];
+const NO_PATTERNS: PatternDef[] = [];
 
 function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const { me, site, manifest, lang } = useShell();
@@ -145,6 +148,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // Labels of the locked block types (another theme's, or not rendered by this theme) for the error lists.
   const locked = useMemo(() => ({ ...unavailable, ...unsupported }), [unavailable, unsupported]);
   const starters = (collection.starters ?? NO_STARTERS) as StarterDef[];
+  const patterns = (collection.patterns ?? NO_PATTERNS) as PatternDef[];
   // A type without a draft preview (manifest preview false) has no Split, Preview or preview link; one without blocks
   // (hasBlocks false: terms, authors) no block canvas, and its saves send no blocks. A manifest from before these
   // flags has both.
@@ -208,6 +212,25 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const taxonomy = collection.kind === "taxonomy";
   const listPath = listPathOf(type, collection);
   const termTree = useVocabularyTree(site.id, vocabOf(type), entry?.locale ?? "", "", taxonomy && !isNew);
+  // The site's global blocks, when this type can place one: the Patterns tab, reference cards, Save as global block
+  // (on the default language only: a new global block starts there).
+  const placesGlobals = useMemo(() => Object.values(defs).some((d) => d.kind === "global"), [defs]);
+  const pageLocale = entry?.locale || manifest.site.defaultLocale;
+  const globalsList = useGlobals(site.id, pageLocale, placesGlobals);
+  const createGlobal = useCreateGlobal(site.id);
+  const globalColl = manifest.collections[GLOBAL_TYPE];
+  const mayCreateGlobal = !!globalColl?.perms.create && !!globalColl?.perms.publish && pageLocale === manifest.site.defaultLocale;
+  const mayEditGlobals = !!globalColl && (globalColl.perms.edit || globalColl.perms.editOwn);
+  const canvasGlobals = useMemo<CanvasGlobals | undefined>(() => {
+    if (!placesGlobals) return undefined;
+    const list = globalsList.data ?? [];
+    return {
+      list,
+      byDoc: globalsList.data ? new Map(list.map((g) => [g.doc, g])) : undefined,
+      save: mayCreateGlobal ? async (title, blocks) => (await createGlobal.mutateAsync({ title, blocks })).doc : undefined,
+      edit: mayEditGlobals ? (g) => navigate(`/c/${GLOBAL_TYPE}/${g.id}`) : undefined,
+    };
+  }, [placesGlobals, globalsList.data, mayCreateGlobal, mayEditGlobals, createGlobal, navigate]);
   const treeTerm = taxonomy && entry !== undefined && termTree.data?.vocabulary.tree === true;
   const subterms = treeTerm ? (termTree.data?.terms.find((x) => x.doc === entry?.docId)?.children ?? 0) : 0;
   const panelRef = useRef(panel);
@@ -636,7 +659,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       {unshown.length > 0 && <UnshownErrors ref={listed} pointers={unshown} errors={errors} blocks={draft.blocks} defs={defs} unavailable={locked} />}
       {hasBlocks && (
         <section aria-label={t("editor.blocks")}>
-          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} />
+          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} patterns={patterns} globals={canvasGlobals} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} />
         </section>
       )}
     </>

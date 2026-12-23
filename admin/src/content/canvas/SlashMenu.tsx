@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId } from "react";
 import { t } from "../../i18n/t";
+import { Segmented } from "../../ui";
 import { blockIcon } from "./blockIcons";
 import styles from "./canvas.module.css";
 
@@ -21,6 +22,26 @@ export interface SlashSection {
   // Undefined while filtering: one list without captions.
   caption?: "recent" | SlashGroup;
   items: SlashItem[];
+}
+
+// The menu's tabs: blocks, or patterns (the theme's patterns and the site's global blocks).
+export type SlashTab = "blocks" | "patterns";
+
+// One row of the Patterns tab: a theme pattern (copied in) or a global block (placed by reference).
+export interface PatternRow {
+  key: string;
+  label: string;
+  // The sub line: the pattern's description or its blocks summed up; for a global block also its uses.
+  sub: string;
+  global: boolean;
+}
+
+// The Patterns tab's rows matching query: labels that start with it first, then those that contain it.
+export function patternRows(rows: PatternRow[], query: string): PatternRow[] {
+  const q = query.toLowerCase();
+  if (q === "") return rows;
+  const starts = rows.filter((r) => r.label.toLowerCase().startsWith(q));
+  return [...starts, ...rows.filter((r) => !starts.includes(r) && r.label.toLowerCase().includes(q))];
 }
 
 // One entry of the menu: a list block has one per style.
@@ -73,13 +94,19 @@ export interface SlashMenuProps {
   onHover: (index: number) => void;
   // "Keep as text" when nothing matches: the same as Escape.
   onKeep: () => void;
+  // With a Patterns tab: the tab shown, its rows (already filtered) and the switch; undefined: Blocks only.
+  tabs?: { tab: SlashTab; rows: PatternRow[]; onTab: (tab: SlashTab) => void; onPickRow: (row: PatternRow) => void };
 }
+
+// The bars of a pattern row's preview (v36 E02 .pat .pv).
+const BARS = ["80%", "100%", "60%"];
 
 // The "/" menu: groups with captions, icons, matched letters in bold, the Markdown shortcut or ↵ on the right;
 // arrows move, Enter inserts, Escape closes. Keys are handled by the canvas, so focus stays in the text.
-export function SlashMenu({ sections, query, active, top, left, onPick, onHover, onKeep }: SlashMenuProps) {
+export function SlashMenu({ sections, query, active, top, left, onPick, onHover, onKeep, tabs }: SlashMenuProps) {
   const id = useId();
-  const total = sections.reduce((n, s) => n + s.items.length, 0);
+  const patterns = tabs?.tab === "patterns";
+  const total = patterns ? tabs!.rows.length : sections.reduce((n, s) => n + s.items.length, 0);
   // The list scrolls inside the menu; arrows keep the active row in view.
   useEffect(() => {
     document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: "nearest" });
@@ -110,9 +137,65 @@ export function SlashMenu({ sections, query, active, top, left, onPick, onHover,
       </li>
     );
   };
+  const row = (r: PatternRow, i: number) => {
+    const on = i === active;
+    return (
+      <li
+        key={r.key}
+        id={`${id}-${i}`}
+        role="option"
+        aria-selected={on}
+        className={`${styles.pat} ${on ? styles.slashActive : ""}`}
+        onMouseEnter={() => onHover(i)}
+        onClick={() => tabs!.onPickRow(r)}
+      >
+        <span className={styles.patPreview} aria-hidden="true">
+          {BARS.map((w) => (
+            <i key={w} style={{ width: w }} />
+          ))}
+        </span>
+        <span className={styles.patText}>
+          <span className={styles.patName}>
+            {matchParts(r.label, query).map((p, n) => (p.hit ? <b key={n}>{p.text}</b> : <Fragment key={n}>{p.text}</Fragment>))}
+            {r.global && <span className={styles.patChip}>{t("editor.patterns.global")}</span>}
+          </span>
+          <span className={styles.patSub}>{r.sub}</span>
+        </span>
+        {on && (
+          <kbd className={styles.slashHint} aria-hidden="true">
+            ↵
+          </kbd>
+        )}
+      </li>
+    );
+  };
   return (
     <div className={styles.slash} style={{ top, left }} onMouseDown={(e) => e.preventDefault()}>
-      {total === 0 ? (
+      {tabs && (
+        <div className={styles.slashTabs}>
+          <Segmented
+            label={t("editor.patterns.tabs")}
+            value={tabs.tab}
+            onChange={(v) => tabs.onTab(v as SlashTab)}
+            options={[
+              { value: "blocks", label: t("editor.patterns.blocks") },
+              { value: "patterns", label: t("editor.patterns.patterns") },
+            ]}
+          />
+          <kbd className={styles.slashHint} aria-hidden="true">
+            /
+          </kbd>
+        </div>
+      )}
+      {patterns ? (
+        total === 0 ? (
+          <p className={styles.slashEmpty}>{query === "" ? t("editor.patterns.none") : t("editor.patterns.noneFor", { query })}</p>
+        ) : (
+          <ul role="listbox" aria-label={t("editor.patterns.label")} className={`${styles.slashList} ${styles.slashScroll}`}>
+            {tabs!.rows.map(row)}
+          </ul>
+        )
+      ) : total === 0 ? (
         <>
           <p className={styles.slashEmpty}>{t("editor.slash.none", { query })}</p>
           <button type="button" className={styles.slashKeep} onClick={onKeep}>

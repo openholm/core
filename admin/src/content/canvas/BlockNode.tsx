@@ -11,12 +11,15 @@ import { MediaLine, isMediaValue } from "../../media/MediaField";
 import { BlockNameContext, PendingUploadContext } from "../../media/scope";
 import { BlockCard } from "../BlockCard";
 import type { BlockDef, UnavailableDef, UnsupportedDef } from "../draft";
+import type { CanvasGlobals } from "../globals";
 import styles from "./canvas.module.css";
 import { blockIcon } from "./blockIcons";
 import { blockMenuItems } from "./blockMenu";
 import { cardSummary } from "./cardSummary";
 import { fieldRows } from "./fieldRows";
+import { GlobalCard } from "./GlobalCard";
 import { mediaSlot } from "./mediaDrop";
+import { starterNodes } from "./Starters";
 import { UnavailableBlock } from "./UnavailableBlock";
 
 // What the node views need from the editor screen; they render inside the canvas, under this provider.
@@ -40,9 +43,13 @@ export interface CanvasCtx {
   // The field of a card to focus (a click in the preview), until the card has done it.
   focus: { id: string; field: string } | null;
   focused: () => void;
+  // The site's global blocks, for the cards of references; undefined: none known.
+  globals?: CanvasGlobals;
+  // "Save as global block" for the block at index; undefined where it is not offered.
+  saveGlobalAt: (index: number) => (() => void) | undefined;
 }
 
-export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {} });
+export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {}, saveGlobalAt: () => undefined });
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -103,12 +110,24 @@ function summaryOf(def: BlockDef, data: unknown): ReactNode {
 
 // The card's ⋯ menu: the block menu's items; each finds the block's place when chosen, since a node view is not
 // redrawn when blocks above it move.
-function cardMenu(props: NodeViewProps, locked: boolean): MenuItem[] {
-  const opts = { locked, otherTheme: false };
-  return blockMenuItems(props.editor, indexOf(props), opts).map((item) => ({
+function cardMenu(props: NodeViewProps, locked: boolean, ctx: CanvasCtx): MenuItem[] {
+  const opts = (index: number) => ({ locked, otherTheme: false, saveGlobal: ctx.saveGlobalAt(index) });
+  return blockMenuItems(props.editor, indexOf(props), opts(indexOf(props))).map((item) => ({
     ...item,
-    onSelect: () => blockMenuItems(props.editor, indexOf(props), opts).find((it) => it.id === item.id)?.onSelect(),
+    onSelect: () => blockMenuItems(props.editor, indexOf(props), opts(indexOf(props))).find((it) => it.id === item.id)?.onSelect(),
   }));
+}
+
+// Detach: the reference gives way to copies of blocks (fresh ids, types the site does not offer left out), one undo step.
+function detach({ editor, node, getPos }: NodeViewProps, defs: Record<string, BlockDef>, blocks: unknown[]) {
+  const at = getPos();
+  if (typeof at !== "number") return;
+  const nodes = starterNodes({ id: "", label: "", blocks }, defs).map((n) => editor.schema.nodeFromJSON(n));
+  const { state, view } = editor;
+  const end = at + node.nodeSize;
+  const tr = nodes.length > 0 ? state.tr.replaceWith(at, end, nodes) : state.tr.replaceWith(at, end, state.schema.nodes["paragraph"]!.create());
+  view.dispatch(tr.scrollIntoView());
+  view.focus();
 }
 
 // A structured block inside the text, drawn by BlockCard: click or Enter opens its schema form.
@@ -127,6 +146,33 @@ export function CardView(props: NodeViewProps) {
     return (
       <NodeViewWrapper as="section" aria-label={locked.label} className={styles.cardWrap}>
         <UnavailableBlock label={locked.label} note={locked.note} selected={selected} readOnly={ctx.readOnly} onDelete={() => removeNode(props)} />
+      </NodeViewWrapper>
+    );
+  }
+  if (def?.kind === "global") {
+    const doc = typeof data === "object" && data !== null ? (data as { doc?: unknown }).doc : undefined;
+    const g = typeof doc === "string" ? ctx.globals?.byDoc?.get(doc) : undefined;
+    if (ctx.globals?.byDoc && !g) {
+      return (
+        <NodeViewWrapper as="section" aria-label={def.label} className={styles.cardWrap}>
+          <UnavailableBlock label={def.label} note={t("editor.global.notFound")} selected={selected} readOnly={ctx.readOnly} onDelete={() => removeNode(props)} />
+        </NodeViewWrapper>
+      );
+    }
+    const edit = ctx.globals?.edit;
+    return (
+      <NodeViewWrapper as="section" aria-label={g?.title ?? def.label} className={styles.cardWrap}>
+        <GlobalCard
+          global={g}
+          label={def.label}
+          defs={ctx.defs}
+          selected={selected}
+          readOnly={ctx.readOnly}
+          note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
+          menu={ctx.readOnly ? undefined : cardMenu(props, true, ctx)}
+          onEdit={g && edit ? () => edit(g) : undefined}
+          onDetach={g ? () => detach(props, ctx.defs, g.blocks) : undefined}
+        />
       </NodeViewWrapper>
     );
   }
@@ -150,7 +196,7 @@ export function CardView(props: NodeViewProps) {
         selected={selected}
         note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
         readOnly={ctx.readOnly}
-        menu={ctx.readOnly ? undefined : cardMenu(props, def === undefined)}
+        menu={ctx.readOnly ? undefined : cardMenu(props, def === undefined, ctx)}
         onChange={(v) => updateAttributes({ data: v })}
         focus={ctx.focus !== null && ctx.focus.id === id ? ctx.focus.field : undefined}
         onFocused={ctx.focused}

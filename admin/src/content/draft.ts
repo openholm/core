@@ -19,6 +19,8 @@ export interface BlockDef {
   // The block type's icon (one of the core's BlockIcons) and "/" menu group; absent: the generic icon, Sections.
   icon?: string;
   group?: "text" | "media" | "sections";
+  // "global": the block places a global block (data {doc}); it is not in the "/" menu's Blocks list.
+  kind?: "global";
 }
 
 // A block type of a theme the site no longer uses (the manifest's unavailableBlocks): kept, shown locked.
@@ -31,6 +33,17 @@ export interface UnavailableDef {
 // A module block type the site's theme does not render (the manifest's unsupportedBlocks): kept, shown locked.
 export interface UnsupportedDef {
   label: string;
+}
+
+// A block pattern of the site's theme (the manifest's patterns): blocks without ids inserted, as copies, at the cursor.
+export interface PatternDef {
+  id: string;
+  // An admin string key, or the text itself.
+  label: string;
+  // The menu's sub line, a string key or the text; empty: the blocks summed up.
+  description: string;
+  // [{type, data}]
+  blocks: unknown[];
 }
 
 // A page starter of the site's theme (the manifest's starters): blocks without ids an empty page can start from.

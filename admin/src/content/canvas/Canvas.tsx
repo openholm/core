@@ -9,10 +9,12 @@ import { newValueFor } from "../../forms/fields";
 import { LinkDialog } from "../../forms/inline/InlineEditor";
 import type { DocRef, FileRef } from "../../forms/inline/spans";
 import type { FieldErrors, Schema } from "../../forms/SchemaForm";
-import { t } from "../../i18n/t";
+import { t, tOr } from "../../i18n/t";
 import { Menu } from "../../ui";
 import type { DraggedMedia } from "../../media/drag";
-import type { BlockDef, StarterDef, UnavailableDef, UnsupportedDef } from "../draft";
+import type { BlockDef, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "../draft";
+import type { CanvasGlobals } from "../globals";
+import { patternSummary } from "../globals";
 import { blockId, blockIndexOf, blockType } from "../draft";
 import { blockMenuItems, deleteBlock, moveBlock, posOf } from "./blockMenu";
 import { CanvasContext } from "./BlockNode";
@@ -23,9 +25,12 @@ import { FileLinkPicker } from "./FileLinkPicker";
 import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
 import { recentBlocks, rememberBlock } from "./recentBlocks";
-import { SlashMenu, slashKey, slashSections } from "./SlashMenu";
+import { cardSummary } from "./cardSummary";
+import { usedOn } from "./GlobalCard";
+import { SaveGlobalDialog } from "./SaveGlobalDialog";
+import { SlashMenu, patternRows, slashKey, slashSections } from "./SlashMenu";
 import { EmptyHint, starterNodes } from "./Starters";
-import type { SlashItem } from "./SlashMenu";
+import type { PatternRow, SlashItem, SlashTab } from "./SlashMenu";
 import { clampLeft, lineBox, toolbarTop } from "./place";
 import { Toolbar } from "./Toolbar";
 import styles from "./canvas.module.css";
@@ -57,6 +62,10 @@ export interface CanvasProps {
   unsupported?: Record<string, UnsupportedDef>;
   // The site theme's page starters for this content type: offered on an empty page.
   starters?: StarterDef[];
+  // The site theme's block patterns this content type can hold: the "/" menu's Patterns tab, inserted as copies.
+  patterns?: PatternDef[];
+  // The site's global blocks (the Patterns tab, reference cards, Save as global block); undefined: none.
+  globals?: CanvasGlobals;
   // Keyed by pointer into the entry (/blocks/2/data/title).
   errors: FieldErrors;
   readOnly: boolean;
@@ -119,6 +128,12 @@ function isOtherTheme(node: PMNode, defs: Record<string, BlockDef>, locked: Lock
 const NONE: Record<string, UnavailableDef> = {};
 const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
 const NO_STARTERS: StarterDef[] = [];
+const NO_PATTERNS: PatternDef[] = [];
+
+// The reference block type of a collection: the block of kind global, if it offers one.
+function globalTypeOf(defs: Record<string, BlockDef>): string | undefined {
+  return Object.keys(defs).find((type) => defs[type]!.kind === "global");
+}
 
 // True when the document holds no block: nothing, or only the empty paragraphs the caret waits in.
 function isBlank(doc: PMNode): boolean {
@@ -154,7 +169,7 @@ function slashAt(editor: Editor): Slash | null {
 }
 
 // One TipTap document for the whole entry body: one top-level node per block.
-export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, errors, readOnly, onChange, onBlock, marked = null, site, rows, ref }: CanvasProps) {
+export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, patterns = NO_PATTERNS, globals, errors, readOnly, onChange, onBlock, marked = null, site, rows, ref }: CanvasProps) {
   const lockedTypes: Locked = useMemo(() => ({ ...unavailable, ...unsupported }), [unavailable, unsupported]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -174,6 +189,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const keyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   // True while the menu is open on a paragraph "+" or Insert above put in: Escape takes it away while it is only "/".
   const stray = useRef(false);
+  // "Save as global block" for the block at index (CanvasCtx.saveGlobalAt), set on every render.
+  const saveGlobalAtRef = useRef<(index: number) => (() => void) | undefined>(() => undefined);
   const wrap = useRef<HTMLDivElement>(null);
   // Media drops (useMediaDrop); read on every event so they see the current editor.
   const dropRef = useRef<ReturnType<typeof useMediaDrop>["handleDOMEvents"] | null>(null);
@@ -337,6 +354,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const items: SlashItem[] = useMemo(
     () =>
       Object.entries(defs).flatMap(([type, def]): SlashItem[] => {
+        // The reference to a global block comes from the Patterns tab.
+        if (def.kind === "global") return [];
         const kind = textKindOf(type, defs);
         // The list block has an entry for each style.
         // A text block without a declared group stays with the text.
@@ -353,15 +372,35 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     [defs],
   );
   const slash = ui?.slash && ui.slash.from !== dismissed ? ui.slash : null;
+  const [tab, setTab] = useState<SlashTab>("blocks");
+  const [saving, setSaving] = useState<{ from: number; to: number; name: string } | null>(null);
+  const globalType = globalTypeOf(defs);
+  // The Patterns tab: the site's global blocks (when the type can place one), then the theme's patterns.
+  const allRows: PatternRow[] = useMemo(() => {
+    const out: PatternRow[] = [];
+    if (globalType !== undefined) {
+      for (const g of globals?.list ?? []) {
+        out.push({ key: `global:${g.doc}`, label: g.title, sub: [patternSummary(g.blocks, defs), usedOn(g.uses)].filter(Boolean).join(" · "), global: true });
+      }
+    }
+    for (const p of patterns) {
+      out.push({ key: `pattern:${p.id}`, label: tOr(p.label, p.label), sub: p.description ? tOr(p.description, p.description) : patternSummary(p.blocks, defs), global: false });
+    }
+    return out;
+  }, [globalType, globals?.list, patterns, defs]);
+  const hasPatterns = allRows.length > 0;
+  const shownTab: SlashTab = hasPatterns ? tab : "blocks";
   // A pick is remembered for the next time the menu opens.
   const recent = slash && site !== undefined ? recentBlocks(site) : [];
   const sections = slash ? slashSections(items, slash.query, recent) : [];
-  const shown = sections.flatMap((s) => s.items);
+  const rowsShown = slash && shownTab === "patterns" ? patternRows(allRows, slash.query) : [];
+  const shown: (SlashItem | PatternRow)[] = shownTab === "patterns" ? rowsShown : sections.flatMap((s) => s.items);
   const query = slash?.query;
-  useEffect(() => setActive(0), [query]);
+  useEffect(() => setActive(0), [query, shownTab]);
   useEffect(() => {
     if (!ui?.slash) {
       setDismissed(null);
+      setTab("blocks");
       stray.current = false;
     }
   }, [ui?.slash]);
@@ -369,12 +408,89 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const pendingOf = media.pendingOf;
   const rowLimit = rows?.limit;
   const ctx: CanvasCtx = useMemo(
-    () => ({ defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus, focused }),
-    [defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rowLimit, focus, focused],
+    () => ({ defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus, focused, globals, saveGlobalAt: (index: number) => saveGlobalAtRef.current(index) }),
+    [defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rowLimit, focus, focused, globals],
   );
 
   if (!editor || !ui) return null;
   const ed = editor;
+
+  // The blocks "Save as global block" takes for the block at index: those the selection covers when it covers this one
+  // and another, else this one alone; undefined when one of them cannot go into a global block (a locked block, a
+  // reference) or there is no saving here.
+  function saveRange(index: number): { from: number; to: number } | undefined {
+    if (readOnly || !globals?.save) return undefined;
+    const { doc, selection } = ed.state;
+    const a = doc.resolve(selection.from).index(0);
+    const b = Math.max(a, doc.resolve(Math.max(selection.from, selection.to - 1)).index(0));
+    const [from, to] = index >= a && index <= b && b > a ? [a, b] : [index, index];
+    for (let i = from; i <= to; i++) {
+      const n = doc.child(i);
+      if (n.type.name !== "openholmBlock") continue;
+      const type = n.attrs["type"];
+      if (n.attrs["raw"] !== null || typeof type !== "string" || !Object.hasOwn(defs, type) || defs[type]!.kind === "global") return undefined;
+    }
+    return { from, to };
+  }
+
+  // The name a new global block starts with: the first block's summary, else its label.
+  function nameOf(index: number): string {
+    const n = ed.state.doc.child(index);
+    const type = typeOfNode(n);
+    const def = type !== undefined && Object.hasOwn(defs, type) ? defs[type] : undefined;
+    const text = n.type.name === "openholmBlock" ? (def ? cardSummary(def.schema, n.attrs["data"]) : "") : n.textContent;
+    return (text.trim() || def?.label || "").slice(0, 200);
+  }
+
+  saveGlobalAtRef.current = (index) => {
+    const range = saveRange(index);
+    return range ? () => setSaving({ ...range, name: nameOf(range.from) }) : undefined;
+  };
+
+  // Saves the blocks from..to as a global block, then puts one reference in their place (one undo step).
+  async function saveGlobal(from: number, to: number, name: string) {
+    const { doc } = ed.state;
+    const nodes: PMNode[] = [];
+    for (let i = from; i <= to; i++) nodes.push(doc.child(i));
+    const blocks = docToBlocks({ type: "doc", content: nodes.map((n) => n.toJSON()) });
+    const docId = await globals!.save!(name, blocks);
+    const cur = ed.state.doc;
+    if (to >= cur.childCount) return;
+    const start = posOf(cur, from);
+    const end = posOf(cur, to) + cur.child(to).nodeSize;
+    const card = ed.schema.nodes["openholmBlock"]!.create({ id: newBlockId(), type: globalType ?? "global", data: { doc: docId } });
+    ed.view.dispatch(ed.state.tr.replaceWith(start, end, card).scrollIntoView());
+    setSaving(null);
+  }
+
+  // Puts nodes in place of "/query": in the paragraph's place when it is empty, below it otherwise, in one transaction.
+  function place(nodes: PMNode[]) {
+    if (!slash || nodes.length === 0) return;
+    let tr = ed.state.tr.delete(slash.from, slash.to);
+    const $p = tr.doc.resolve(slash.from);
+    const start = $p.before(1);
+    const end = start + $p.parent.nodeSize;
+    const empty = $p.parent.content.size === 0;
+    const at = empty ? start : end;
+    tr = empty ? tr.replaceWith(start, end, nodes) : tr.insert(end, nodes);
+    const size = nodes.reduce((n, node) => n + node.nodeSize, 0);
+    // Text can go on right after a card at the end.
+    if (at + size === tr.doc.content.size && nodes[nodes.length - 1]!.type.name === "openholmBlock") tr = tr.insert(tr.doc.content.size, ed.schema.nodes["paragraph"]!.create());
+    tr = tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(at + size, tr.doc.content.size)), -1));
+    ed.view.dispatch(tr.scrollIntoView());
+    ed.view.focus();
+  }
+
+  // A Patterns row picked: a theme pattern goes in as copies with fresh ids, a global block as one reference.
+  function pickRow(row: PatternRow) {
+    if (row.global) {
+      const doc = row.key.slice("global:".length);
+      place([ed.schema.nodes["openholmBlock"]!.create({ id: newBlockId(), type: globalType ?? "global", data: { doc } })]);
+      return;
+    }
+    const p = patterns.find((x) => `pattern:${x.id}` === row.key);
+    if (p) place(starterNodes({ id: p.id, label: p.label, blocks: p.blocks }, defs).map((n) => ed.schema.nodeFromJSON(n)));
+  }
 
   // Click under the last block: a paragraph to type into.
   function addTail(e: MouseEvent) {
@@ -477,7 +593,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         case "Tab": {
           const item = shown[Math.min(active, n - 1)];
           if (!item) return false;
-          pick(item);
+          if (shownTab === "patterns") pickRow(item as PatternRow);
+          else pick(item as SlashItem);
           return true;
         }
         case "Escape":
@@ -616,7 +733,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
                 onDragStart: (e) => onDragStart(e, current),
                 onDragEnd,
               }}
-              items={blockMenuItems(ed, current, { locked, otherTheme })}
+              items={blockMenuItems(ed, current, { locked, otherTheme, saveGlobal: otherTheme ? undefined : saveGlobalAtRef.current(current) })}
             />
           </div>
         )}
@@ -660,6 +777,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
             onPick={pick}
             onHover={setActive}
             onKeep={closeSlash}
+            tabs={hasPatterns ? { tab: shownTab, rows: rowsShown, onTab: setTab, onPickRow: pickRow } : undefined}
           />
         )}
         {!readOnly && ui.text && !linkOpen && !docrefOpen && !fileOpen && (
@@ -685,6 +803,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
           />
         )}
       </div>
+      {saving && <SaveGlobalDialog name={saving.name} onClose={() => setSaving(null)} onSave={(name) => saveGlobal(saving.from, saving.to, name)} />}
       <LinkDialog
         open={linkOpen}
         initial={linkHref}
