@@ -33,10 +33,12 @@ const (
 	MediaDeleted    = "media.deleted"
 	MenusChanged    = "menus.changed"
 	SettingsChanged = "settings.changed"
-	ThemeSwitched   = "theme.switched"
-	SiteChanged     = "site.changed"
-	ModuleEnabled   = "module.enabled"
-	ModuleDisabled  = "module.disabled"
+	// StringsChanged: the site's overrides of public texts changed (texts.Store.Put).
+	StringsChanged = "strings.changed"
+	ThemeSwitched  = "theme.switched"
+	SiteChanged    = "site.changed"
+	ModuleEnabled  = "module.enabled"
+	ModuleDisabled = "module.disabled"
 	// CacheDrop asks the render cache to drop the pages tagged with Tag (rendercache.Tag): a module
 	// publishes it when data its pages show changed outside the content store. One tag per event.
 	CacheDrop = "cache.drop"
