@@ -1536,3 +1536,11 @@ func TestEntriesListQ(t *testing.T) {
 		t.Errorf("matching = %+v, want 1 and 2", got)
 	}
 }
+
+// Outside an API call there is nobody to show the entries to: every use is restricted.
+func TestDocUsesWithoutCall(t *testing.T) {
+	out := DocUses(context.Background(), []module.DocUse{{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en", Title: "Home", Live: true}})
+	if len(out) != 1 || !out[0].Restricted || out[0].Title != "" || out[0].ID != "" || !out[0].Live || out[0].Locale != "en" {
+		t.Errorf("uses = %+v, want one restricted", out)
+	}
+}

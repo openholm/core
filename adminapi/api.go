@@ -373,6 +373,7 @@ type request struct {
 	cookie    string            // the session secret of a browser call
 	token     *auth.AccessToken // the access token of a bearer call
 	authz     auth.Authorizer   // what Can asks
+	deps      *Deps             // the API's dependencies, for module helpers (DocUses)
 	ip, ua    string
 }
 
@@ -516,7 +517,7 @@ func guard(api huma.API, d Deps) func(huma.Context, func(huma.Context)) {
 			huma.WriteErr(api, ctx, status, msg, codeErr(code))
 		}
 
-		req := &request{ip: clientIP(lastHeader(ctx, "X-Forwarded-For"), ctx.RemoteAddr()), ua: truncate(ctx.Header("User-Agent"), 256), authz: d.Authz}
+		req := &request{ip: clientIP(lastHeader(ctx, "X-Forwarded-For"), ctx.RemoteAddr()), ua: truncate(ctx.Header("User-Agent"), 256), authz: d.Authz, deps: &d}
 		if h := ctx.Header("Authorization"); h != "" {
 			// A token call ignores the cookie and needs no X-Openholm: a browser never sends a bearer on its own.
 			if status, code, msg := bearer(ctx.Context(), d, req, h, a.Token); status != 0 {

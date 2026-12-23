@@ -366,5 +366,5 @@ type MenuItem struct {
 }
 
 // ItemIcons are the names of the icons a panel item may show (the admin draws lucide FileText, Newspaper, Package,
-// FolderTree, Tag, UserRound).
-var ItemIcons = []string{"file", "newspaper", "package", "folder-tree", "tag", "user"}
+// FolderTree, Tag, UserRound, Box).
+var ItemIcons = []string{"file", "newspaper", "package", "folder-tree", "tag", "user", "box"}

@@ -134,7 +134,7 @@ type ManifestItem struct {
 	Route string `json:"route"`
 	// Group places the item in a group of its section's panel.
 	Group string         `json:"group,omitempty" doc:"The group of the section's panel the item shows in (content only: types, workflow, footer or one of the section's groups); absent in the other sections"`
-	Icon  string         `json:"icon,omitempty" enum:"file,newspaper,package,folder-tree,tag,user" doc:"The item's panel icon; absent: the group's own"`
+	Icon  string         `json:"icon,omitempty" enum:"file,newspaper,package,folder-tree,tag,user,box" doc:"The item's panel icon; absent: the group's own"`
 	Badge *ManifestBadge `json:"badge,omitempty" doc:"A count that needs attention; absent when there is none"`
 }
 

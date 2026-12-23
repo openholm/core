@@ -1,4 +1,4 @@
-import { FileText, FolderTree, Newspaper, Package, Tag, UserRound } from "lucide-react";
+import { Box, FileText, FolderTree, Newspaper, Package, Tag, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -11,6 +11,7 @@ const icons: Record<string, LucideIcon> = {
   "folder-tree": FolderTree,
   tag: Tag,
   user: UserRound,
+  box: Box,
 };
 
 // itemIcon is the icon an item names, or undefined for none or an unknown name (the group's own icon shows then).

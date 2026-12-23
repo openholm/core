@@ -384,6 +384,21 @@ func (c collCall) docUseOuts(us []module.DocUse) []DocUseOut {
 	return out
 }
 
+// DocUses are uses as the caller of the API call in ctx may see them, for a module operation that lists the entries
+// using a document: an entry of a type the caller cannot open keeps only its type, language and draft/live marks.
+// Outside an API call every use is restricted.
+func DocUses(ctx context.Context, us []module.DocUse) []DocUseOut {
+	r := reqFrom(ctx)
+	if r.deps == nil {
+		out := make([]DocUseOut, len(us))
+		for i, u := range us {
+			out[i] = DocUseOut{Type: u.Type, Locale: u.Locale, Draft: u.Draft, Live: u.Live, Restricted: true}
+		}
+		return out
+	}
+	return collCall{ctx: ctx, d: *r.deps}.docUseOuts(us)
+}
+
 // pagesInfo puts the uses of an InUseError, as the caller may see them, into a problem's pages.
 type pagesInfo []DocUseOut
 
