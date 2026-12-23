@@ -627,7 +627,7 @@ func TestMCPMounted(t *testing.T) {
 // settingsToolNames are the core's tools behind the settings grant.
 var settingsToolNames = []string{"get_settings", "update_settings", "get_menu", "set_menu", "get_theme", "theme_impact",
 	"set_theme", "list_modules", "set_module", "list_hosts", "add_host", "set_primary_host", "list_languages",
-	"add_language", "update_language"}
+	"add_language", "update_language", "get_strings", "set_strings"}
 
 // settingsSession is an MCP session of the owner's token with the settings grant.
 func settingsSession(t *testing.T, e *adminEnv) *mcp.ClientSession {
@@ -835,5 +835,35 @@ func TestMCPListSitesURLMode(t *testing.T) {
 	}
 	if len(sites) != 2 || got["t.localhost"] != "unprefixed" || got["p.localhost"] != "prefixed" {
 		t.Errorf("list_sites url_mode = %v (%v)", got, sites)
+	}
+}
+
+// get_strings reads the site's texts; set_strings saves overrides of given keys and answers the new table; a refused
+// entry names its field.
+func TestMCPStringsRun(t *testing.T) {
+	e := newAdminEnv(t, mcpParts()...)
+	cs := settingsSession(t, e)
+	find := func(out adminapi.StringsOut, key string) adminapi.StringKeyOut {
+		for _, k := range out.Keys {
+			if k.Key == key {
+				return k
+			}
+		}
+		t.Fatalf("no %s in %+v", key, out.Keys)
+		return adminapi.StringKeyOut{}
+	}
+	got := callOK[adminapi.StringsOut](t, cs, "get_strings", map[string]any{"site": e.s.ID})
+	if k := find(got, "preview.bar.contact"); k.Source != "core" || k.Langs["en"].Override != nil {
+		t.Errorf("get_strings = %+v", k)
+	}
+	saved := callOK[adminapi.StringsOut](t, cs, "set_strings", map[string]any{"site": e.s.ID,
+		"strings": []map[string]any{{"locale": "en", "key": "preview.bar.contact", "text": "Questions: {contact}"}}})
+	if k := find(saved, "preview.bar.contact"); string(k.Langs["en"].Override) != `"Questions: {contact}"` {
+		t.Errorf("set_strings = %+v", k)
+	}
+	text, isErr := callTool(t, cs, "set_strings", map[string]any{"site": e.s.ID,
+		"strings": []map[string]any{{"locale": "en", "key": "no.such", "text": "x"}}})
+	if !isErr || !strings.HasPrefix(text, "invalid_strings: ") {
+		t.Errorf("unknown key = %v %q", isErr, text)
 	}
 }

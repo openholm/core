@@ -111,6 +111,10 @@ type Deps struct {
 	// (*NotNeededError) and a theme needing a module still off (*ModulesOffError); it announces the change (nil: no
 	// switch).
 	SwitchTheme func(ctx context.Context, siteID int64, theme string, enable []string, by int64) error
+	// StringsTable is the table of a site's public texts and their overrides; PutStrings saves overrides, refusing
+	// bad entries with a module.ValidationError whose pointers are inside the body ({"strings": [...]}) (nil: none).
+	StringsTable func(ctx context.Context, siteID int64) (StringsOut, error)
+	PutStrings   func(ctx context.Context, siteID int64, in []StringIn, by int64) error
 	// Jobs are the installation's background jobs for the jobs screen (nil: none).
 	Jobs Jobs
 	// Running gives the release this installation runs and since when, for the jobs screen (nil: unknown).
@@ -210,6 +214,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	registerMediaOps(api, d)
 	registerModulesOps(api, d)
 	registerThemeOps(api, d)
+	registerStringsOps(api, d)
 	registerJobsOps(api, d)
 	registerTokensOps(api, d)
 	for _, m := range d.ModuleOps {

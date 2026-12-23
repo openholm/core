@@ -147,7 +147,7 @@ func mustJSON(t *testing.T, v any) string {
 // settingsToolNames are the core tools behind the settings grant.
 var settingsToolNames = []string{"get_settings", "update_settings", "get_menu", "set_menu", "get_theme", "theme_impact",
 	"set_theme", "list_modules", "set_module", "list_hosts", "add_host", "set_primary_host", "list_languages",
-	"add_language", "update_language"}
+	"add_language", "update_language", "get_strings", "set_strings"}
 
 func TestSettingsToolsListedOnlyWithGrant(t *testing.T) {
 	h := &handler{}

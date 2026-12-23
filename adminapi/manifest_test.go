@@ -606,3 +606,31 @@ func TestManifestBlockIconGroup(t *testing.T) {
 		t.Errorf("x has group: %s", blocks["x"])
 	}
 }
+
+// Theme texts sits in Site look after Theme, for themes.manage only.
+func TestManifestTextsItem(t *testing.T) {
+	s := newGrantEnv(t)
+	items := func(c *http.Cookie) []string {
+		t.Helper()
+		rec := s.do("GET", fmt.Sprintf("/sites/%d/manifest", s.s1.ID), nil, withCookie(c))
+		if rec.Code != 200 {
+			t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+		}
+		var m manifestOut
+		decode(t, rec, &m)
+		var out []string
+		for _, sec := range m.Sections {
+			for _, i := range sec.Items {
+				out = append(out, i.ID+"="+i.Route)
+			}
+		}
+		return out
+	}
+	got := strings.Join(items(s.owner), ",")
+	if !strings.Contains(got, "theme=/settings/theme,texts=/settings/texts,") {
+		t.Errorf("owner items = %s, want texts right after theme", got)
+	}
+	if got := strings.Join(items(s.editor), ","); strings.Contains(got, "texts=") {
+		t.Errorf("editor items = %s, want no texts", got)
+	}
+}

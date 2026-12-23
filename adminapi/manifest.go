@@ -54,6 +54,7 @@ var coreMenu = []module.MenuItem{
 	{Section: module.SectionSiteGeneral, ID: "languages", Label: "Languages", Route: "/settings/languages", Perm: settings.PermSettings, Order: 30},
 	{Section: module.SectionSiteGeneral, ID: "domain", Label: "Domain", Route: "/settings/domain", Owner: true, Order: 40},
 	{Section: module.SectionSiteLook, ID: "theme", Label: "Theme", Route: "/settings/theme", Perm: PermThemes, Order: 10},
+	{Section: module.SectionSiteLook, ID: "texts", Label: "Theme texts", Route: "/settings/texts", Perm: PermThemes, Order: 12},
 	{Section: module.SectionSiteLook, ID: "modules", Label: "Modules", Route: "/settings/modules", Perm: PermModules, Order: 20},
 	{Section: module.SectionSiteAccess, ID: "people", Label: "People", Route: "/settings/people", Perm: "users.manage", Order: 10},
 	{Section: module.SectionWorkspace, ID: "sites", Label: "Sites", Route: "/settings/sites", Order: 10},

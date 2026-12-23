@@ -1,6 +1,15 @@
 package adminapi
 
-import "encoding/json"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"openholm.com/core/module"
+)
 
 // StringsOut is the table of a site's public texts: every key of its theme, of the modules on for it and of the core,
 // and the keys it overrides, with what each language shows without an override.
@@ -33,4 +42,63 @@ type StringIn struct {
 	Locale string          `json:"locale"`
 	Key    string          `json:"key"`
 	Text   json.RawMessage `json:"text" doc:"A string, or an object of texts by CLDR plural category with other; \"\" or {} removes the override"`
+}
+
+type stringsOut struct{ Body StringsOut }
+
+type putStringsIn struct {
+	Site int64 `path:"site"`
+	Body struct {
+		Strings []StringIn `json:"strings" minItems:"1" maxItems:"500" doc:"The overrides to set or remove; the others stay"`
+	}
+}
+
+// registerStringsOps serves the site's overrides of public texts: themes.manage, and a token with the settings grant.
+func registerStringsOps(api huma.API, d Deps) {
+	access := Access{SitePerm: PermThemes, Token: TokenSettings}
+	tags := []string{"theme"}
+	const path = "/sites/{site}/strings"
+	unavailable := func() error { return problem(http.StatusNotFound, "not_found", "texts are not available") }
+
+	Register(api, access, huma.Operation{
+		OperationID: "strings-list", Method: http.MethodGet, Path: path, Tags: tags,
+		Summary: "The public texts of the site's theme, modules and core with what each language shows, and the site's overrides",
+	}, func(ctx context.Context, _ *siteParam) (*stringsOut, error) {
+		if d.StringsTable == nil {
+			return nil, unavailable()
+		}
+		st, _ := SiteFrom(ctx)
+		out, err := d.StringsTable(ctx, st.ID)
+		if err != nil {
+			return nil, fail(ctx, "strings", err)
+		}
+		return &stringsOut{Body: out}, nil
+	})
+
+	Register(api, access, huma.Operation{
+		OperationID: "strings-put", Method: http.MethodPut, Path: path, Tags: tags,
+		Summary: "Set or remove overrides of public texts; live at once, no drafts. Answers the new table",
+	}, func(ctx context.Context, in *putStringsIn) (*stringsOut, error) {
+		if d.StringsTable == nil || d.PutStrings == nil {
+			return nil, unavailable()
+		}
+		st, _ := SiteFrom(ctx)
+		u, _ := UserFrom(ctx)
+		if err := d.PutStrings(ctx, st.ID, in.Body.Strings, u.ID); err != nil {
+			var vv module.ValidationError
+			if errors.As(err, &vv) {
+				errs := make([]error, len(vv.Errors))
+				for i, f := range vv.Errors {
+					errs[i] = fieldErr(f.Pointer, f.Message)
+				}
+				return nil, problem(http.StatusUnprocessableEntity, "invalid_strings", "the texts are not valid", errs...)
+			}
+			return nil, fail(ctx, "strings", err)
+		}
+		out, err := d.StringsTable(ctx, st.ID)
+		if err != nil {
+			return nil, fail(ctx, "strings", err)
+		}
+		return &stringsOut{Body: out}, nil
+	})
 }

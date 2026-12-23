@@ -295,6 +295,29 @@ var coreTools = []tool{
 		settings: true, run: passthrough("menus-put"),
 	},
 	{
+		name: "get_strings",
+		desc: "Read the public texts of a site: every interface text of its theme, of its modules that are on and of the " +
+			"core (button labels, headings, form messages), by key, with what each of the site's languages shows without " +
+			"an override, where that comes from, whether the language has its own text (missing) and the site's own " +
+			"override. Keys only an override still has are listed as unused. Read it before set_strings.",
+		input: object([]string{"site"}, siteArg), settings: true, run: passthrough("strings-list"),
+	},
+	{
+		name: "set_strings",
+		desc: "Set or remove the site's overrides of public texts; they go live at once, with no drafts and no undo " +
+			"history. Only the entries you send change. An empty text (\"\") removes the override, so the theme's or " +
+			"module's text shows again. Keep placeholders such as {{.Count}} and {contact} as they are. A key marked plural " +
+			"takes an object of CLDR plural forms that includes other, like {\"one\": \"{{.Count}} file\", \"other\": " +
+			"\"{{.Count}} files\"}. Answers the new table, as get_strings.",
+		input: object([]string{"site", "strings"}, siteArg,
+			`"strings": {"type": "array", "description": "The overrides to set or remove", "items": {"type": "object", `+
+				`"required": ["locale", "key", "text"], "properties": {`+
+				`"locale": {"type": "string", "description": "A language code of the site, like en"}, `+
+				`"key": {"type": "string", "description": "A key from get_strings"}, `+
+				`"text": {"description": "A string, or an object of plural forms for a plural key; \"\" removes the override"}}}}`),
+		settings: true, run: passthrough("strings-put"),
+	},
+	{
 		name: "get_theme",
 		desc: "Read a site's theme: the active one, the compiled themes (with the modules each needs that are off on " +
 			"the site) and the site's languages. settings is the active theme's settings group: its id, JSON Schema and " +

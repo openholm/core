@@ -127,6 +127,8 @@ var tokenClasses = map[string]TokenUse{
 	"modules-put":            TokenSettings,
 	"theme-impact":           TokenSettings,
 	"theme-put":              TokenSettings,
+	"strings-list":           TokenSettings,
+	"strings-put":            TokenSettings,
 	"jobs-list":              TokenNever,
 	"job-runs":               TokenNever,
 	"job-run":                TokenNever,
@@ -248,6 +250,8 @@ func settingsCalls(id int64) []apiCall {
 		{"locales-add", "POST", s + "/locales", `{"code":"uk"}`},
 		{"locales-put", "PUT", s + "/locales/en", `{"hidden":false}`},
 		{"sites-url-mode", "PUT", s + "/url-mode", `{"urlMode":"unprefixed"}`},
+		{"strings-list", "GET", s + "/strings", ""},
+		{"strings-put", "PUT", s + "/strings", `{"strings":[{"locale":"en","key":"a.b","text":""}]}`},
 	}
 }
 
@@ -267,8 +271,8 @@ func TestSettingsOpsNeedGrant(t *testing.T) {
 	owner, _ := s.auth.UserByEmail(context.Background(), "owner@site.test")
 	plain, grant := s.bearerOf(owner, false), s.bearerOf(owner, true)
 	calls := settingsCalls(s.s1.ID)
-	if len(calls) != 14 {
-		t.Fatalf("%d calls, want 14", len(calls))
+	if len(calls) != 16 {
+		t.Fatalf("%d calls, want 16", len(calls))
 	}
 	for _, c := range calls {
 		t.Run(c.op, func(t *testing.T) {
