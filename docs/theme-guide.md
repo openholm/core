@@ -242,7 +242,9 @@ Saving drops the site's rendered pages.
 **Site content.** Theme strings are interface labels only; anything a site owner would
 change is a setting, a menu or content. A label such as "Menu", "Read more" or "Page not found" is a theme string
 (`i18n/<locale>.json`, read with `.T`). The owner's name, a link to one of the site's pages, the logo text or a
-contact address is not: a client cannot change a theme string without a developer.
+contact address is not. A site owner can override any `.T` text per language in the admin (Theme texts), but that is
+for wording, not for content: do not make an owner type a page link or a name into a label, and do not rely on the
+exact text of a label (its length, a word in it) in the layout.
 
 - Links the theme places (a header button, the links of the 404 page) are menu slots, declared in `theme.json`
   `menus` and filled by the owner in Menus. Menus give per-language labels, links to pages of the site (they survive

@@ -382,7 +382,7 @@ Methods of `module.View` (request-dependent helpers; `html/template` funcs canno
 | `.SiteName` | string | The site's name (same as `.Site.Name`). |
 | `.RequestPath` | string | The path of the request as the visitor sent it: unescaped, without the query, the language prefix included (`/uk/no such page` for `/uk/no%20such%20page?x=1`). For the 404 page; print it as any value (escaped), and cut it if the design needs a short one. |
 | `.Tagline` | string | The site's tagline in the request language (`.Locale`); when that one is empty, the default language's; empty when neither is set. |
-| `.T "key"` / `.T "key" 5` | string | A string of the theme's `i18n/<locale>.json` in the request language (`.Locale`), else a module's public string (below). With a count, a plural object picks the form by the language's CLDR rule (uk: `one` / `few` / `many` / `other`; en: `one` / `other`) and `{{.Count}}` becomes the number; without one it gives `other`. A key the language lacks falls back to the site's default language, then to the key itself; each fallback is logged once per language and key. Plain text (escaped like any value): no HTML in strings. Inside `range` use `$.T`. |
+| `.T "key"` / `.T "key" 5` | string | A string of the theme's `i18n/<locale>.json` in the request language (`.Locale`), else a module's public string (below). With a count, a plural object picks the form by the language's CLDR rule (uk: `one` / `few` / `many` / `other`; en: `one` / `other`) and `{{.Count}}` becomes the number; without one it gives `other`. A site override of the key (Theme texts in the admin) comes first in each language. A key the language lacks falls back to the site's default language, then to the key itself; each fallback is logged once per language and key. Plain text (escaped like any value): no HTML in strings. Inside `range` use `$.T`. |
 | `.Date .Time "YYYY-MM-DD HH:mm"` | string | A time in the site's time zone (`general.timeZone`, UTC until set). Tokens `YYYY MM DD HH mm ss`; other characters stay as written. Not Go reference-date layouts. |
 | `.Menu "slot"` | `[]module.MenuLink` | The site's menu of a slot the theme declares in `theme.json` (below), in the request language. Page items link to the page's live entry in that language and are left out (with their children) when it has none; link items keep their path or URL as typed: a path is never given a language prefix. Siblings come by weight, then label. An unknown slot gives an empty list and one warning per theme. Inside `range` use `$.Menu`. |
 | `.DateLong .Time` | string | A long date in the site's time zone and the request language: `15 November 2026` (en), `15 листопада 2026` (uk, genitive month). Any other language gets the English form. |
@@ -401,9 +401,15 @@ other shape, stops the theme from loading and names the file.
 
 Modules ship their own public strings with keys under their name (`forms.send`, `forms.required`), in `en` and often
 `uk`; their templates and blocks read them through `module.Text`. `.T` finds them too. The order for a key: the
-theme's `i18n/<locale>.json`, the modules' strings in that language, then both in the site's default language, then
-the key. To change a module's text, put the same key in the theme's file: `{"forms.send": "Написати нам"}`. The theme
-check does not ask a theme to define module keys it uses.
+site's override, the theme's `i18n/<locale>.json`, the modules' strings in that language, then the same three in the
+site's default language, then the key. To change a module's text for every site of the theme, put the same key in the
+theme's file: `{"forms.send": "Написати нам"}`. The theme check does not ask a theme to define module keys it uses.
+
+Site overrides: in the admin (Site look → Theme texts, permission `themes.manage`) or over MCP (`get_strings`,
+`set_strings`) a site owner replaces any text of the theme, of a module that is on or of the core, per language, and
+fills a language the files lack. Overrides belong to the site, not the theme: they stay after a theme upgrade or
+switch, and a key no file ships any more is listed as unused until removed. A plural key takes an override per CLDR
+form. They apply on public pages, in previews and on the error page; a save drops the site's rendered pages.
 
 Menus: `theme.json` declares the slots the theme renders, and the admin edits one menu per slot (Content → Menus,
 permission `menus.edit`; a page's editor also has "Show in menu"). Items of a slot the theme does not declare are kept
