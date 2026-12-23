@@ -24,7 +24,7 @@ type errorView struct {
 	SiteName string
 
 	theme         *theme.Theme
-	extra         theme.Strings
+	over, extra   theme.Strings // the site's overrides; the core's and modules' strings
 	defaultLocale string
 	site          site.Site // the request site, as the middleware loaded it: no database read here
 }
@@ -32,7 +32,7 @@ type errorView struct {
 // T is the theme's string for key in the request language, else a module's public string; same fallbacks as the
 // T of module.View.
 func (v errorView) T(key string, count ...int) string {
-	return v.theme.TWith(v.extra, v.Locale, v.defaultLocale, key, count...)
+	return v.theme.TLookup(v.over, v.extra, v.Locale, v.defaultLocale, key, count...)
 }
 
 // URL is the address of path (a page address within its language: "/", "/about") in locale, in the site's URL mode;
@@ -70,7 +70,7 @@ func (rd renderer) errorHTML(ctx context.Context) (page []byte, ok bool) {
 		return nil, false
 	}
 	rd.app.refreshAssets(t)
-	v := errorView{Locale: site.LocaleFrom(ctx), SiteName: s.Name, theme: t, extra: rd.app.publicStrings,
+	v := errorView{Locale: site.LocaleFrom(ctx), SiteName: s.Name, theme: t, over: rd.app.overrides(ctx, s.ID), extra: rd.app.publicStrings,
 		defaultLocale: s.DefaultLocale, site: s}
 	var buf bytes.Buffer
 	if err := t.Execute(&buf, "500", v); err != nil {

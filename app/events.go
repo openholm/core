@@ -87,7 +87,7 @@ func (a *App) subscribeCache() {
 // fragmentEvents are the events that drop every cached fragment.
 var fragmentEvents = []string{
 	events.ContentPublished, events.ContentUnpublished, events.ContentTrashed, events.ContentDeleted,
-	events.MenusChanged, events.SettingsChanged, events.SiteChanged, events.ThemeSwitched,
+	events.MenusChanged, events.SettingsChanged, events.StringsChanged, events.SiteChanged, events.ThemeSwitched,
 	events.ModuleEnabled, events.ModuleDisabled,
 	events.MediaReplaced, events.MediaUpdated, events.MediaDeleted,
 	events.CacheDrop,

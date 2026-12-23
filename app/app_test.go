@@ -260,7 +260,7 @@ func TestMigrateRunsCoreFirstAndIsIdempotent(t *testing.T) {
 	if err := a.Migrate(ctx); err != nil {
 		t.Fatalf("second Migrate: %v", err)
 	}
-	for owner, want := range map[string]int64{"core": 22, "hello": 1} {
+	for owner, want := range map[string]int64{"core": 23, "hello": 1} {
 		v, err := migrate.Version(ctx, a.db, owner)
 		if err != nil {
 			t.Fatal(err)

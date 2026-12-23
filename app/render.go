@@ -255,7 +255,7 @@ func (a *App) publicText(ctx context.Context, key string, count ...int) string {
 	if !ok {
 		return key
 	}
-	return a.themes()[s.Theme].TWith(a.publicStrings, site.LocaleFrom(ctx), s.DefaultLocale, key, count...)
+	return a.themes()[s.Theme].TLookup(a.overrides(ctx, s.ID), a.publicStrings, site.LocaleFrom(ctx), s.DefaultLocale, key, count...)
 }
 
 // isPublicString reports whether a module ships key as a public string, in any language.

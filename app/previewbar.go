@@ -45,6 +45,10 @@ func (a *App) seedCoreStrings() error {
 		}
 		for k, v := range msgs {
 			a.publicStrings[locale][k] = v
+			if a.coreKeys == nil {
+				a.coreKeys = map[string]bool{}
+			}
+			a.coreKeys[k] = true
 		}
 	}
 	return nil
@@ -84,16 +88,16 @@ type previewBarView struct {
 	ExpiresAtTime                  time.Time // UTC
 
 	theme         *theme.Theme
-	extra         theme.Strings
+	over, extra   theme.Strings // the site's overrides; the core's and modules' strings
 	defaultLocale string
 }
 
 // T is the theme's string for key in the entry's language, else the core's or a module's; a key missing in both
 // the entry's and the site's default language falls back to en.
 func (v previewBarView) T(key string, count ...int) string {
-	s := v.theme.TWith(v.extra, v.Locale, v.defaultLocale, key, count...)
+	s := v.theme.TLookup(v.over, v.extra, v.Locale, v.defaultLocale, key, count...)
 	if s == key {
-		s = v.theme.TWith(v.extra, "en", "en", key, count...)
+		s = v.theme.TLookup(v.over, v.extra, "en", "en", key, count...)
 	}
 	return s
 }
@@ -114,7 +118,7 @@ func (rd renderer) guestBarHTML(ctx context.Context, h *viewHelpers, t *theme.Th
 	s, _ := site.FromContext(ctx)
 	v := previewBarView{Locale: site.LocaleFrom(ctx), ExpiresAt: gb.ExpiresAt.In(theme.Location(zone)).Format("2006-01-02 15:04"),
 		ExpiresAtTime: gb.ExpiresAt.UTC(), Name: gb.Name, Email: gb.Email,
-		theme: t, extra: rd.app.publicStrings, defaultLocale: s.DefaultLocale}
+		theme: t, over: rd.app.overrides(ctx, s.ID), extra: rd.app.publicStrings, defaultLocale: s.DefaultLocale}
 	if t != nil && t.Has("preview-bar") {
 		var buf bytes.Buffer
 		if err := t.Execute(&buf, "preview-bar", v); err == nil {

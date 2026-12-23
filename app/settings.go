@@ -125,11 +125,11 @@ func (h *viewHelpers) Favicons() template.HTML { return faviconTags(h.Media("gen
 
 // T implements module.Helpers: a string of the request site's theme, else a module's public string.
 func (h *viewHelpers) T(locale, defaultLocale, key string, count []int) string {
-	var extra theme.Strings
+	var over, extra theme.Strings
 	if h.app != nil {
-		extra = h.app.publicStrings
+		over, extra = h.app.overrides(h.ctx, h.siteID), h.app.publicStrings
 	}
-	return h.theme.TWith(extra, locale, defaultLocale, key, count...)
+	return h.theme.TLookup(over, extra, locale, defaultLocale, key, count...)
 }
 
 // Menu implements module.Helpers: the slot's menu of the request site in locale. A layout may ask for the

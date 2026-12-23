@@ -48,6 +48,7 @@ import (
 	"openholm.com/core/schedule"
 	"openholm.com/core/settings"
 	"openholm.com/core/site"
+	"openholm.com/core/texts"
 	"openholm.com/core/theme"
 	"openholm.com/core/views"
 )
@@ -60,9 +61,12 @@ type App struct {
 	auth     *auth.Store
 	previews *preview.Store
 	views    *views.Store
-	settings *settings.Store
-	menus    *menus.Store
-	media    *media.Store
+	// texts keeps the sites' overrides of public texts; textCache holds them in memory for the renders.
+	texts     *texts.Store
+	textCache *textCache
+	settings  *settings.Store
+	menus     *menus.Store
+	media     *media.Store
 	// fetchURL fetches files "From URL" for the admin API and the media writer (public addresses only).
 	// Tests in this package replace it with a client that reaches their loopback server.
 	fetchURL *http.Client
@@ -108,8 +112,10 @@ type App struct {
 	uiStrings    map[string]string    // module admin strings (English)
 	// publicStrings are the modules' strings for public pages (Registrar.PublicStrings), by locale.
 	publicStrings theme.Strings
-	badges        []regBadge   // module menu badges, in module order
-	rerenderH     http.Handler // the public routes without the render cache (Registrar.Rerender)
+	// coreKeys are the keys of the core's own public strings (strings/<locale>.json).
+	coreKeys  map[string]bool
+	badges    []regBadge   // module menu badges, in module order
+	rerenderH http.Handler // the public routes without the render cache (Registrar.Rerender)
 	// pages resolves the page items of the menus; registered by one module (pagesBy).
 	pages   module.PageResolver
 	pagesBy string
@@ -246,6 +252,8 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	a.throttle = auth.NewThrottle(bdb, func() time.Time { return a.now() })
 	a.previews = preview.NewStore(bdb, func() time.Time { return a.now() })
 	a.views = views.NewStore(bdb, func() time.Time { return a.now() })
+	a.texts = texts.NewStore(bdb, func() time.Time { return a.now() })
+	a.textCache = newTextCache(a.texts.List)
 	// The preview key lets the admin show a share link again. It lives in the database, which is not migrated yet:
 	// the store asks for it on first use. Without it links still work, so a failure is logged, not fatal.
 	a.previews.SetKeyFunc(func() ([]byte, error) { return a.keyNow(previewKeyName) })
@@ -279,6 +287,7 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	a.subscribeIndex()
 	a.subscribeSchedules()
 	a.subscribeCache()
+	a.subscribeTexts()
 	a.subscribeVariants()
 	if err := a.init(ordered, themes); err != nil {
 		bdb.Close()
