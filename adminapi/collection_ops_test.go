@@ -1544,3 +1544,10 @@ func TestDocUsesWithoutCall(t *testing.T) {
 		t.Errorf("uses = %+v, want one restricted", out)
 	}
 }
+
+// Outside an API call nobody edits anything.
+func TestCanEditBlocksWithoutCall(t *testing.T) {
+	if ok, err := CanEditBlocks(context.Background()); ok || err != nil {
+		t.Errorf("CanEditBlocks = %v, %v; want false", ok, err)
+	}
+}

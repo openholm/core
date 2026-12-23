@@ -298,7 +298,8 @@ module defines the only one, type `global`, data `{doc}`): the manifest offers i
 `kind: "global"`, and the editor leaves it out of the "/" menu's Blocks list (it comes from the Patterns tab). A
 collection's `Delete` or `DeleteDocument` may refuse with `module.InUseError{Uses}`: the API answers 409 `in_use` with
 `pages`, the entries that use the document, as the caller may see them (an entry of a type the caller cannot open keeps
-only its type, language and draft/live marks). A module operation lists uses the same way with `adminapi.DocUses`.
+only its type, language and draft/live marks). A module operation lists uses the same way with `adminapi.DocUses`; `adminapi.CanEditBlocks` tells whether the caller edits
+some type with blocks (the globals module opens its list to page editors with it).
 
 The editor reads three more things of a type from the manifest. `collections.<type>.preview` is whether
 `CollectionDef.Preview` is set: without one the editor offers no Split, Preview or preview link. `hasBlocks` is whether

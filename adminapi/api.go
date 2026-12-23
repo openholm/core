@@ -418,6 +418,31 @@ func Can(ctx context.Context, perm string) (bool, error) {
 	return az.Can(ctx, u, st.ID, perm)
 }
 
+// CanEditBlocks reports whether the caller of the API call in ctx may edit, or edit their own, the entries of some
+// collection with blocks on the site of the request: what a module needs to show a page editor the things they place on
+// a page (global blocks). False outside an API call.
+func CanEditBlocks(ctx context.Context) (bool, error) {
+	r := reqFrom(ctx)
+	if r.deps == nil {
+		return false, nil
+	}
+	for _, def := range r.deps.collections() {
+		if def.Blocks == nil {
+			continue
+		}
+		for _, p := range []string{def.Perms.Edit, def.Perms.EditOwn} {
+			if p == "" {
+				continue
+			}
+			ok, err := Can(ctx, p)
+			if err != nil || ok {
+				return ok, err
+			}
+		}
+	}
+	return false, nil
+}
+
 // tokenMay says whether the access token t may use permission perm at all, the per-permission side of the
 // operation classes of bearer: publishing needs MayPublish, the permissions of the settings-class operations
 // (settings, menus, themes, modules) need MaySettings, and people, roles and deleting (".delete": the trash is the
