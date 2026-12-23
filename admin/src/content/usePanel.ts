@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Mode } from "../preview/Stage";
 
-export type PanelSection = "document" | "cover" | "seo" | "translations" | "menu" | "parent" | "history" | "checklist";
+export type PanelSection = "document" | "cover" | "seo" | "translations" | "menu" | "parent" | "usedon" | "history" | "checklist";
 
 // Open by default in Edit, collapsed to the rail in Split.
 const DEFAULT_OPEN: Record<Mode, boolean> = { edit: true, split: false, preview: false };

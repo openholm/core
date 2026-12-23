@@ -29,6 +29,10 @@ import { DeleteEntryDialog, existingLanguages, needsConfirm, trashesLive } from 
 import { Dot, Legend, shapeOf, shapeWord } from "./coverage";
 import { formatDateTime } from "./format";
 import styles from "./EntryList.module.css";
+import { usedOn } from "./canvas/GlobalCard";
+import type { DocUse } from "./globals";
+import { useGlobals } from "./globals";
+import { InUseDialog, inUsePages } from "./UsedOn";
 import { itemVars, labelText, pluralText } from "./labels";
 import { listFieldsOf, useListFields } from "./listFields";
 import { FilterBar, appliedWords } from "./list/FilterBar";
@@ -64,6 +68,11 @@ function List({ type }: { type: string }) {
   const { confirm, dialog } = useConfirm();
   const entries = useEntries(site.id, type, lang);
   const calls = useEntryCalls(site.id, type);
+  // Global blocks: on how many pages each is used, and the pages of a refused trash.
+  const isGlobal = collection.kind === "global";
+  const globals = useGlobals(site.id, lang, isGlobal);
+  const usesOf = new Map((globals.data ?? []).map((g) => [g.doc, g.uses]));
+  const [inUse, setInUse] = useState<DocUse[] | null>(null);
   const moved = useMovedToTrash(site.id);
   const client = useQueryClient();
   const selection = useSelection();
@@ -142,7 +151,10 @@ function List({ type }: { type: string }) {
       if (typeof done === "string") toast.push({ message: done, tone: "success" });
       else done(result);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      const pages = inUsePages(err);
+      if (pages) {
+        setInUse(pages);
+      } else if (err instanceof ApiError && err.status === 409) {
         toast.push({ message: t("list.conflict", itemVars(collection)), tone: "error" });
         void entries.refetch();
       } else if (err instanceof ApiError && err.status === 403) {
@@ -507,6 +519,9 @@ function List({ type }: { type: string }) {
         ),
     },
     ...listed.columns.map((c) => (c.key === "field:author" ? { ...c, header: t("list.col.author"), sort: "author", width: "140px" } : { ...c, width: "120px" })),
+    ...(isGlobal
+      ? [{ key: "uses", header: t("list.col.usedOn"), width: "140px", render: (e: Entry) => !missing(e) && globals.data && <span className={styles.updated}>{usedOn(usesOf.get(e.docId) ?? 0)}</span> }]
+      : []),
     ...(ownAuthor
       ? []
       : [
@@ -706,6 +721,7 @@ function List({ type }: { type: string }) {
         />
       )}
       {dialog}
+      {inUse && <InUseDialog pages={inUse} onClose={() => setInUse(null)} />}
       {sheet && sheetOf(sheet)}
       {details && <DetailsSheet title={details.title} items={details.items} onClose={() => setDetails(null)} />}
       {deleting && (

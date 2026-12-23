@@ -286,12 +286,19 @@ in `content` only: a group in another section, or an unknown one, is a registrat
 `Parent` is gone).
 
 `CollectionDef.Icon` and `MenuItem.Icon` name the item's panel icon, one of `module.ItemIcons` (`file`, `newspaper`,
-`package`, `folder-tree`, `tag`, `user`; lucide FileText, Newspaper, Package, FolderTree, Tag, UserRound); empty shows
+`package`, `folder-tree`, `tag`, `user`, `box`; lucide FileText, Newspaper, Package, FolderTree, Tag, UserRound, Box); empty shows
 the group's own icon (a document in Types and module groups). An unknown name is a registration error.
 
 A `r.Collection` type's item opens `/c/<type>` unless `CollectionDef.Route` names another admin route.
 `CollectionDef.Kind` is a free tag the admin gets in the manifest (`collections.<type>.kind`) to pick a screen
-(`taxonomy` for vocabularies); empty is a generic type.
+(`taxonomy` for vocabularies, `global` for the global blocks of the `globals` module); empty is a generic type.
+
+A block schema with `module.BlockSchema.Kind` `module.BlockKindGlobal` ("global") places a global block (the `globals`
+module defines the only one, type `global`, data `{doc}`): the manifest offers it whatever the theme's `supports`, with
+`kind: "global"`, and the editor leaves it out of the "/" menu's Blocks list (it comes from the Patterns tab). A
+collection's `Delete` or `DeleteDocument` may refuse with `module.InUseError{Uses}`: the API answers 409 `in_use` with
+`pages`, the entries that use the document, as the caller may see them (an entry of a type the caller cannot open keeps
+only its type, language and draft/live marks). A module operation lists uses the same way with `adminapi.DocUses`.
 
 The editor reads three more things of a type from the manifest. `collections.<type>.preview` is whether
 `CollectionDef.Preview` is set: without one the editor offers no Split, Preview or preview link. `hasBlocks` is whether

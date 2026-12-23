@@ -32,7 +32,9 @@ import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, Unsupport
 import { adoptIds, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { CanvasGlobals } from "./globals";
-import { GLOBAL_TYPE, useCreateGlobal, useGlobals } from "./globals";
+import type { DocUse } from "./globals";
+import { GLOBAL_TYPE, useCreateGlobal, useGlobalUses, useGlobals } from "./globals";
+import { InUseDialog, inUsePages, pageCount, UsedOnPanel } from "./UsedOn";
 import styles from "./EntryEditor.module.css";
 import type { Base } from "./editorState";
 import { issueErrors, NEW_STATE, stateOf } from "./editorState";
@@ -215,6 +217,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // The site's global blocks, when this type can place one: the Patterns tab, reference cards, Save as global block
   // (on the default language only: a new global block starts there).
   const placesGlobals = useMemo(() => Object.values(defs).some((d) => d.kind === "global"), [defs]);
+  // A global block itself: its pages are counted for the publish and unpublish questions; a refused trash lists them.
+  const isGlobal = collection.kind === "global";
+  const globalUses = useGlobalUses(site.id, entry?.docId ?? "", isGlobal && entry !== undefined);
+  const shownOn = globalUses.data ? pageCount(globalUses.data) : 0;
+  const [inUse, setInUse] = useState<DocUse[] | null>(null);
   const pageLocale = entry?.locale || manifest.site.defaultLocale;
   const globalsList = useGlobals(site.id, pageLocale, placesGlobals);
   const createGlobal = useCreateGlobal(site.id);
@@ -435,7 +442,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         operation.current = null;
       }
     } catch (err) {
-      fail(err);
+      const pages = inUsePages(err);
+      if (pages) setInUse(pages);
+      else fail(err);
       // settle() dropped the wait for pending edits: schedule them again (a conflict keeps autosave stopped).
       if (!isNew && snapshotOf(draftRef.current) !== baseRef.current.snapshot) autosave.touch();
     } finally {
@@ -597,6 +606,31 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // ---- View ----
   const titleValue = draft.fields[collection.titleField];
   const crumbTitle = (typeof titleValue === "string" && titleValue) || (isNew ? labelText(collection, "new", "editor.newTitle") : t("list.untitled"));
+
+  // A global block that pages show: a publish or an unpublish changes them all, so it asks first.
+  async function askThenPublish(note: string | undefined) {
+    if (isGlobal && shownOn > 0) {
+      const ok = await confirm.confirm({
+        title: t("globals.publishTitle", { title: crumbTitle }),
+        message: shownOn === 1 ? t("globals.publishBodyOne") : t("globals.publishBody", { n: shownOn }),
+        confirmLabel: t("editor.publish"),
+      });
+      if (!ok) return;
+    }
+    await publish(note);
+  }
+  async function askThenUnpublish() {
+    if (isGlobal && shownOn > 0) {
+      const ok = await confirm.confirm({
+        title: t("globals.unpublishTitle", { title: crumbTitle }),
+        message: shownOn === 1 ? t("globals.unpublishBodyOne") : t("globals.unpublishBody", { n: shownOn }),
+        confirmLabel: t("editor.unpublish"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    await unpublish();
+  }
   const doc = docFields(collection.fields as Schema, collection.titleField, collection.descriptionField);
   const issues = !isNew && perms.publish ? base.issues : undefined;
   const warnings = !isNew && perms.publish ? base.warnings : undefined;
@@ -706,6 +740,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       )}
       {langs.section}
       {menus && entry && <MenuPanel type={type} entryId={entry.id} locale={base.locale} title={crumbTitle} state={panel} />}
+      {isGlobal && entry && <UsedOnPanel doc={entry.docId} state={panel} />}
     </DocPanel>
   ) : (
     <DocRail
@@ -745,8 +780,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
                 label: live ? t("editor.publishChanges") : t("editor.publish"),
                 disabled: publishDisabled,
                 loading: busy === "publish" || busy === "schedule",
-                onPublish: (note) => void publish(note),
-                onUnpublish: may(live, () => void unpublish()),
+                onPublish: (note) => void askThenPublish(note),
+                onUnpublish: may(live, () => void askThenUnpublish()),
                 scheduled: pending?.publishAt ? scheduleLabel(pending.publishAt, zone) : undefined,
                 onSchedule: may(conflicts.conflict === null, () => setScheduling(true)),
                 onCancelSchedule: may(pendingActions.length > 0, () => void unschedule(pendingActions, t("schedule.cancelled"))),
@@ -824,6 +859,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       )}
       {langs.dialog}
       {confirm.dialog}
+      {inUse && <InUseDialog pages={inUse} onClose={() => setInUse(null)} />}
       {askDelete && entry && (
         <DeleteEntryDialog
           entry={entry}
