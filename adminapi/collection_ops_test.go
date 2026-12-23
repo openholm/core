@@ -1426,6 +1426,14 @@ func TestDeleteInUse(t *testing.T) {
 			t.Errorf("%s: pages = %+v", q, body.Pages)
 		}
 	}
+	// An entry of a type the caller cannot open is listed without its title and ids.
+	c.fc.err = module.InUseError{Uses: []module.DocUse{{Type: "secret.note", Doc: "d9", Entry: "e9", Locale: "en", Title: "Secret", Live: true}}}
+	rec := c.do("DELETE", c.path("/draft-other?version=v1"), nil, ed)
+	wantProblem(t, rec, 409, "in_use")
+	if got := rec.Body.String(); strings.Contains(got, "Secret") || strings.Contains(got, `"e9"`) || strings.Contains(got, `"d9"`) ||
+		!strings.Contains(got, `"restricted":true`) || !strings.Contains(got, `"secret.note"`) {
+		t.Errorf("restricted use = %s", got)
+	}
 	// A pointer to the error is read the same way.
 	c.fc.err = &module.InUseError{Uses: []module.DocUse{{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en"}}}
 	wantProblem(t, c.do("DELETE", c.path("/draft-other?version=v1"), nil, ed), 409, "in_use")

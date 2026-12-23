@@ -67,10 +67,7 @@ func buildProblem(status int, msg string, errs ...error) huma.StatusError {
 		case usesInfo:
 			p.Uses = e.uses
 		case pagesInfo:
-			p.Pages = make([]DocUseOut, len(e))
-			for i, u := range e {
-				p.Pages[i] = DocUseOut{Type: u.Type, Doc: u.Doc, ID: u.Entry, Locale: u.Locale, Title: u.Title, Draft: u.Draft, Live: u.Live}
-			}
+			p.Pages = e
 		case lockedInfo:
 			p.LockedBy = &e.by
 		case modulesOffInfo:

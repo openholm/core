@@ -316,9 +316,9 @@ func (c collCall) entryErr(err error) error {
 	var iup *module.InUseError
 	switch {
 	case errors.As(err, &iup) && iup != nil:
-		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(iup.Uses))
+		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(c.docUseOuts(iup.Uses)))
 	case errors.As(err, &iu):
-		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(iu.Uses))
+		return problem(http.StatusConflict, "in_use", "the document is used", pagesInfo(c.docUseOuts(iu.Uses)))
 	case errors.Is(err, module.ErrEntryNotFound):
 		return problem(http.StatusNotFound, "not_found", "no such entry")
 	case errors.Is(err, module.ErrNotPublished):
@@ -358,10 +358,34 @@ type DocUseOut struct {
 	Title  string `json:"title"`
 	Draft  bool   `json:"draft" doc:"Its draft uses the document"`
 	Live   bool   `json:"live" doc:"Its live copy uses the document"`
+	// Restricted: the caller may not open entries of the type; doc, id and title are left out.
+	Restricted bool `json:"restricted,omitempty" doc:"The caller may not open entries of this type: doc, id and title are empty"`
 }
 
-// pagesInfo puts the uses of an InUseError into a problem's pages.
-type pagesInfo []module.DocUse
+// docUseOuts are the uses as the caller may see them: an entry of a type the caller cannot open (or no such type)
+// keeps only its type, language and draft/live marks.
+func (c collCall) docUseOuts(us []module.DocUse) []DocUseOut {
+	view := map[string]bool{}
+	out := make([]DocUseOut, len(us))
+	for i, u := range us {
+		ok, seen := view[u.Type]
+		if !seen {
+			if cc, err := newCollCall(c.ctx, c.d, u.Type); err == nil {
+				ok = cc.canView()
+			}
+			view[u.Type] = ok
+		}
+		if !ok {
+			out[i] = DocUseOut{Type: u.Type, Locale: u.Locale, Draft: u.Draft, Live: u.Live, Restricted: true}
+			continue
+		}
+		out[i] = DocUseOut{Type: u.Type, Doc: u.Doc, ID: u.Entry, Locale: u.Locale, Title: u.Title, Draft: u.Draft, Live: u.Live}
+	}
+	return out
+}
+
+// pagesInfo puts the uses of an InUseError, as the caller may see them, into a problem's pages.
+type pagesInfo []DocUseOut
 
 func (p pagesInfo) Error() string { return "the document is used" }
 
