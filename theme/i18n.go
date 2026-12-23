@@ -2,6 +2,7 @@ package theme
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -60,26 +61,71 @@ func ParseMessages(body []byte) (map[string]Message, error) {
 	}
 	table := make(map[string]Message, len(raw))
 	for key, v := range raw {
-		var s string
-		if json.Unmarshal(v, &s) == nil {
-			table[key] = Message{text: s}
-			continue
-		}
-		var obj map[string]string
-		if err := json.Unmarshal(v, &obj); err != nil {
-			return nil, fmt.Errorf("key %q: want a string or an object of strings", key)
-		}
-		m := Message{forms: map[plural.Form]string{}}
-		for cat, text := range obj {
-			f, ok := pluralForms[cat]
-			if !ok {
-				return nil, fmt.Errorf("key %q: unknown plural category %q", key, cat)
-			}
-			m.forms[f] = text
+		m, err := ParseMessage(v)
+		if err != nil {
+			return nil, fmt.Errorf("key %q: %w", key, err)
 		}
 		table[key] = m
 	}
 	return table, nil
+}
+
+// ParseMessage reads one value of a strings file: a string, or an object of texts keyed by CLDR plural category.
+func ParseMessage(raw json.RawMessage) (Message, error) {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return Message{text: s}, nil
+	}
+	var obj map[string]string
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return Message{}, errors.New("want a string or an object of strings")
+	}
+	m := Message{forms: map[plural.Form]string{}}
+	for cat, text := range obj {
+		f, ok := pluralForms[cat]
+		if !ok {
+			return Message{}, fmt.Errorf("unknown plural category %q", cat)
+		}
+		m.forms[f] = text
+	}
+	return m, nil
+}
+
+// Plural reports whether m has one text per plural category.
+func (m Message) Plural() bool { return m.forms != nil }
+
+// HasOther reports whether m is plain or has the "other" form, the one used without a matching category.
+func (m Message) HasOther() bool {
+	if m.forms == nil {
+		return true
+	}
+	_, ok := m.forms[plural.Other]
+	return ok
+}
+
+// Forms are the texts of a plural m by CLDR category name; nil for a plain m.
+func (m Message) Forms() map[string]string {
+	if m.forms == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m.forms))
+	for name, f := range pluralForms {
+		if t, ok := m.forms[f]; ok {
+			out[name] = t
+		}
+	}
+	return out
+}
+
+// Text is the text of a plain m ("" for a plural one).
+func (m Message) Text() string { return m.text }
+
+// MarshalJSON writes m as a strings file holds it: a string, or an object keyed by CLDR category.
+func (m Message) MarshalJSON() ([]byte, error) {
+	if m.forms == nil {
+		return json.Marshal(m.text)
+	}
+	return json.Marshal(m.Forms())
 }
 
 // pick is the text of m for count (nil: no count given) in locale; ok is false when m has no usable text.
@@ -105,6 +151,29 @@ func (t *Theme) HasString(locale, key string) bool {
 	return ok
 }
 
+// Message is the theme's own message for key in locale, without fallback; a nil t has none.
+func (t *Theme) Message(locale, key string) (Message, bool) {
+	if t == nil {
+		return Message{}, false
+	}
+	m, ok := t.i18n[locale][key]
+	return m, ok
+}
+
+// Keys lists, sorted, every key of the theme's strings files, in any language; nil for a nil t.
+func (t *Theme) Keys() []string {
+	if t == nil {
+		return nil
+	}
+	set := map[string]bool{}
+	for _, table := range t.i18n {
+		for k := range table {
+			set[k] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(set))
+}
+
 // T is the string key for locale, with {{.Count}} replaced by the count when one is given. A plural object
 // picks its form by the CLDR rule of locale; without a count it gives its "other" form. A key the locale
 // lacks falls back to defaultLocale, then to the key itself; each fallback is logged once per theme, locale
@@ -126,10 +195,15 @@ func (s Strings) has(key string) bool {
 	return false
 }
 
-// TWith is T with extra consulted after the theme in each language: the theme's locale, extra's locale, the theme's
-// defaultLocale, extra's defaultLocale, then the key. A nil t has no strings of its own (a site whose theme is not
-// installed) and logs nothing.
+// TWith is TLookup without site overrides.
 func (t *Theme) TWith(extra Strings, locale, defaultLocale, key string, count ...int) string {
+	return t.TLookup(nil, extra, locale, defaultLocale, key, count...)
+}
+
+// TLookup is T with the site's overrides (over) and extra consulted in each language: over, the theme and extra in
+// locale, then the same three in defaultLocale, then the key. A nil t has no strings of its own (a site whose theme is
+// not installed) and logs nothing.
+func (t *Theme) TLookup(over, extra Strings, locale, defaultLocale, key string, count ...int) string {
 	var n *int
 	if len(count) > 0 {
 		n = &count[0]
@@ -146,6 +220,11 @@ func (t *Theme) TWith(extra Strings, locale, defaultLocale, key string, count ..
 	for i, loc := range []string{locale, defaultLocale} {
 		if i == 1 && loc == locale {
 			break
+		}
+		if m, ok := over[loc][key]; ok {
+			if s, ok := m.pick(loc, n); ok {
+				return withCount(s)
+			}
 		}
 		if t != nil {
 			if m, ok := t.i18n[loc][key]; ok {

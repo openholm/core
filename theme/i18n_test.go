@@ -178,3 +178,95 @@ func TestT(t *testing.T) {
 		t.Errorf("T must return plain text, got %q", got)
 	}
 }
+
+func mustMsgs(t *testing.T, body string) map[string]Message {
+	t.Helper()
+	m, err := ParseMessages([]byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// A site override wins over the theme and the modules in its language; one in another language does not.
+func TestTLookupOverrideFirst(t *testing.T) {
+	th := loadWith(t, nil, map[string]string{"i18n/en.json": `{"a": "Theme"}`})
+	extra := Strings{"en": {"a": PlainMessage("Mod")}}
+	if got := th.TLookup(Strings{"en": {"a": PlainMessage("Mine")}}, extra, "en", "en", "a"); got != "Mine" {
+		t.Errorf("override = %q, want Mine", got)
+	}
+	if got := th.TLookup(Strings{"uk": {"a": PlainMessage("Моє")}}, extra, "en", "en", "a"); got != "Theme" {
+		t.Errorf("uk override on an en request = %q, want Theme", got)
+	}
+}
+
+// The default language's override comes only after the theme and modules have nothing in the request language.
+func TestTLookupOverrideDefaultAfterLocale(t *testing.T) {
+	captureLogs(t)
+	over := Strings{"en": {"a": PlainMessage("Mine")}}
+	th := loadWith(t, nil, map[string]string{"i18n/uk.json": `{"a": "Тема"}`})
+	if got := th.TLookup(over, nil, "uk", "en", "a"); got != "Тема" {
+		t.Errorf("uk request = %q, want the theme's uk text", got)
+	}
+	bare := loadWith(t, nil, map[string]string{"i18n/uk.json": `{"b": "x"}`})
+	if got := bare.TLookup(over, nil, "uk", "en", "a"); got != "Mine" {
+		t.Errorf("fallback = %q, want the en override", got)
+	}
+}
+
+func TestTLookupOverridePlural(t *testing.T) {
+	over := Strings{"uk": mustMsgs(t, `{"n": {"one": "{{.Count}} файл", "few": "{{.Count}} файли", "many": "{{.Count}} файлів", "other": "{{.Count}} файла"}}`)}
+	th := i18nTheme(t)
+	if got := th.TLookup(over, nil, "uk", "en", "n", 3); got != "3 файли" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestTLookupNilTheme(t *testing.T) {
+	var th *Theme
+	if got := th.TLookup(Strings{"en": {"a": PlainMessage("Mine")}}, nil, "en", "en", "a"); got != "Mine" {
+		t.Errorf("got %q", got)
+	}
+	if got := th.TLookup(nil, nil, "en", "en", "a"); got != "a" {
+		t.Errorf("nothing = %q", got)
+	}
+}
+
+func TestMessageJSON(t *testing.T) {
+	for _, raw := range []string{`"x"`, `{"one":"a","other":"b"}`} {
+		m, err := ParseMessage([]byte(raw))
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		out, err := m.MarshalJSON()
+		if err != nil || string(out) != raw {
+			t.Errorf("%s round trip = %s, %v", raw, out, err)
+		}
+		if m.Plural() != strings.HasPrefix(raw, "{") {
+			t.Errorf("%s Plural = %v", raw, m.Plural())
+		}
+	}
+	if m, _ := ParseMessage([]byte(`{"one":"a"}`)); m.HasOther() {
+		t.Error("HasOther true without other")
+	}
+	if _, err := ParseMessage([]byte(`{"lots":"x"}`)); err == nil {
+		t.Error("unknown category accepted")
+	}
+}
+
+func TestThemeKeysAndMessage(t *testing.T) {
+	th := i18nTheme(t)
+	if got := th.Keys(); !slices.Equal(got, []string{"hello", "home", "only.en", "only.uk", "projects.count"}) {
+		t.Errorf("Keys = %q", got)
+	}
+	if m, ok := th.Message("uk", "home"); !ok || m.Plural() {
+		t.Errorf("Message uk home = %v %v", m, ok)
+	}
+	if _, ok := th.Message("uk", "only.en"); ok {
+		t.Error("Message falls back")
+	}
+	var nilTh *Theme
+	if _, ok := nilTh.Message("en", "x"); ok || nilTh.Keys() != nil {
+		t.Error("nil theme has messages")
+	}
+}
