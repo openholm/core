@@ -217,7 +217,7 @@
   width: 5px;
   height: 9px;
   margin-top: -2px;
-  border: solid var(--openholm-color-on-ink);
+  border: solid var(--openholm-color-on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }

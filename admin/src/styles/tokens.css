@@ -168,6 +168,7 @@
   --openholm-color-accent-soft: #DDEFEF;
   --openholm-color-focus: #0A6F78;
   --openholm-color-focus-on-ink: #4CC3CB;
+  --openholm-color-on-accent: #FFFFFF;
   --openholm-color-draft: #5E6169;
   --openholm-color-draft-bg: #ECECE8;
   --openholm-color-review: #5E43B5;
@@ -224,6 +225,7 @@
   --openholm-color-accent-soft: #123335;
   --openholm-color-focus: #4CC3CB;
   --openholm-color-focus-on-ink: #0A6F78;
+  --openholm-color-on-accent: #101113;
   --openholm-color-draft: #A6A9B1;
   --openholm-color-draft-bg: #24262B;
   --openholm-color-review: #B9A5F6;
@@ -281,6 +283,7 @@
     --openholm-color-accent-soft: #123335;
     --openholm-color-focus: #4CC3CB;
     --openholm-color-focus-on-ink: #0A6F78;
+    --openholm-color-on-accent: #101113;
     --openholm-color-draft: #A6A9B1;
     --openholm-color-draft-bg: #24262B;
     --openholm-color-review: #B9A5F6;

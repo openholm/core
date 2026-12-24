@@ -576,7 +576,7 @@
   padding: 0 var(--openholm-space-8);
   border-radius: var(--openholm-radius-sm);
   background: var(--openholm-color-accent);
-  color: var(--openholm-color-on-ink);
+  color: var(--openholm-color-on-accent);
   font-size: var(--openholm-font-size-12);
   font-weight: 600;
 }

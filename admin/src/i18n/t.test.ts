@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t, tOr } from "./t";
+import { setProductName, t, tOr } from "./t";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setProductName("");
 });
 
 describe("t", () => {
@@ -29,5 +30,35 @@ describe("t", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(t("constructor")).toBe("constructor");
     expect(tOr("toString", "fallback")).toBe("fallback");
+  });
+
+  it("reads {product} as Openholm until a name is set", () => {
+    expect(t("tokens.dialog.intro")).toContain("Openholm");
+    expect(t("tokens.dialog.intro")).not.toContain("{product}");
+  });
+
+  it("reads {product} as the set name", () => {
+    setProductName("Acme");
+    const text = t("tokens.dialog.intro");
+    expect(text).toContain("Acme");
+    expect(text).not.toContain("Openholm");
+  });
+
+  it("falls back to Openholm when the name is cleared", () => {
+    setProductName("Acme");
+    setProductName("");
+    expect(t("tokens.dialog.intro")).toContain("Openholm");
+  });
+
+  it("lets an explicit product var win", () => {
+    setProductName("Acme");
+    expect(t("tokens.dialog.intro", { product: "Other" })).toContain("Other");
+  });
+
+  it("fills {product} next to other vars", () => {
+    setProductName("Acme");
+    expect(t("people.invite.sendIt", { date: "2026-12-24 10:00" })).toBe(
+      "Send it yourself, by email or chat; Acme does not send email. The link works once, until 2026-12-24 10:00.",
+    );
   });
 });
