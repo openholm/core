@@ -743,6 +743,31 @@ func TestManifestSiteBrand(t *testing.T) {
 	}
 }
 
+// A site that sets only its dark accent keeps the installation's light accent: "not set" means the installation's.
+func TestManifestSiteBrandDarkOnly(t *testing.T) {
+	c := newCollEnv(t)
+	raw, _ := json.Marshal(map[string]any{"accent": "#1d3557"})
+	if err := c.settings.Put(context.Background(), 0, settings.BrandingGroup, raw, 0); err != nil {
+		t.Fatal(err)
+	}
+	c.saveSiteBrand(c.s1.ID, map[string]any{"accentDark": "#4cc3cb"})
+	b := c.siteBrandManifest(c.s1.ID).Brand
+	want, _ := brand.Derive("#1d3557", "#4cc3cb")
+	if b == nil || b.Tokens == nil || !maps.Equal(b.Tokens.Light, want.Light) || !maps.Equal(b.Tokens.Dark, want.Dark) {
+		t.Fatalf("tokens = %+v, want %+v", b, want)
+	}
+	// With no installation accent the light set is the default one, as before.
+	raw, _ = json.Marshal(map[string]any{})
+	if err := c.settings.Put(context.Background(), 0, settings.BrandingGroup, raw, 0); err != nil {
+		t.Fatal(err)
+	}
+	b = c.siteBrandManifest(c.s1.ID).Brand
+	want, _ = brand.Derive("", "#4cc3cb")
+	if b == nil || b.Tokens == nil || !maps.Equal(b.Tokens.Light, want.Light) || !maps.Equal(b.Tokens.Dark, want.Dark) {
+		t.Fatalf("tokens without installation accent = %+v, want %+v", b, want)
+	}
+}
+
 func TestManifestSiteBrandTrashedLogo(t *testing.T) {
 	c := newCollEnv(t)
 	logo := c.named("logo.png", media.KindImage)

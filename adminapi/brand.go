@@ -100,12 +100,17 @@ func brandInfo(v map[string]any) BrandInfo {
 	info.SignInNote, _ = v["signInNote"].(string)
 	for kind, dst := range map[string]**string{"logo": &info.Logo, "logo-dark": &info.LogoDark, "favicon": &info.Favicon} {
 		if data := brandData(v, brandKinds[kind].key); data != "" {
-			sum := sha256.Sum256([]byte(data))
-			url := "/api/brand/" + kind + "?v=" + hex.EncodeToString(sum[:])[:12]
+			url := "/api/brand/" + kind + "?v=" + brandVersion(data)
 			*dst = &url
 		}
 	}
 	return info
+}
+
+// brandVersion is the cache-busting version of an image: the start of its data URL's hash.
+func brandVersion(data string) string {
+	sum := sha256.Sum256([]byte(data))
+	return hex.EncodeToString(sum[:])[:12]
 }
 
 // BrandHandler serves the installation's appearance without a session: the sign-in screen needs it before anyone is
@@ -166,7 +171,12 @@ func BrandHandler(d Deps) http.Handler {
 			w.Header().Set("Content-Security-Policy", "sandbox")
 		}
 		w.Header().Set("Content-Type", mime)
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		// Only the address the page was given may be kept for a year; an old or missing version is revalidated.
+		if r.URL.Query().Get("v") == brandVersion(data) {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		_, _ = w.Write(body)
 	})
@@ -230,7 +240,16 @@ func siteBrand(ctx context.Context, d Deps, st site.Site) (*ManifestBrand, error
 		}
 	}
 	out.LogoHasName = (out.Logo != nil || out.LogoDark != nil) && v["logoHasName"] == true
-	if t, ok := brand.Derive(brandAccents(v)); ok {
+	accent, accentDark := brandAccents(v)
+	if accent == "" && accentDark != "" {
+		// Not set means the installation's: a dark-only site keeps the installation's light accent.
+		inst, err := loadBrand(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		accent, _ = brandAccents(inst)
+	}
+	if t, ok := brand.Derive(accent, accentDark); ok {
 		out.Tokens = &ManifestTokens{Light: t.Light, Dark: t.Dark}
 	}
 	if out.Logo == nil && out.LogoDark == nil && out.Tokens == nil {

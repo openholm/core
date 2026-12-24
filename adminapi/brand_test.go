@@ -108,6 +108,12 @@ func TestBrandFile(t *testing.T) {
 		rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
 		t.Errorf("logo = %d %v", rec.Code, rec.Header())
 	}
+	// An address with another version, or none, is not the current file: nothing may keep it for a year.
+	for _, p := range []string{*st.Brand.Logo + "0", "/api/brand/logo?v=stale", "/api/brand/logo"} {
+		if rec := getBrand(h, p); rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("GET %s = %d, Cache-Control %q, want 200 and no-cache", p, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
 	for _, p := range []string{"/api/brand/logo-dark", "/api/brand/favicon", "/api/brand/other", "/api/brand/"} {
 		if rec := getBrand(h, p); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", p, rec.Code)
