@@ -40,7 +40,7 @@ func TestAdminHostServesSPA(t *testing.T) {
 func TestAdminHostServesAPI(t *testing.T) {
 	a, _, _ := newAppAdmin(t, "admin.localhost", &helloMod{})
 	rec := get(a, "admin.localhost", "/api/v1/auth/state")
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"hasUsers":false,"signedIn":false,"mail":false}` {
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"hasUsers":false,"signedIn":false,"mail":false,"brand":{"name":"","logoHasName":false,"signInNote":"","logo":null,"logoDark":null,"favicon":null}}` {
 		t.Errorf("auth/state = %d %q", rec.Code, rec.Body.String())
 	}
 	if cc := rec.Header().Get("Cache-Control"); cc != "no-store" {
@@ -54,6 +54,18 @@ func TestAdminHostServesAPI(t *testing.T) {
 	rec = get(a, "admin.localhost", "/api/v1/nope")
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Errorf("unknown API path = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
+// The brand files are public and mounted beside the API, not behind the SPA's fallback.
+func TestAdminHostServesBrandFiles(t *testing.T) {
+	a, _, _ := newAppAdmin(t, "admin.localhost", &helloMod{})
+	rec := get(a, "admin.localhost", "/api/brand.css")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/css; charset=utf-8" || rec.Body.Len() != 0 {
+		t.Errorf("brand.css = %d %q %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+	if rec := get(a, "admin.localhost", "/api/brand/logo"); rec.Code != http.StatusNotFound {
+		t.Errorf("unset logo = %d, want 404", rec.Code)
 	}
 }
 

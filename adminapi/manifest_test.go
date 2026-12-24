@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/uptrace/bun"
 	"openholm.com/core/auth"
+	"openholm.com/core/brand"
+	"openholm.com/core/media"
 	"openholm.com/core/module"
 	"openholm.com/core/settings"
 	"openholm.com/core/site"
@@ -28,6 +31,11 @@ type manifestOut struct {
 		URLMode         string   `json:"urlMode"`
 		EditLocales     []string `json:"editLocales"`
 	} `json:"site"`
+	Brand *struct {
+		Logo, LogoDark *struct{ ID, Version string }
+		LogoHasName    bool `json:"logoHasName"`
+		Tokens         *struct{ Light, Dark map[string]string }
+	} `json:"brand"`
 	Permissions []string `json:"permissions"`
 	Sections    []struct {
 		ID, Label, Area string
@@ -690,5 +698,68 @@ func TestManifestGlobalKindAlwaysOffered(t *testing.T) {
 	out, err := json.Marshal(c.Blocks["hero"])
 	if err != nil || strings.Contains(string(out), `"kind"`) {
 		t.Errorf("hero = %s (%v), want no kind key", out, err)
+	}
+}
+
+// siteBrandManifest is the manifest of site id as the owner.
+func (c *collEnv) siteBrandManifest(id int64) manifestOut {
+	c.t.Helper()
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", id), nil, withCookie(c.cookies["owner"]))
+	if rec.Code != 200 {
+		c.t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+	}
+	var m manifestOut
+	decode(c.t, rec, &m)
+	return m
+}
+
+func (c *collEnv) saveSiteBrand(id int64, v map[string]any) {
+	c.t.Helper()
+	raw, _ := json.Marshal(v)
+	if err := c.settings.Put(context.Background(), id, settings.SiteBrandingGroup, raw, 0); err != nil {
+		c.t.Fatalf("save site branding %s: %v", raw, err)
+	}
+}
+
+func TestManifestSiteBrand(t *testing.T) {
+	c := newCollEnv(t)
+	if m := c.siteBrandManifest(c.s1.ID); m.Brand != nil {
+		t.Errorf("brand with nothing set = %+v", m.Brand)
+	}
+	logo := c.named("logo.png", media.KindImage)
+	c.saveSiteBrand(c.s1.ID, map[string]any{"logo": map[string]any{"id": logo.PID}, "logoHasName": true, "accent": "#1d3557"})
+
+	b := c.siteBrandManifest(c.s1.ID).Brand
+	if b == nil || b.Logo == nil || b.Logo.ID != logo.PID || b.Logo.Version != logo.Version() || b.LogoDark != nil || !b.LogoHasName {
+		t.Fatalf("brand = %+v", b)
+	}
+	want, _ := brand.Derive("#1d3557", "")
+	if b.Tokens == nil || !maps.Equal(b.Tokens.Light, want.Light) || !maps.Equal(b.Tokens.Dark, want.Dark) {
+		t.Errorf("tokens = %+v, want %+v", b.Tokens, want)
+	}
+	// The override belongs to its site.
+	if m := c.siteBrandManifest(c.s2.ID); m.Brand != nil {
+		t.Errorf("other site's brand = %+v", m.Brand)
+	}
+}
+
+func TestManifestSiteBrandTrashedLogo(t *testing.T) {
+	c := newCollEnv(t)
+	logo := c.named("logo.png", media.KindImage)
+	c.saveSiteBrand(c.s1.ID, map[string]any{"logo": map[string]any{"id": logo.PID}, "logoHasName": true, "accent": "#1d3557"})
+	if _, _, err := c.media.Trash(context.Background(), c.s1.ID, logo.PID); err != nil {
+		t.Fatal(err)
+	}
+	b := c.siteBrandManifest(c.s1.ID).Brand
+	if b == nil || b.Logo != nil || b.LogoDark != nil || b.Tokens == nil {
+		t.Errorf("brand = %+v, want the tokens only", b)
+	}
+	if b != nil && b.LogoHasName {
+		t.Error("logoHasName counts without a logo")
+	}
+	// Nothing left but a trashed logo: the site changes nothing.
+	c.saveSiteBrand(c.s1.ID, map[string]any{"logo": map[string]any{"id": logo.PID}})
+	if m := c.siteBrandManifest(c.s1.ID); m.Brand != nil {
+		t.Errorf("brand with a trashed logo only = %+v", m.Brand)
 	}
 }

@@ -51,17 +51,18 @@ func resetMail(ctx context.Context, d Deps, u auth.User, byOwner bool) (url stri
 	if u.DisabledAt != nil {
 		return url, false, nil
 	}
-	text := "Someone asked to set a new password for your Openholm account.\n\n" +
+	product := d.productName(ctx)
+	text := "Someone asked to set a new password for your " + product + " account.\n\n" +
 		"Set a new password: " + url + "\n\n" +
 		"The link works once, for 1 hour. If you did not ask for it, ignore this message.\n"
 	if byOwner {
-		text = "An owner of the Openholm installation at " + d.AdminHost + " started a password reset for your account.\n\n" +
+		text = "An owner of the " + product + " installation at " + d.AdminHost + " started a password reset for your account.\n\n" +
 			"Set a new password: " + url + "\n\n" +
 			"The link works once, for 1 hour.\n"
 	}
 	mailed = d.sendUserMail(ctx, "reset", notify.Mail{
 		To:      []string{u.Email},
-		Subject: "Reset your Openholm password",
+		Subject: "Reset your " + product + " password",
 		Text:    text,
 	})
 	return url, mailed, nil

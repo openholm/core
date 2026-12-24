@@ -496,19 +496,19 @@ func TestSignInRejectsHugePassword(t *testing.T) {
 func TestAuthStateNoUsers(t *testing.T) {
 	e := newEnv(t, "admin.example")
 	rec := e.do("GET", "/auth/state", nil)
-	var got map[string]bool
+	var got map[string]any
 	decode(t, rec, &got)
-	if rec.Code != 200 || len(got) != 3 || got["hasUsers"] || got["signedIn"] || got["mail"] {
+	if rec.Code != 200 || len(got) != 4 || got["hasUsers"] != false || got["signedIn"] != false || got["mail"] != false {
 		t.Errorf("state = %d %s, want hasUsers=false signedIn=false", rec.Code, rec.Body)
 	}
 	e.user("alex@site.test", true)
 	c := e.signIn("alex@site.test", goodPw)
 	decode(t, e.do("GET", "/auth/state", nil, withCookie(c)), &got)
-	if !got["hasUsers"] || !got["signedIn"] {
+	if got["hasUsers"] != true || got["signedIn"] != true {
 		t.Errorf("state with session = %v", got)
 	}
 	decode(t, e.do("GET", "/auth/state", nil), &got)
-	if !got["hasUsers"] || got["signedIn"] {
+	if got["hasUsers"] != true || got["signedIn"] != false {
 		t.Errorf("state without session = %v", got)
 	}
 }

@@ -272,3 +272,40 @@ func TestForgotThrottleApartFromSignIn(t *testing.T) {
 	}
 	e2.signIn("alex@site.test", goodPw)
 }
+
+func TestResetMailProductName(t *testing.T) {
+	m := &fakeMailer{}
+	e := envWithMail(t, m)
+	e.user("owner@site.test", true)
+	e.user("kate@site.test", false)
+
+	// Unset: today's wording.
+	forgot(e, "kate@site.test")
+	got := m.mails()[0]
+	if got.Subject != "Reset your Openholm password" || !strings.Contains(got.Text, "for your Openholm account.") {
+		t.Errorf("unset mail = %q / %q", got.Subject, got.Text)
+	}
+
+	e.saveBrand(map[string]any{"name": "Acme Studio"})
+	forgot(e, "kate@site.test")
+	got = m.mails()[1]
+	if got.Subject != "Reset your Acme Studio password" || !strings.Contains(got.Text, "for your Acme Studio account.") ||
+		strings.Contains(got.Text, "Openholm") {
+		t.Errorf("named mail = %q / %q", got.Subject, got.Text)
+	}
+
+	// An owner's reset names the installation the same way.
+	ctx := context.Background()
+	u, err := e.auth.UserByEmail(ctx, "kate@site.test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Deps{Auth: e.auth, Settings: e.settings, Mailer: m, AdminHost: "admin.x"}
+	if _, mailed, err := resetMail(ctx, d, u, true); err != nil || !mailed {
+		t.Fatalf("owner reset: mailed %v, err %v", mailed, err)
+	}
+	got = m.mails()[2]
+	if !strings.Contains(got.Text, "An owner of the Acme Studio installation at admin.x started") || strings.Contains(got.Text, "Openholm") {
+		t.Errorf("owner reset text = %q", got.Text)
+	}
+}

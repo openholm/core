@@ -571,6 +571,10 @@ func (a *App) adminRouter() http.Handler {
 	d := a.adminDeps()
 	a.apiDeps.Store(&d)
 	api, doc := adminapi.New(d)
+	// The sign-in screen needs the brand before a session exists: public, read-only, outside the API.
+	bh := adminapi.BrandHandler(d)
+	r.Handle("/api/brand.css", bh)
+	r.Handle("/api/brand/{kind}", bh)
 	r.Handle("/api/v1", api)
 	r.Handle("/api/v1/*", api)
 	r.Handle("/mcp", mcpserver.New(mcpserver.Deps{

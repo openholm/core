@@ -78,6 +78,8 @@ type stateOut struct {
 		HasUsers bool `json:"hasUsers"`
 		SignedIn bool `json:"signedIn"`
 		Mail     bool `json:"mail" doc:"The installation can send mail, so a password reset can be asked for by e-mail"`
+		// Brand is public: the sign-in screen shows it before anyone is known.
+		Brand BrandInfo `json:"brand" doc:"The installation's name, sign-in note and image addresses"`
 	}
 }
 
@@ -148,6 +150,12 @@ func registerAuthOps(api huma.API, d Deps) {
 		out.Body.HasUsers = n > 0
 		_, out.Body.SignedIn = UserFrom(ctx)
 		out.Body.Mail = d.mailOn()
+		// A branding value that cannot be read must not lock people out of the sign-in screen.
+		if v, err := loadBrand(ctx, d); err != nil {
+			slog.WarnContext(ctx, "adminapi: brand unreadable", "err", err)
+		} else {
+			out.Body.Brand = brandInfo(v)
+		}
 		return out, nil
 	})
 

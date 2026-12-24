@@ -272,6 +272,7 @@ type Manifest struct {
 	Sections      []ManifestSection             `json:"sections" nullable:"false"`
 	Collections   map[string]ManifestCollection `json:"collections" nullable:"false"`
 	Strings       map[string]string             `json:"strings" nullable:"false" doc:"The modules' admin strings in the admin language, merged into its dictionary"`
+	Brand         *ManifestBrand                `json:"brand,omitempty" doc:"What this site changes about the admin's look (logo, accent tokens); absent when it changes nothing"`
 }
 
 type manifestResp struct{ Body Manifest }
@@ -365,6 +366,9 @@ func registerManifestOps(api huma.API, d Deps) {
 		general, err := siteGeneral(ctx, d, st.ID)
 		if err != nil {
 			return nil, fail(ctx, "site settings", err)
+		}
+		if m.Brand, err = siteBrand(ctx, d, st); err != nil {
+			return nil, fail(ctx, "site brand", err)
 		}
 		m.Site.TimeZone = theme.Location(general.TimeZone).String()
 		m.Site.EditorListItems = general.listItems()

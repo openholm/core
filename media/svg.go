@@ -124,6 +124,13 @@ var (
 	attrEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
 )
 
+// SanitizeSVG returns src with scripts, event handlers and every other active part dropped, for a file served
+// outside the media store (the admin's brand images). A file that is not a plain SVG is ErrUnsupported.
+func SanitizeSVG(src []byte) ([]byte, error) {
+	out, _, _, err := sanitizeSVG(src)
+	return out, err
+}
+
 // sanitizeSVG returns the sanitised file and its size in pixels: from the viewBox, else from plain
 // width and height attributes (0 when unknown). A file that is not well-formed XML with an <svg> root in
 // the SVG namespace (or none) is ErrUnsupported.
