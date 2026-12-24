@@ -118,6 +118,8 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
     }
   }
 
+  // Installation settings belong to the whole admin, not to the open site.
+  const installation = group.scope === "installation";
   const title = embedded?.title ?? tOr(schema["x-openholm-label"], group.label);
   const sub = tOr(schema["x-openholm-help"], typeof schema["description"] === "string" ? schema["description"] : "");
 
@@ -131,7 +133,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
       setDraft(out.value);
       setErrors({});
       setState({ kind: "idle" });
-      toast.push({ message: t("siteSettings.saved", { host: site.host }), tone: "success" });
+      toast.push({ message: installation ? t("siteSettings.savedInstallation") : t("siteSettings.saved", { host: site.host }), tone: "success" });
       if (onSaved) onSaved(out);
       else client.setQueryData<Group[]>(settingsKey(site.id), (list) => list?.map((x) => (x.id === out.id ? out : x)));
       // The site name shows in the switcher and the Sites list.
@@ -196,7 +198,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
         </div>
       </section>
       {(dirty || state.kind !== "idle") && (
-        <SaveBar what="settings" changes={changes} host={site.host} state={state} online={online} onDiscard={discard} onSave={requestSave} />
+        <SaveBar what="settings" changes={changes} host={installation ? undefined : site.host} state={state} online={online} onDiscard={discard} onSave={requestSave} />
       )}
       {dialog}
     </>
@@ -204,7 +206,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
   if (embedded) return body;
   return (
     <div className={styles.page}>
-      <PageHead crumb={t("area.crumb", { site: site.name })} title={title} sub={sub} />
+      <PageHead crumb={installation ? t("area.crumbWorkspace") : t("area.crumb", { site: site.name })} title={title} sub={sub} />
       {body}
     </div>
   );

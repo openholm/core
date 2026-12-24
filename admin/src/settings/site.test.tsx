@@ -114,6 +114,27 @@ describe("site settings", () => {
     expect(api.bodies["PUT /sites/1/settings/general"]?.[1]).toEqual({ name: "Alex", tagline: { en: "Notes", uk: "Нотатки" } });
   });
 
+  it("an installation group speaks for the whole admin, not the open site", async () => {
+    const branding = {
+      id: "branding",
+      label: "Branding",
+      scope: "installation",
+      schema: { type: "object", title: "Branding", properties: { name: { type: "string", title: "Product name", maxLength: 40 } } },
+      value: { name: "" },
+    };
+    signedIn({ "PUT /sites/1/settings/branding": async (req) => json({ ...branding, value: await req.json() }) }, { groups: [branding] });
+    renderApp("/settings/site/branding");
+    expect(await screen.findByRole("heading", { level: 1, name: "Branding" })).toBeTruthy();
+    expect(screen.getByText("Settings · Workspace")).toBeTruthy();
+    expect(screen.queryByText("Settings · site.test")).toBeNull();
+    fireEvent.change(await screen.findByLabelText(/^Product name/), { target: { value: "Acme" } });
+    expect(await screen.findByText(/applies to the whole admin when you save/)).toBeTruthy();
+    expect(screen.queryByText(/goes live on site\.test/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save — goes live" }));
+    expect(await screen.findByText("Saved. Reload to see it.")).toBeTruthy();
+    expect(screen.queryByText(/live on site\.test/)).toBeNull();
+  });
+
   it("editing a refused field clears its error and recounts the problems", async () => {
     signedIn({
       "PUT /sites/1/settings/general": () =>

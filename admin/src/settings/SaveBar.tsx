@@ -18,7 +18,8 @@ export interface SaveBarProps {
   // What the bar talks about: the words differ ("old settings" / "old menu").
   what: "settings" | "menu";
   changes: number;
-  host: string;
+  // Absent for installation-wide settings, which go live for the whole admin and no one website.
+  host?: string;
   state: SaveState;
   online: boolean;
   onDiscard: () => void;
@@ -112,7 +113,7 @@ export function SaveBar({ what, changes, host, state, online, onDiscard, onSave,
     text = (
       <>
         <b>{plural(changes, "savebar.change.one", "savebar.change.other")}</b>{" "}
-        <span className={styles.saveDetail}>{t(menu ? "savebar.goesLiveMenu" : "savebar.goesLive", { host })}</span>
+        <span className={styles.saveDetail}>{host === undefined ? t("savebar.goesLiveAll") : t(menu ? "savebar.goesLiveMenu" : "savebar.goesLive", { host })}</span>
       </>
     );
   }
