@@ -1,0 +1,202 @@
+[
+  {
+    "accent": "#0a6f78",
+    "accentDark": "",
+    "light": {
+      "accent": "#0a6f78",
+      "accent-soft": "#d1f3f6",
+      "focus": "#0a6f78",
+      "focus-on-ink": "#4ea2ab",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#4ea2ab",
+      "accent-soft": "#02353a",
+      "focus": "#4ea2ab",
+      "focus-on-ink": "#0a6f78",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": true
+  },
+  {
+    "accent": "#1d3557",
+    "accentDark": "",
+    "light": {
+      "accent": "#1d3557",
+      "accent-soft": "#dfecff",
+      "focus": "#1d3557",
+      "focus-on-ink": "#7996be",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#7996be",
+      "accent-soft": "#1d2e47",
+      "focus": "#7996be",
+      "focus-on-ink": "#1d3557",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": true
+  },
+  {
+    "accent": "#ffd600",
+    "accentDark": "",
+    "light": {
+      "accent": "#7e6800",
+      "accent-soft": "#f2ebd1",
+      "focus": "#7e6800",
+      "focus-on-ink": "#ffd600",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#ffd600",
+      "accent-soft": "#362d0d",
+      "focus": "#ffd600",
+      "focus-on-ink": "#7e6800",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": true,
+    "adjustedDark": false
+  },
+  {
+    "accent": "#e63946",
+    "accentDark": "",
+    "light": {
+      "accent": "#cf1c34",
+      "accent-soft": "#ffe4e2",
+      "focus": "#cf1c34",
+      "focus-on-ink": "#ff585e",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#ff585e",
+      "accent-soft": "#442322",
+      "focus": "#ff585e",
+      "focus-on-ink": "#cf1c34",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": true,
+    "adjustedDark": true
+  },
+  {
+    "accent": "#000000",
+    "accentDark": "",
+    "light": {
+      "accent": "#000000",
+      "accent-soft": "#ebebeb",
+      "focus": "#000000",
+      "focus-on-ink": "#959595",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#959595",
+      "accent-soft": "#2e2e2e",
+      "focus": "#959595",
+      "focus-on-ink": "#000000",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": true
+  },
+  {
+    "accent": "#ffffff",
+    "accentDark": "",
+    "light": {
+      "accent": "#6b6a6a",
+      "accent-soft": "#ebebeb",
+      "focus": "#6b6a6a",
+      "focus-on-ink": "#ffffff",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#ffffff",
+      "accent-soft": "#2e2e2e",
+      "focus": "#ffffff",
+      "focus-on-ink": "#6b6a6a",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": true,
+    "adjustedDark": false
+  },
+  {
+    "accent": "#808080",
+    "accentDark": "",
+    "light": {
+      "accent": "#6b6a6a",
+      "accent-soft": "#ebebeb",
+      "focus": "#6b6a6a",
+      "focus-on-ink": "#959594",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#959594",
+      "accent-soft": "#2e2e2e",
+      "focus": "#959594",
+      "focus-on-ink": "#6b6a6a",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": true,
+    "adjustedDark": true
+  },
+  {
+    "accent": "#7c3aed",
+    "accentDark": "",
+    "light": {
+      "accent": "#7c3aed",
+      "accent-soft": "#ebe8ff",
+      "focus": "#7c3aed",
+      "focus-on-ink": "#a07dff",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#a07dff",
+      "accent-soft": "#2f2945",
+      "focus": "#a07dff",
+      "focus-on-ink": "#7c3aed",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": true
+  },
+  {
+    "accent": "",
+    "accentDark": "#4cc3cb",
+    "light": {
+      "accent": "#0a6f78",
+      "accent-soft": "#ddefef",
+      "focus": "#0a6f78",
+      "focus-on-ink": "#4cc3cb",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#4cc3cb",
+      "accent-soft": "#023538",
+      "focus": "#4cc3cb",
+      "focus-on-ink": "#0a6f78",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": false
+  },
+  {
+    "accent": "#0a6f78",
+    "accentDark": "#4cc3cb",
+    "light": {
+      "accent": "#0a6f78",
+      "accent-soft": "#d1f3f6",
+      "focus": "#0a6f78",
+      "focus-on-ink": "#4cc3cb",
+      "on-accent": "#ffffff"
+    },
+    "dark": {
+      "accent": "#4cc3cb",
+      "accent-soft": "#023538",
+      "focus": "#4cc3cb",
+      "focus-on-ink": "#0a6f78",
+      "on-accent": "#101113"
+    },
+    "adjustedLight": false,
+    "adjustedDark": false
+  }
+]
