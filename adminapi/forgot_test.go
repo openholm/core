@@ -55,9 +55,46 @@ func wantMailFailureLogged(t *testing.T, logs *syncBuf) {
 }
 
 func TestInviteMailNamesTheInviterByEmailWhenNoName(t *testing.T) {
-	m := inviteMail(auth.User{Email: "boss@site.test"}, site.Site{Name: "Docs"}, auth.Role{Name: "Editor"}, "new@site.test", "https://admin.x/invite?token=t")
+	m := inviteMail(auth.User{Email: "boss@site.test"}, site.Site{Name: "Docs"}, auth.Role{Name: "Editor"}, "new@site.test", "https://admin.x/invite?token=t", "")
 	if !strings.HasPrefix(m.Text, "boss@site.test invited you to Docs as Editor.") {
 		t.Errorf("text = %q", m.Text)
+	}
+}
+
+func TestInviteMailSubject(t *testing.T) {
+	invite := func(name string) notify.Mail {
+		return inviteMail(auth.User{Email: "boss@site.test"}, site.Site{Name: "Docs"}, auth.Role{Name: "Editor"}, "new@site.test", "https://admin.x/invite?token=t", name)
+	}
+	// With no product name set the subject is what it always was.
+	if got, want := invite("").Subject, "You are invited to Docs on openholm"; got != want {
+		t.Errorf("subject = %q, want %q", got, want)
+	}
+	m := invite("Acme Studio")
+	if got, want := m.Subject, "You are invited to Docs on Acme Studio"; got != want {
+		t.Errorf("subject = %q, want %q", got, want)
+	}
+	// The body never names the product, with or without a name.
+	for _, name := range []string{"", "Acme Studio"} {
+		if body := invite(name).Text; strings.Contains(strings.ToLower(body), "openholm") {
+			t.Errorf("body names the product: %q", body)
+		}
+	}
+}
+
+// The invite sent through the People screen takes the installation's name from its branding.
+func TestInviteMailProductName(t *testing.T) {
+	m := &fakeMailer{}
+	e := envWithMail(t, m)
+	s1 := e.site("one.localhost")
+	e.user("owner@site.test", true)
+	c := e.signIn("owner@site.test", goodPw)
+	role := e.roleID("editor")
+	e.do("POST", peoplePath(s1, ""), map[string]any{"email": "a@site.test", "roleId": role}, withCookie(c))
+	e.saveBrand(map[string]any{"name": "Acme Studio"})
+	e.do("POST", peoplePath(s1, ""), map[string]any{"email": "b@site.test", "roleId": role}, withCookie(c))
+	got := m.mails()
+	if len(got) != 2 || got[0].Subject != "You are invited to "+s1.Name+" on openholm" || got[1].Subject != "You are invited to "+s1.Name+" on Acme Studio" {
+		t.Errorf("subjects = %+v", got)
 	}
 }
 

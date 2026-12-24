@@ -69,14 +69,19 @@ func resetMail(ctx context.Context, d Deps, u auth.User, byOwner bool) (url stri
 }
 
 // inviteMail is the message that carries an invite link to email.
-func inviteMail(by auth.User, st site.Site, role auth.Role, email, url string) notify.Mail {
+// name is the installation's product name, "" when none is set.
+func inviteMail(by auth.User, st site.Site, role auth.Role, email, url, name string) notify.Mail {
 	inviter := by.Name
 	if strings.TrimSpace(inviter) == "" {
 		inviter = by.Email
 	}
+	// With no name set the subject stays as it was.
+	if name == "" {
+		name = "openholm"
+	}
 	return notify.Mail{
 		To:      []string{email},
-		Subject: "You are invited to " + st.Name + " on openholm",
+		Subject: "You are invited to " + st.Name + " on " + name,
 		Text: inviter + " invited you to " + st.Name + " as " + role.Name + ".\n\n" +
 			"Create your account: " + url + "\n\n" +
 			"The link works once, for 7 days.\n",

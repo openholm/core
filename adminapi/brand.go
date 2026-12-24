@@ -85,6 +85,17 @@ func (d Deps) productName(ctx context.Context) string {
 	return productNameOf(v)
 }
 
+// brandName is the installation's name when one is set, else "": for texts that stay as they are with no name.
+func (d Deps) brandName(ctx context.Context) string {
+	v, err := loadBrand(ctx, d)
+	if err != nil {
+		slog.WarnContext(ctx, "adminapi: brand name unreadable", "err", err)
+		return ""
+	}
+	name, _ := v["name"].(string)
+	return strings.TrimSpace(name)
+}
+
 func productNameOf(v map[string]any) string {
 	if name, _ := v["name"].(string); strings.TrimSpace(name) != "" {
 		return strings.TrimSpace(name)

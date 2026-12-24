@@ -455,7 +455,7 @@ func registerPeopleOps(api huma.API, d Deps) {
 				return nil, fail(ctx, "new invite", err)
 			}
 			out.Body.InviteURL = site.AdminURL(d.AdminHost, "/invite?token="+tok)
-			out.Body.Mailed = d.sendUserMail(ctx, "invite", inviteMail(u, st, role, email, out.Body.InviteURL))
+			out.Body.Mailed = d.sendUserMail(ctx, "invite", inviteMail(u, st, role, email, out.Body.InviteURL, d.brandName(ctx)))
 		default:
 			return nil, fail(ctx, "user by email", err)
 		}
