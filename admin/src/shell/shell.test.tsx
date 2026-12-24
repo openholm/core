@@ -1,12 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { Route, Routes } from "react-router";
+import type { ReactNode } from "react";
+import { useLayoutEffect, useState } from "react";
+import { Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAUTHORIZED_EVENT } from "../api/client";
 import { manifestOf, meOf, siteA, siteB } from "../test/fixtures";
 import { json, mockApi, noContent } from "../test/mockApi";
 import { renderApp, renderTree } from "../test/renderApp";
+import { App } from "../app/App";
 import { Shell } from "./Shell";
 
 beforeEach(() => {
@@ -15,6 +17,15 @@ beforeEach(() => {
   document.documentElement.removeAttribute("data-theme");
 });
 afterEach(() => vi.unstubAllGlobals());
+
+// Notes whether the site's <style> is in <head> at every commit of its subtree, keyed by the path.
+function Probe({ seen, children }: { seen: { path: string; style: boolean }[]; children: ReactNode }) {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    seen.push({ path: pathname, style: document.getElementById("openholm-site-brand") !== null });
+  });
+  return children;
+}
 
 function signedIn(sites = [siteA], withSettings = false, mail = false) {
   let session = true;
@@ -347,7 +358,15 @@ describe("shell", () => {
 
     it("site brand follows site and area", async () => {
       serveBranded();
-      const { router } = renderApp("/c/pages");
+      // Records what <head> holds in the very commit the shell changes in: a parent's layout effect runs after the
+      // shell's own, before any passive effect, so a style left for a passive effect would show here.
+      const seen: { path: string; style: boolean }[] = [];
+      const { router } = renderTree(
+        <Probe seen={seen}>
+          <App />
+        </Probe>,
+        "/c/pages",
+      );
       await screen.findByRole("heading", { name: "Pages" });
       await waitFor(() => expect(style()).not.toBeNull());
       expect(style()!.textContent).toContain("--openholm-color-accent: #b3261e;");
@@ -356,11 +375,13 @@ describe("shell", () => {
 
       // A Workspace screen shows the installation's brand; the record stays for the next load.
       await act(() => router.navigate("/settings/roles"));
-      await waitFor(() => expect(style()).toBeNull());
+      expect(style()).toBeNull();
       expect(record()).not.toBeNull();
+      expect(seen.filter((s) => s.path === "/settings/roles").every((s) => !s.style)).toBe(true);
 
       await act(() => router.navigate("/c/pages"));
-      await waitFor(() => expect(style()).not.toBeNull());
+      expect(style()).not.toBeNull();
+      expect(seen.filter((s) => s.path === "/c/pages").at(-1)?.style).toBe(true);
 
       // A site with no brand clears the style and the record.
       const user = userEvent.setup();

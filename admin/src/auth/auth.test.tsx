@@ -134,15 +134,49 @@ describe("reset", () => {
     expect(api.bodies["POST /auth/reset"]).toEqual([{ token: "tok123", password: "a brand new passphrase" }]);
   });
 
-  it("keeps the mail flag it read for the brand when a link signs in", async () => {
-    // The reset page reads /auth/state for the brand, so the sign-in only flips signedIn and keeps mail.
-    const api = backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, mail: true }) });
-    renderApp("/reset?token=tok123");
+  // A backend whose state follows a session flag the reset and sign-out calls flip; the first `failures` reads fail.
+  function resetBackend(failures: number) {
+    let session = false;
+    let reads = 0;
+    const api = backend({
+      "GET /auth/state": () => (reads++ < failures ? problem(500, "boom") : json({ hasUsers: true, signedIn: session, mail: true })),
+      "POST /auth/reset": () => {
+        session = true;
+        return noContent();
+      },
+      "POST /auth/sign-out": () => {
+        session = false;
+        return noContent();
+      },
+    });
+    return api;
+  }
+
+  async function resetAndSignOut() {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("New password"), "a brand new passphrase");
     await user.click(screen.getByRole("button", { name: "Set password and sign in" }));
     expect(await screen.findByRole("heading", { name: "Pages" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Account" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    await user.click(await screen.findByRole("button", { name: "Forgot password?" }));
+    expect(screen.getByRole("button", { name: "Send reset link" })).toBeTruthy();
+  }
+
+  it("keeps the mail flag the page read for the brand when a link signs in", async () => {
+    // The reset page reads /auth/state for the brand, so the sign-in only flips signedIn and keeps mail.
+    const api = resetBackend(0);
+    renderApp("/reset?token=tok123");
+    await resetAndSignOut();
     expect(api.count("GET /auth/state")).toBe(1);
+  });
+
+  it("reads the auth state again after a link sign-in when the page could not read it, so the mail flag is not lost", async () => {
+    const api = resetBackend(1);
+    renderApp("/reset?token=tok123");
+    // The failed read leaves nothing cached: the sign-in cannot guess mail and reads the state again.
+    await resetAndSignOut();
+    expect(api.count("GET /auth/state")).toBe(2);
   });
 
   it("refuses a short password before calling the server", async () => {

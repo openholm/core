@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import type { components } from "../api/schema";
 import { thumbUrl } from "../media/api";
 import type { Manifest } from "../shell/context";
@@ -74,12 +74,13 @@ export function useSiteBrand(siteId: number | undefined, manifest: Manifest | un
     else writeStored(SITE_BRAND_KEY, JSON.stringify(fresh));
   }, [fresh]);
 
-  useEffect(() => {
+  // A layout effect, so the tokens change in the commit that changes the logos, not a frame after it.
+  useLayoutEffect(() => {
     applySiteBrand(shown !== null && !away ? shown : null);
   }, [shown, away]);
 
   // Leaving the shell (sign-out, a session that ended) leaves the installation's look.
-  useEffect(() => () => applySiteBrand(null), []);
+  useLayoutEffect(() => () => applySiteBrand(null), []);
 
   return shown === null || away ? null : logosOf(shown);
 }
