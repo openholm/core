@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/queryClient";
 import { MediaScopeContext } from "../media/scope";
 import { json, mockApi } from "../test/mockApi";
-import { shownPointers } from "./fields";
+import { kindOf, shownPointers } from "./fields";
 import { SchemaForm } from "./SchemaForm";
 
 // The form block's data schema (openholm.com/modules/forms/block.go): `form` is one of the site's forms.
@@ -214,5 +214,49 @@ describe("unused fields", () => {
 
   it("does not count its errors as shown", () => {
     expect(shownPointers(sup, { caption: 1 }, { "/caption": "bad", "/title": "bad" })).toEqual(["/title"]);
+  });
+});
+
+// A list of short enum values with the "checks" widget (the organization module's opening days) and a date field.
+const daysSchema = {
+  type: "array",
+  title: "Days",
+  uniqueItems: true,
+  items: { type: "string", enum: ["mo", "tu", "we"] },
+  "x-openholm-widget": "checks",
+  "x-openholm-enum-labels": { mo: "Mon", tu: "Tue", we: "Wed" },
+};
+const dateSchema = { type: "string", title: "From", format: "date", pattern: "^$|^\\d{4}-\\d{2}-\\d{2}$", default: "" };
+const checksSchema = { type: "object", properties: { days: daysSchema, from: dateSchema } };
+
+describe("checks and date widgets", () => {
+  it("picks the kinds", () => {
+    expect(kindOf({ root: {} }, daysSchema)).toBe("checks");
+    expect(kindOf({ root: {} }, dateSchema)).toBe("date");
+  });
+
+  it("toggles days and stores them in enum order", async () => {
+    const onValue = vi.fn();
+    render(<TagsHost initial={{ days: ["we"] }} onValue={onValue} schema={checksSchema} />);
+    const group = screen.getByRole("group", { name: /^Days/ });
+    expect(group).toBeTruthy();
+    const mon = screen.getByRole("button", { name: "Mon" });
+    expect(screen.getByRole("button", { name: "Tue" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Wed" }).getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(mon);
+    expect(onValue).toHaveBeenLastCalledWith({ days: ["mo", "we"] });
+    await userEvent.click(screen.getByRole("button", { name: "Wed" }));
+    expect(onValue).toHaveBeenLastCalledWith({ days: ["mo"] });
+  });
+
+  it("edits a date as YYYY-MM-DD; clearing it drops the value, as with any text field", () => {
+    const onValue = vi.fn();
+    const { container } = render(<TagsHost initial={{ from: "2027-01-01" }} onValue={onValue} schema={checksSchema} />);
+    const input = container.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(input.value).toBe("2027-01-01");
+    fireEvent.change(input, { target: { value: "2027-02-03" } });
+    expect(onValue).toHaveBeenLastCalledWith({ from: "2027-02-03" });
+    fireEvent.change(input, { target: { value: "" } });
+    expect(onValue).toHaveBeenLastCalledWith({});
   });
 });

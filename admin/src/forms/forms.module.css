@@ -121,3 +121,42 @@
 .sharedLink:hover {
   color: var(--openholm-color-text);
 }
+
+/* "x-openholm-widget": "checks": one toggle per enum value (opening days); a pressed one is filled. */
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-4);
+}
+
+.check {
+  min-width: 44px;
+  min-height: var(--openholm-size-control-lg);
+  padding: 0 var(--openholm-space-8);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.check:hover:not(:disabled) {
+  border-color: var(--openholm-color-text-2);
+}
+
+.check:focus-visible {
+  outline: none;
+  border-color: var(--openholm-color-focus);
+  box-shadow: 0 0 0 3px var(--openholm-color-accent-soft);
+}
+
+.check[aria-pressed="true"] {
+  border-color: var(--openholm-color-accent);
+  background: var(--openholm-color-accent-soft);
+}
+
+.check:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

@@ -49,6 +49,8 @@ export type Kind =
   | "terms"
   | "ref"
   | "datetime"
+  | "date"
+  | "checks"
   | "object"
   | "locales"
   | "spans"
@@ -106,6 +108,8 @@ export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
       if (schema["x-openholm-widget"] === "ref") return "ref";
       // "x-openholm-widget": "datetime": an RFC 3339 date-time, edited in the site's time zone.
       if (schema["x-openholm-widget"] === "datetime") return "datetime";
+      // "format": "date": a calendar date, YYYY-MM-DD, with the browser's date input.
+      if (schema["format"] === "date") return "date";
       return (num(schema["maxLength"]) ?? 0) > LONG_TEXT ? "textarea" : "text";
     case "integer":
     case "number": {
@@ -130,6 +134,8 @@ export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
       if (items["type"] === "string" && schema["x-openholm-widget"] === "terms") return "terms";
       // "x-openholm-widget": "ref" on a list of strings: document ids in order ("x-openholm-ref", content.RefField).
       if (items["type"] === "string" && schema["x-openholm-widget"] === "ref") return "ref";
+      // "x-openholm-widget": "checks" on a list of enum strings: one toggle per value (opening days).
+      if (items["type"] === "string" && schema["x-openholm-widget"] === "checks" && Array.isArray(items["enum"]) && items["enum"].every((v) => typeof v === "string")) return "checks";
       return items["type"] === "object" && isObject(items["properties"]) ? "repeater" : "unsupported";
     }
     default:
@@ -384,6 +390,45 @@ export function Node(p: NodeProps) {
         </Part>
       );
     }
+    case "checks": {
+      const names = isObject(schema["x-openholm-enum-labels"]) ? schema["x-openholm-enum-labels"] : {};
+      const all = (itemsOf(ctx, schema)?.["enum"] ?? []) as string[];
+      const chosen = new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+      // Stored in enum order, whatever order the toggles were pressed in.
+      const toggle = (v: string) => {
+        const next = new Set(chosen);
+        if (next.has(v)) next.delete(v);
+        else next.add(v);
+        onChange(all.filter((x) => next.has(x)));
+      };
+      return (
+        <Part label={label} hint={hint} error={error} required={required}>
+          <div className={styles.checks} role="group" aria-label={label} data-pointer={pointer}>
+            {all.map((v) => {
+              const name = names[v];
+              return (
+                <button key={v} type="button" className={styles.check} aria-pressed={chosen.has(v)} disabled={ctx.readOnly} onClick={() => toggle(v)}>
+                  {typeof name === "string" ? tOr(name, name) : v}
+                </button>
+              );
+            })}
+          </div>
+        </Part>
+      );
+    }
+    case "date":
+      return (
+        <TextField
+          type="date"
+          label={label}
+          hint={hint}
+          error={error}
+          required={required}
+          data-pointer={pointer}
+          value={typeof value === "string" ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
     case "textarea":
       return (
         <TextArea

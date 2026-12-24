@@ -278,6 +278,12 @@ another) goes in `SettingsGroup.Check`, `func(v map[string]any) []module.FieldEr
 schema passed (admin, MCP and CLI), and its errors refuse the save field by field (`Pointer` "/locations/1/key").
 Numbers in `v` are `json.Number`.
 
+Two form widgets fit settings that hold days and dates: a list of short enum strings with `"x-openholm-widget":
+"checks"` shows one toggle per value (labels from the list's `x-openholm-enum-labels`) and stores the chosen values in
+enum order; a string with `"format": "date"` is the browser's date input, `YYYY-MM-DD` (give it the pattern
+`^$|^\d{4}-\d{2}-\d{2}$` too: the server checks patterns, not formats). Clearing a field drops it from the value, so
+its default applies.
+
 Each main section with items is one entry of the admin's icon rail; Settings opens the site and workspace sections.
 The Content section's panel has groups: `MenuItem.Group` and `CollectionDef.Group` take `module.GroupTypes`
 (`types`), `module.GroupWorkflow` (`workflow`), `module.GroupFooter` (`footer`, pinned to the panel's bottom) or a group
