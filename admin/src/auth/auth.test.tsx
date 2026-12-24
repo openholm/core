@@ -261,8 +261,10 @@ describe("brand on the sign-in screens", () => {
   it("shows the installation's logo, name and title", async () => {
     backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: acme }) });
     renderApp("/sign-in");
-    const img = await screen.findByRole("img", { name: "Acme" });
+    const text = await screen.findByText("Acme");
+    const img = text.closest("header")!.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("/api/brand/logo?v=1");
+    expect(img.getAttribute("alt")).toBe("");
     expect(screen.getByText("Acme")).toBeTruthy();
     expect(screen.queryByText("Openholm")).toBeNull();
     expect(document.title).toBe("Acme");
@@ -275,7 +277,7 @@ describe("brand on the sign-in screens", () => {
     applySiteBrand(rec);
     backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: acme }) });
     renderApp("/sign-in");
-    await screen.findByRole("img", { name: "Acme" });
+    await screen.findByText("Acme");
     expect(document.head.querySelector("style#openholm-site-brand")).toBeNull();
     expect(localStorage.getItem(SITE_BRAND_KEY)).toBeNull();
   });
@@ -307,7 +309,7 @@ describe("brand on the sign-in screens", () => {
   it("shows the note on the sign-in screen only", async () => {
     backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: { ...acme, signInNote: "Support: help" } }) });
     const reset = renderApp("/reset?token=t");
-    expect(await screen.findByRole("img", { name: "Acme" })).toBeTruthy();
+    expect(await screen.findByText("Acme")).toBeTruthy();
     expect(screen.getByLabelText("New password")).toBeTruthy();
     expect(screen.queryByText("Support: help")).toBeNull();
     reset.unmount();

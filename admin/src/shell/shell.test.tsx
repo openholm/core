@@ -420,7 +420,8 @@ describe("shell", () => {
       });
       renderApp("/c/pages");
       // The top bar already carries the stored logo while the manifest is out.
-      expect((await screen.findByRole("img", { name: "Openholm" })).getAttribute("src")).toBe("/stored-logo.png");
+      await screen.findByText("OPENHOLM");
+      expect(screen.getAllByRole("banner")[0]!.querySelector("img")?.getAttribute("src")).toBe("/stored-logo.png");
     });
 
     it("sign-out clears the record and the style", async () => {

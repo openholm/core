@@ -28,13 +28,14 @@ export function BrandMark({ size, name, logo, logoDark, logoHasName, uppercase, 
   const light = logo || logoDark || null;
   const dark = logoDark || logo || null;
   const text = showName ? brandText(name, light !== null, logoHasName, uppercase) : null;
-  const alt = name !== "" ? name : t("brand.name");
+  // The name text beside the logo already says it (the caller may place that text); alone, the logo carries the name.
+  const alt = brandText(name, true, logoHasName) !== null ? "" : name !== "" ? name : t("brand.name");
   const dims = { height: size, maxWidth: size * 4 };
   return (
     <>
       {light === null ? (
         <span className={`${styles.square} ${size === 36 ? styles.large : styles.small}`} aria-hidden="true">
-          {(name !== "" ? name.charAt(0) : "O").toUpperCase()}
+          {(name !== "" ? (Array.from(name)[0] ?? "O") : "O").toUpperCase()}
         </span>
       ) : light === dark ? (
         <img className={styles.logo} src={light} alt={alt} style={dims} />

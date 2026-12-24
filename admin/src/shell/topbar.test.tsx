@@ -128,7 +128,10 @@ describe("top bar", () => {
       renderApp("/c/pages");
       await screen.findByRole("heading", { name: "Pages" });
       const bar = screen.getAllByRole("banner")[0]!;
-      expect(within(bar).getByRole("img", { name: "Acme" }).getAttribute("src")).toBe("/api/brand/logo?v=1");
+      const logo = bar.querySelector("img")!;
+      expect(logo.getAttribute("src")).toBe("/api/brand/logo?v=1");
+      // The name text beside the logo names it.
+      expect(logo.getAttribute("alt")).toBe("");
       expect(within(bar).getByText("ACME")).toBeTruthy();
     });
 
@@ -144,7 +147,7 @@ describe("top bar", () => {
       renderApp("/c/pages");
       await screen.findByRole("heading", { name: "Pages" });
       const bar = screen.getAllByRole("banner")[0]!;
-      await waitFor(() => expect(within(bar).getByRole("img", { name: "Acme" }).getAttribute("src")).toBe("/api/v1/sites/1/media/ab/thumb?v=v2"));
+      await waitFor(() => expect(bar.querySelector("img")?.getAttribute("src")).toBe("/api/v1/sites/1/media/ab/thumb?v=v2"));
       expect(bar.querySelectorAll("img")).toHaveLength(1);
       expect(within(bar).getByText("ACME")).toBeTruthy();
     });
@@ -154,7 +157,7 @@ describe("top bar", () => {
       renderApp("/c/pages");
       await screen.findByRole("heading", { name: "Pages" });
       await waitFor(() => expect(document.getElementById("openholm-site-brand")).not.toBeNull());
-      expect(within(screen.getAllByRole("banner")[0]!).getByRole("img", { name: "Openholm" }).getAttribute("src")).toBe("/api/brand/logo?v=1");
+      expect(screen.getAllByRole("banner")[0]!.querySelector("img")?.getAttribute("src")).toBe("/api/brand/logo?v=1");
     });
   });
 });
