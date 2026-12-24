@@ -151,6 +151,13 @@ describe("site brand", () => {
     expect(siteStyles()).toHaveLength(1);
   });
 
+  it("skips the pre-session routes, which always show the installation's brand", () => {
+    window.localStorage.setItem(SITE_BRAND_KEY, JSON.stringify(rec));
+    window.localStorage.setItem(SITE_KEY, "3");
+    for (const path of ["/sign-in", "/reset", "/invite"]) applyStoredSiteBrand(path);
+    expect(siteStyles()).toHaveLength(0);
+  });
+
   it("skips a record of another site", () => {
     window.localStorage.setItem(SITE_BRAND_KEY, JSON.stringify(rec));
     window.localStorage.setItem(SITE_KEY, "4");

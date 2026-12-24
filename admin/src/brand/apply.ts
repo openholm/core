@@ -53,11 +53,15 @@ export function applySiteBrand(rec: SiteBrandRecord | null): void {
   document.head.appendChild(style);
 }
 
+// The screens shown without a session: they always carry the installation's brand, never a site's.
+const preSession = ["/sign-in", "/reset", "/invite"];
+
 // Applies the stored record before React renders, when it belongs to the site the shell will open and the route is
-// not a Workspace one. The manifest replaces or removes it afterwards.
+// neither a Workspace one nor a pre-session one. The manifest replaces or removes it afterwards.
 export function applyStoredSiteBrand(path: string): void {
   const rec = readRecord();
   if (rec === null || readStored(SITE_KEY) !== String(rec.site)) return;
+  if (inWorkspace(preSession, path)) return;
   if (inWorkspace(rec.workspace, path)) return;
   applySiteBrand(rec);
 }

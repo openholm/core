@@ -24,6 +24,11 @@ export function useAuthState() {
       const state = unwrap(await api.GET("/auth/state"));
       // The page's name, title and icon follow the installation as soon as it is known.
       applyInstallationBrand(state.brand ?? noBrand);
+      // A session that ended (or a link page) shows the installation's brand: the last site's look is dropped.
+      if (!state.signedIn) {
+        removeStored(SITE_BRAND_KEY);
+        applySiteBrand(null);
+      }
       return state;
     },
     staleTime: Infinity,

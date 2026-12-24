@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyInstallationBrand } from "../brand/apply";
+import { applyInstallationBrand, applySiteBrand, SITE_BRAND_KEY } from "../brand/apply";
 import { manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
@@ -266,6 +266,18 @@ describe("brand on the sign-in screens", () => {
     expect(screen.getByText("Acme")).toBeTruthy();
     expect(screen.queryByText("Openholm")).toBeNull();
     expect(document.title).toBe("Acme");
+  });
+
+  it("drops a stored site brand when the session is gone", async () => {
+    // A session that ended leaves the last site's look behind; the sign-in screen is the installation's.
+    const rec = { site: 3, css: 'html[data-theme="dark"] { --x: 1; }\n', logoHasName: false, workspace: [] };
+    localStorage.setItem(SITE_BRAND_KEY, JSON.stringify(rec));
+    applySiteBrand(rec);
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: acme }) });
+    renderApp("/sign-in");
+    await screen.findByRole("img", { name: "Acme" });
+    expect(document.head.querySelector("style#openholm-site-brand")).toBeNull();
+    expect(localStorage.getItem(SITE_BRAND_KEY)).toBeNull();
   });
 
   it("shows the first letter of a name with no logo", async () => {
