@@ -778,6 +778,7 @@ Funcs are shared by every theme. A "theme-bound" func acts on the theme it runs 
 | `seoTitle` | seo | `seoTitle pattern page site home` | `pattern` with `{page}` and `{site}` replaced; the site name alone when `home` is true or the page title is empty; the page title alone when the pattern is empty. |
 | `seoHead` | seo | `seoHead .Data` | The page's `seo.Head` when the data provides one (`SEOHead()`), else nil: `{{ with seoHead .Data }}…{{ end }}`. |
 | `jsonld` | seo | `jsonld .Data.SEO.Graph …` | The value as JSON for `<script type="application/ld+json">` (`<`, `>`, `&` escaped). |
+| `org` | organization | `org .` (a `module.View`) | The business of the site in the page's language (`*organization.Org`: `.Type`, `.LegalName`, `.Phones`, `.Email`, `.Locations`, `.Location "key"`, …; a location's `.Name`, `.Address`, `.Phones` with `.Href` tel: links, `.Hours` rows `.Days`/`.Time`/`.Closed`, `.Exceptions`), or nil when the module is off for the site or the site is not published by an organization: `{{ with org . }}…{{ end }}`. Call it only in templates under the theme's `modules/organization/` (parsed only when the module is in the build; a build without it has no such func). See the module's README. |
 
 ## Render cache
 
