@@ -36,6 +36,9 @@ type Prepared = { data: string } | { error: string };
 export function ImageFileField({ label, hint, error, required, value, onChange, pointer, readOnly, image }: ImageFileFieldProps) {
   const labelId = useId();
   const input = useRef<HTMLInputElement>(null);
+  // Reading a file takes a while: the newest callback is the one to call, so an edit made meanwhile is not lost.
+  const latest = useRef(onChange);
+  latest.current = onChange;
   // Why the last file was refused; the value stays as it was.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [over, setOver] = useState(false);
@@ -50,7 +53,7 @@ export function ImageFileField({ label, hint, error, required, value, onChange, 
       return;
     }
     setRefusal(null);
-    onChange({ data: made.data });
+    latest.current({ data: made.data });
   }
 
   function drop(e: DragEvent) {
@@ -68,9 +71,9 @@ export function ImageFileField({ label, hint, error, required, value, onChange, 
       <div
         className={[styles.zone, over ? styles.zoneOver : "", error ? styles.zoneInvalid : ""].filter(Boolean).join(" ")}
         onDragOver={(e) => {
-          if (readOnly) return;
+          // Also when read-only: a file dropped anywhere must never make the browser open it.
           e.preventDefault();
-          setOver(true);
+          if (!readOnly) setOver(true);
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}

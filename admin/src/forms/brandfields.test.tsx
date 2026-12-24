@@ -1,6 +1,7 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ImageFileField } from "./ImageFileField";
 import { renderForm } from "../test/renderForm";
 
 // The appearance settings' fields (core/settings/core.go).
@@ -68,6 +69,20 @@ describe("colour field", () => {
     expect(screen.queryByRole("group", { name: "Light preview" })).toBeNull();
   });
 
+  it("a half-typed hex keeps the last previews", async () => {
+    renderForm({ schema: colours, initial: {} });
+    const box = screen.getByRole("textbox", { name: "Accent colour" });
+    await userEvent.type(box, "#1d3557");
+    expect(screen.getByRole("group", { name: "Light preview" })).toBeTruthy();
+    await userEvent.type(box, "{Backspace}{Backspace}{Backspace}");
+    expect((box as HTMLInputElement).value).toBe("#1d3");
+    expect(screen.getByRole("group", { name: "Light preview" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Dark preview" })).toBeTruthy();
+    // Clearing the text does remove them.
+    await userEvent.clear(box);
+    expect(screen.queryByRole("group", { name: "Light preview" })).toBeNull();
+  });
+
   it("the sibling dark accent changes the dark preview", () => {
     renderForm({ schema: colours, initial: { accent: "#1d3557", accentDark: "#ffd600" } });
     const dark = screen.getByRole("group", { name: "Dark preview" });
@@ -109,5 +124,34 @@ describe("image file field", () => {
     view.unmount();
     renderForm({ schema: images(), initial: { logo: { data: "data:image/png;base64,AAAA" } }, errors: { "/logo/data": "Logo is too long." } });
     expect(screen.getByText("Logo is too long.")).toBeTruthy();
+  });
+
+  const rules = { maxBytes: 102400, types: ["image/svg+xml"], maxSide: 256 };
+  const bare = (onChange: (v: unknown) => void, readOnly = false) => (
+    <ImageFileField label="Logo" required={false} value={undefined} onChange={onChange} pointer="/logo" readOnly={readOnly} image={rules} />
+  );
+
+  it("a file read while the form changed calls the newest onChange", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { container, rerender } = render(bare(first));
+    // The change is fired and the form re-renders before the file has been read.
+    fireEvent.change(fileInput(container), { target: { files: [svg()] } });
+    rerender(bare(second));
+    await waitFor(() => expect(second).toHaveBeenCalledWith({ data: expect.stringMatching(/^data:image\/svg\+xml;base64,/) }));
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("a drop on a read-only zone is taken from the browser and does nothing", () => {
+    const onChange = vi.fn();
+    const { container } = render(bare(onChange, true));
+    const zone = container.querySelector("input[type=file]")!.parentElement!;
+    const over = createEvent.dragOver(zone);
+    fireEvent(zone, over);
+    expect(over.defaultPrevented).toBe(true);
+    const drop = createEvent.drop(zone, { dataTransfer: { files: [svg()] } });
+    fireEvent(zone, drop);
+    expect(drop.defaultPrevented).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

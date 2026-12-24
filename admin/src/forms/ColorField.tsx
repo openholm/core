@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
+import { useRef } from "react";
 import { t } from "../i18n/t";
 import { derive } from "../brand/derive";
-import type { TokenSet } from "../brand/derive";
+import type { TokenSet, Tokens } from "../brand/derive";
 import { Field } from "../ui";
 import control from "../ui/control.module.css";
 import styles from "./brandfields.module.css";
@@ -27,7 +28,11 @@ const hex = /^#[0-9a-fA-F]{6}$/;
 export function ColorField({ label, hint, error, required, value, onChange, pointer, readOnly, derived }: ColorFieldProps) {
   const text = typeof value === "string" ? value : "";
   const valid = hex.test(text);
-  const tokens = derived ? derive(text, derived.accentDark) : null;
+  // While a hex is half typed the previews stay as they were, instead of vanishing on every keystroke.
+  const last = useRef<Tokens | null>(null);
+  const incomplete = text !== "" && !valid;
+  const tokens = derived ? (incomplete ? last.current : derive(text, derived.accentDark)) : null;
+  last.current = tokens;
   return (
     <div className={styles.color}>
       <Field label={label} hint={hint} error={error} required={required}>
