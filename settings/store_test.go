@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -376,5 +377,69 @@ func TestSettingsGroupCheck(t *testing.T) {
 	}
 	if got := getMap(t, s, st.ID, "t")["a"]; got != "y" {
 		t.Errorf("a = %v, want y", got)
+	}
+}
+
+func TestBrandingDefaults(t *testing.T) {
+	s, st, _ := newStore(t)
+	want := `{"accent":"","accentDark":"","logoHasName":false,"name":"","signInNote":""}`
+	raw, err := s.Get(context.Background(), st.ID, "branding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != want {
+		t.Errorf("branding = %s, want %s (no image keys)", raw, want)
+	}
+	g, _ := s.Group("branding")
+	if g.Scope != module.ScopeInstallation || !g.Owner || g.Section != module.SectionWorkspace || g.Order != 50 {
+		t.Errorf("branding group = %+v", g)
+	}
+	if err := s.Put(context.Background(), st.ID, "branding", json.RawMessage(`{"name":"Acme"}`), 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := getMap(t, s, 999, "branding")["name"]; got != "Acme" {
+		t.Errorf("name on another site id = %v, want Acme (one row for the installation)", got)
+	}
+	site, _ := s.Group("site_branding")
+	if site.Scope == module.ScopeInstallation || !site.Owner || site.Section != module.SectionSiteLook || site.Order != 30 {
+		t.Errorf("site_branding group = %+v", site)
+	}
+}
+
+func TestBrandingCheck(t *testing.T) {
+	s, st, _ := newStore(t)
+	ctx := context.Background()
+	bigPNG := "data:image/png;base64," + base64.StdEncoding.EncodeToString(make([]byte, 104000))
+	webp := "data:image/webp;base64," + base64.StdEncoding.EncodeToString([]byte("RIFF....WEBPVP8 "))
+	svg := "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`))
+	tooDark := "This colour is too dark for the dark theme: it needs 4.5:1 against the background"
+	for _, tc := range []struct {
+		grp, value, pointer, message string // pointer "" = accepted
+	}{
+		{"branding", `{"logo":{"data":"` + bigPNG + `"}}`, "/logo", "over the limit"},
+		{"branding", `{"favicon":{"data":"` + webp + `"}}`, "/favicon", "PNG or SVG"},
+		{"branding", `{"logo":{"data":"` + svg + `"},"favicon":{"data":"` + svg + `"}}`, "", ""},
+		{"branding", `{"accentDark":"#1d3557"}`, "/accentDark", tooDark},
+		{"site_branding", `{"accentDark":"#1d3557"}`, "/accentDark", tooDark},
+		{"branding", `{"accent":"#ffd600"}`, "", ""},
+		{"branding", `{"accent":"#ffd600","accentDark":"#8ecae6"}`, "", ""},
+		{"branding", `{"accent":"#fff"}`, "/accent", ""},
+		{"branding", `{"accentDark":"red"}`, "/accentDark", ""},
+		{"site_branding", `{"accent":"#fff"}`, "/accent", ""},
+		{"branding", `{"name":"` + strings.Repeat("x", 41) + `"}`, "/name", ""},
+		{"branding", `{"name":"` + strings.Repeat("x", 40) + `"}`, "", ""},
+		{"branding", `{"signInNote":"` + strings.Repeat("x", 201) + `"}`, "/signInNote", ""},
+		{"site_branding", `{"logo":{"id":"0123456789ab"},"accent":"#0a6f78"}`, "", ""},
+	} {
+		err := s.Put(ctx, st.ID, tc.grp, json.RawMessage(tc.value), 0)
+		var vv module.ValidationError
+		switch {
+		case tc.pointer == "" && err != nil:
+			t.Errorf("%s %.60s: %v, want saved", tc.grp, tc.value, err)
+		case tc.pointer != "" && (!errors.As(err, &vv) || len(vv.Errors) == 0 || vv.Errors[0].Pointer != tc.pointer):
+			t.Errorf("%s %.60s: err = %v, want a refusal at %s", tc.grp, tc.value, err, tc.pointer)
+		case tc.pointer != "" && !strings.Contains(vv.Errors[0].Message, tc.message):
+			t.Errorf("%s %.60s: message %q, want %q", tc.grp, tc.value, vv.Errors[0].Message, tc.message)
+		}
 	}
 }

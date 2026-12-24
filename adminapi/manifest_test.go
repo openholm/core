@@ -135,7 +135,7 @@ func TestManifestFiltered(t *testing.T) {
 
 	// The owner sees roles, Domain and the owner-only Analytics settings too, and every permission.
 	ow := c.manifest("owner")
-	if got := ow.items(); got != "content/pages.page,media/media,site.general/domain,site.look/menus,site.search/site.analytics,site.access/people,workspace/sites,workspace/roles,workspace/tokens,workspace/jobs" {
+	if got := ow.items(); got != "content/pages.page,media/media,site.general/domain,site.look/menus,site.look/site.site_branding,site.search/site.analytics,site.access/people,workspace/sites,workspace/roles,workspace/tokens,workspace/jobs,workspace/site.branding" {
 		t.Errorf("owner items = %s", got)
 	}
 	// Sections come in the order of the core's list, each with its area.
@@ -289,8 +289,8 @@ func TestManifestSettingsItems(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	want := "site.general=/settings/site/general,site.contact=/settings/site/contact,languages=/settings/languages,domain=/settings/domain," +
-		"site.analytics=/settings/site/analytics,people=/settings/people,sites=/settings/sites,roles=/settings/roles," +
-		"tokens=/settings/tokens,jobs=/settings/jobs"
+		"site.site_branding=/settings/site/site_branding,site.analytics=/settings/site/analytics,people=/settings/people," +
+		"sites=/settings/sites,roles=/settings/roles,tokens=/settings/tokens,jobs=/settings/jobs,site.branding=/settings/site/branding"
 	if got := settingsItems(s.owner); got != want {
 		t.Errorf("owner settings items =\n%s\nwant\n%s", got, want)
 	}

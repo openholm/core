@@ -2,9 +2,11 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
+	"openholm.com/core/brand"
 	"openholm.com/core/module"
 	"openholm.com/core/site"
 )
@@ -21,6 +23,17 @@ const (
 	ContactID   = "contact"
 	analyticsID = "analytics"
 )
+
+// BrandingGroup is the installation-wide admin appearance; SiteBrandingGroup is the per-site override of it.
+const (
+	BrandingGroup     = "branding"
+	SiteBrandingGroup = "site_branding"
+)
+
+const brandNote = saveNote + " Takes effect after a reload."
+
+// tooDark is the refusal for a dark-theme accent that cannot be read on the dark backgrounds.
+const tooDark = "This colour is too dark for the dark theme: it needs 4.5:1 against the background"
 
 const saveNote = "Save makes changes live — settings have no drafts."
 
@@ -84,7 +97,64 @@ func coreGroups() []module.SettingsGroup {
 				}
 			}`),
 		},
+		{
+			ID: BrandingGroup, Label: "Admin appearance", Scope: module.ScopeInstallation, Owner: true,
+			Section: module.SectionWorkspace, Order: 50,
+			Schema: json.RawMessage(`{
+				"type": "object", "title": "Admin appearance", "description": "` + brandNote + `",
+				"additionalProperties": false,
+				"properties": {
+					"name": {"type": "string", "title": "Product name", "default": "", "maxLength": 40,
+						"description": "Shown in the admin instead of Openholm. Leave empty to keep Openholm."},
+					"logo": ` + brandImageField("Logo", "Shown next to the name in the admin, and in the dark theme too when there is no dark logo.", brand.MaxLogo, brand.LogoTypes, 256) + `,
+					"logoDark": ` + brandImageField("Logo for the dark theme", "Optional. Used in the dark theme instead of the logo.", brand.MaxLogo, brand.LogoTypes, 256) + `,
+					"logoHasName": {"type": "boolean", "title": "The logo already shows the name", "default": false,
+						"description": "Hides the name text next to the logo."},
+					"favicon": ` + brandImageField("Favicon", "The small square image in the browser tab.", brand.MaxFavicon, brand.FaviconTypes, 64) + `,
+					"accent": ` + colourField("Accent colour", "The brand colour of the admin. Both themes are derived from it; a shade that is hard to read is adjusted for each theme.", true) + `,
+					"accentDark": ` + colourField("Accent colour for the dark theme", "Optional. Used as given, so it must be readable on the dark backgrounds.", false) + `,
+					"signInNote": {"type": "string", "title": "Sign-in note", "default": "", "maxLength": 200,
+						"description": "A short plain-text line on the sign-in screen."}
+				}
+			}`),
+		},
+		{
+			ID: SiteBrandingGroup, Label: "Admin appearance", Owner: true, Section: module.SectionSiteLook, Order: 30,
+			Schema: json.RawMessage(`{
+				"type": "object", "title": "Admin appearance", "description": "Overrides the installation's for this site; what is left empty falls back to it. ` + brandNote + `",
+				"additionalProperties": false,
+				"properties": {
+					"logo": ` + siteImageField("Logo") + `,
+					"logoDark": ` + siteImageField("Logo for the dark theme") + `,
+					"logoHasName": {"type": "boolean", "title": "The logo already shows the name", "default": false,
+						"description": "Hides the name text next to the logo."},
+					"accent": ` + colourField("Accent colour", "The brand colour of the admin on this site. Both themes are derived from it.", true) + `,
+					"accentDark": ` + colourField("Accent colour for the dark theme", "Optional. Used as given, so it must be readable on the dark backgrounds.", false) + `
+				}
+			}`),
+		},
 	}
+}
+
+// brandImageField is the schema of an installation brand image: a data URL kept in the setting itself, so the
+// sign-in screen can show it before anyone is known. The widget downsizes a raster to maxSide px before saving.
+func brandImageField(title, description string, maxBytes int, types []string, maxSide int) string {
+	mimes, _ := json.Marshal(types)
+	return fmt.Sprintf(`{"type": "object", "title": %q, "description": %q,
+		"x-openholm-widget": "image-file", "x-openholm-image": {"maxBytes": %d, "types": %s, "maxSide": %d},
+		"additionalProperties": false, "required": ["data"],
+		"properties": {"data": {"type": "string", "maxLength": 140000}}}`, title, description, maxBytes, mimes, maxSide)
+}
+
+// colourField is the schema of a #rrggbb colour, empty when not set. The pattern is the guard: a malformed
+// value would read as unset in brand.Derive. derive marks the field the admin shows the derived swatches under.
+func colourField(title, description string, derive bool) string {
+	extra := ""
+	if derive {
+		extra = `, "x-openholm-derive": true`
+	}
+	return fmt.Sprintf(`{"type": "string", "title": %q, "description": %q, "default": "",
+		"pattern": "^$|^#[0-9a-fA-F]{6}$", "x-openholm-widget": "color"%s}`, title, description, extra)
 }
 
 // siteImageField is the schema of the site logo and icon: media.Field({Types: image, svg; Title: title; Label:
@@ -101,7 +171,38 @@ func siteImageField(title string) string {
 
 // coreChecks are what a schema cannot say about a core group.
 var coreChecks = map[string]func(v map[string]any) []module.FieldError{
-	generalID: checkGeneral,
+	generalID:         checkGeneral,
+	BrandingGroup:     checkBranding,
+	SiteBrandingGroup: checkSiteBranding,
+}
+
+// checkBranding is what the schema cannot say about the installation's appearance: the images are real and
+// small enough, and the dark accent is readable.
+func checkBranding(v map[string]any) []module.FieldError {
+	var errs []module.FieldError
+	for _, f := range []struct {
+		key   string
+		max   int
+		types []string
+	}{{"logo", brand.MaxLogo, brand.LogoTypes}, {"logoDark", brand.MaxLogo, brand.LogoTypes}, {"favicon", brand.MaxFavicon, brand.FaviconTypes}} {
+		if img, ok := v[f.key]; ok {
+			if msg := brand.CheckImage(img, f.max, f.types); msg != "" {
+				errs = append(errs, module.FieldError{Pointer: "/" + f.key, Message: msg})
+			}
+		}
+	}
+	return append(errs, checkAccentDark(v)...)
+}
+
+// checkSiteBranding differs only in the logos: they are library files, which the media check covers.
+func checkSiteBranding(v map[string]any) []module.FieldError { return checkAccentDark(v) }
+
+// checkAccentDark refuses a dark accent that fails contrast as given; accent itself is adjusted, never refused.
+func checkAccentDark(v map[string]any) []module.FieldError {
+	if c, _ := v["accentDark"].(string); c != "" && !brand.PassesDark(c) {
+		return []module.FieldError{{Pointer: "/accentDark", Message: tooDark}}
+	}
+	return nil
 }
 
 func checkGeneral(v map[string]any) []module.FieldError {

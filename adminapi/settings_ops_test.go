@@ -73,7 +73,7 @@ func ids(rows []groupRow) string {
 
 func TestSettingsListByPermission(t *testing.T) {
 	s := newSettingsEnv(t)
-	if got := ids(s.list(s.owner)); got != "general,contact,analytics" {
+	if got := ids(s.list(s.owner)); got != "general,contact,analytics,site_branding,branding" {
 		t.Errorf("owner groups = %s", got)
 	}
 	if got := ids(s.list(s.admin)); got != "general,contact" {
@@ -226,7 +226,7 @@ func TestTokenSkipsOwnerOnlyGroups(t *testing.T) {
 	if got := ids(rows); got != "general,contact" {
 		t.Errorf("token groups = %s, want no analytics or global", got)
 	}
-	if got := ids(s.list(s.owner)); got != "global,general,contact,analytics" {
+	if got := ids(s.list(s.owner)); got != "global,general,contact,analytics,site_branding,branding" {
 		t.Errorf("session groups = %s", got)
 	}
 

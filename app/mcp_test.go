@@ -667,6 +667,21 @@ func TestMCPSettingsToolsListed(t *testing.T) {
 	}
 }
 
+// The admin appearance groups are owner-only (branding is also installation-wide): a token never lists them.
+func TestGetSettingsSkipsBranding(t *testing.T) {
+	e := newAdminEnv(t, mcpParts()...)
+	cs := settingsSession(t, e)
+	groups := callOK[[]adminapi.SettingsGroupOut](t, cs, "get_settings", map[string]any{"site": e.s.ID})
+	for _, g := range groups {
+		if g.ID == "branding" || g.ID == "site_branding" {
+			t.Errorf("get_settings lists %s", g.ID)
+		}
+	}
+	if len(groups) == 0 {
+		t.Error("get_settings lists nothing")
+	}
+}
+
 func TestMCPUpdateSettingsRuns(t *testing.T) {
 	e := newAdminEnv(t, mcpParts()...)
 	cs := settingsSession(t, e)
