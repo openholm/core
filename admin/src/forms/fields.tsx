@@ -7,8 +7,10 @@ import styles from "./forms.module.css";
 import type { MediaKind } from "../media/api";
 import { MediaField } from "../media/MediaField";
 import { MediaGallery } from "../media/MediaGallery";
+import { ColorField } from "./ColorField";
 import { DateTimeField } from "./DateTimeField";
 import { FormField } from "./FormField";
+import { ImageFileField } from "./ImageFileField";
 import { RefField } from "./RefField";
 import { SharedLock } from "./SharedLock";
 import { TagsField } from "./TagsField";
@@ -49,6 +51,8 @@ export type Kind =
   | "terms"
   | "ref"
   | "datetime"
+  | "color"
+  | "imageFile"
   | "date"
   | "checks"
   | "object"
@@ -94,6 +98,8 @@ export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
     case "object":
       // "x-openholm-widget": "media": a file of the library with its alt text.
       if (schema["x-openholm-widget"] === "media") return "media";
+      // "x-openholm-widget": "image-file": a small image kept as a data URL ({data}), scaled down in the browser.
+      if (schema["x-openholm-widget"] === "image-file") return "imageFile";
       // "x-openholm-locales": a string per site language (a tagline), keyed by language code.
       if (schema["x-openholm-locales"] === true && isObject(schema["additionalProperties"]) && schema["additionalProperties"]["type"] === "string") return "locales";
       return isObject(schema["properties"]) ? "object" : "unsupported";
@@ -108,6 +114,8 @@ export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
       if (schema["x-openholm-widget"] === "ref") return "ref";
       // "x-openholm-widget": "datetime": an RFC 3339 date-time, edited in the site's time zone.
       if (schema["x-openholm-widget"] === "datetime") return "datetime";
+      // "x-openholm-widget": "color": #rrggbb, with a picker; "x-openholm-derive" adds previews of the derived accent.
+      if (schema["x-openholm-widget"] === "color") return "color";
       // "format": "date": a calendar date, YYYY-MM-DD, with the browser's date input.
       if (schema["format"] === "date") return "date";
       return (num(schema["maxLength"]) ?? 0) > LONG_TEXT ? "textarea" : "text";
@@ -154,8 +162,8 @@ function blank(v: unknown): boolean {
 function emptyValue(ctx: Ctx, schema: Schema): unknown {
   switch (schema["type"]) {
     case "object": {
-      // A media field starts empty: picking a file fills it.
-      if (schema["x-openholm-widget"] === "media") return undefined;
+      // A media or image field starts empty: picking a file fills it.
+      if (schema["x-openholm-widget"] === "media" || schema["x-openholm-widget"] === "image-file") return undefined;
       const out: Record<string, unknown> = {};
       const required = Array.isArray(schema["required"]) ? schema["required"] : [];
       const props = isObject(schema["properties"]) ? schema["properties"] : {};
@@ -202,8 +210,8 @@ export function shownPointers(root: Schema, value: unknown, errors: FieldErrors,
       // The gallery shows the alt text of its picked image with its error, and every other error of its images
       // in a list under them.
       out.push(...Object.keys(errors).filter((k) => k.startsWith(`${p}/`)));
-    } else if (kind === "tags" || kind === "terms" || kind === "ref") {
-      // The field shows the first error of its items under it.
+    } else if (kind === "tags" || kind === "terms" || kind === "ref" || kind === "imageFile") {
+      // The field shows the first error of its items (an image's data) under it.
       const under = Object.keys(errors).find((k) => k.startsWith(`${p}/`));
       if (!(p in errors) && under !== undefined) out.push(under);
     } else if (kind === "spans") {
@@ -256,6 +264,8 @@ export interface NodeProps {
   depth: number;
   // Object without its own fieldset (the form root and repeater rows).
   bare?: boolean;
+  // The object this field sits in, for a field that reads its siblings.
+  parent?: Record<string, unknown>;
 }
 
 // One schema node: picks the widget by kind and wires label, hint, error and required. Text-like controls carry
@@ -268,7 +278,7 @@ export function Node(p: NodeProps) {
   const hint = tOr(schema["x-openholm-help"], typeof schema["description"] === "string" ? schema["description"] : "") || undefined;
   // Errors under a spans, tags, terms or ref field (/spans/0/href, /stack/1) have no node of their own: the field
   // shows the first one.
-  const error = ctx.errors[pointer] ?? (kind === "spans" || kind === "tags" || kind === "terms" || kind === "ref" ? firstUnder(ctx.errors, pointer) : undefined);
+  const error = ctx.errors[pointer] ?? (kind === "spans" || kind === "tags" || kind === "terms" || kind === "ref" || kind === "imageFile" ? firstUnder(ctx.errors, pointer) : undefined);
 
   switch (kind) {
     case "media":
@@ -342,6 +352,21 @@ export function Node(p: NodeProps) {
     }
     case "datetime":
       return <DateTimeField label={label} hint={hint} error={error} required={required} value={value} onChange={onChange} pointer={pointer} readOnly={ctx.readOnly} />;
+    case "color": {
+      // The accent's previews take the dark accent set beside it ("accentDark" of the appearance groups).
+      const dark = p.parent?.["accentDark"];
+      const derived = schema["x-openholm-derive"] === true ? { accentDark: typeof dark === "string" ? dark : "" } : undefined;
+      return <ColorField label={label} hint={hint} error={error} required={required} value={value} onChange={onChange} pointer={pointer} readOnly={ctx.readOnly} derived={derived} />;
+    }
+    case "imageFile": {
+      const rules = isObject(schema["x-openholm-image"]) ? schema["x-openholm-image"] : {};
+      const image = {
+        maxBytes: num(rules["maxBytes"]) ?? 0,
+        types: Array.isArray(rules["types"]) ? rules["types"].filter((x): x is string => typeof x === "string") : [],
+        maxSide: num(rules["maxSide"]) ?? 256,
+      };
+      return <ImageFileField label={label} hint={hint} error={error} required={required} value={value} onChange={onChange} pointer={pointer} readOnly={ctx.readOnly} image={image} />;
+    }
     case "spans":
       return (
         <InlineEditor
@@ -566,6 +591,7 @@ function ObjectNode({ ctx, schema, value, onChange, pointer, depth, bare, label,
         schema={sub ?? {}}
         name={name}
         value={obj[name]}
+        parent={obj}
         required={isRequired}
         pointer={child(pointer, name)}
         depth={depth + 1}

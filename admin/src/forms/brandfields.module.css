@@ -1,0 +1,222 @@
+/* Colour and image-file fields of the appearance settings. Borders, radii and hint styles follow the media field. */
+
+.color,
+.image {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+}
+
+.image {
+  gap: var(--openholm-space-6);
+}
+
+.label {
+  color: var(--openholm-color-text);
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.star,
+.error {
+  color: var(--openholm-color-error);
+}
+
+.error,
+.hint,
+.note {
+  margin: 0;
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.hint,
+.note {
+  color: var(--openholm-color-text-3);
+}
+
+/* Colour: well + hex text. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.well {
+  position: relative;
+  flex: none;
+  width: var(--openholm-size-control-md);
+  height: var(--openholm-size-control-md);
+}
+
+.swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-sm);
+}
+
+.swatchEmpty {
+  border-style: dashed;
+  background: var(--openholm-color-sunken);
+}
+
+.picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.picker:disabled {
+  cursor: default;
+}
+
+.well:focus-within .swatch {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 1px;
+}
+
+.hex {
+  max-width: 160px;
+  font-family: var(--openholm-font-mono);
+  font-size: var(--openholm-font-size-13);
+}
+
+/* Colour: previews. Fixed light and dark surfaces: the admin theme in use does not change what the site shows. */
+.previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-12);
+}
+
+.previewCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-16);
+  padding: var(--openholm-space-8) var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  font-size: var(--openholm-font-size-13);
+}
+
+.previewLight {
+  background: #ffffff;
+}
+
+.previewDark {
+  background: #17181b;
+}
+
+.sampleLink {
+  color: var(--preview-accent);
+  text-decoration: underline;
+}
+
+.sampleSwitch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 32px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--preview-accent);
+}
+
+.sampleKnob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--preview-on-accent);
+}
+
+/* Image file: drop zone. */
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+  padding: var(--openholm-space-12);
+  border: var(--openholm-border-hairline) dashed var(--openholm-color-ctl);
+  border-radius: var(--openholm-radius-xl);
+  background: var(--openholm-color-surface);
+  color: var(--openholm-color-text-2);
+}
+
+.zoneOver {
+  border-style: solid;
+  border-color: var(--openholm-color-accent);
+  background: var(--openholm-color-accent-soft);
+  color: var(--openholm-color-text);
+}
+
+.zoneInvalid {
+  border-color: var(--openholm-color-error);
+}
+
+.dropText {
+  margin: 0;
+  font-size: var(--openholm-font-size-13);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.size {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-12);
+}
+
+/* Image file: the picture on a light and a dark checkerboard. */
+.checker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 64px;
+  overflow: hidden;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+
+.checkerLight {
+  background-color: #ffffff;
+  background-image:
+    conic-gradient(#e6e6e2 25%, transparent 0 50%, #e6e6e2 0 75%, transparent 0),
+    conic-gradient(#e6e6e2 25%, transparent 0 50%, #e6e6e2 0 75%, transparent 0);
+  background-size: 12px 12px, 12px 12px;
+}
+
+.checkerDark {
+  background-color: #17181b;
+  background-image:
+    conic-gradient(#2c2e33 25%, transparent 0 50%, #2c2e33 0 75%, transparent 0),
+    conic-gradient(#2c2e33 25%, transparent 0 50%, #2c2e33 0 75%, transparent 0);
+  background-size: 12px 12px, 12px 12px;
+}
+
+.thumb {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
