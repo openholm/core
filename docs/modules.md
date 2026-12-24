@@ -273,6 +273,11 @@ directory are not touched, and no event is published: the server is not running.
 Items sort by `Order` within their section. A settings group with no `Section` goes to `site.general` (a site group) or
 `workspace` (an installation group); its `Order` is the item's. The old `settings` section no longer exists.
 
+A settings group checks its value with its JSON Schema. What a schema cannot say (unique keys in a list, a date after
+another) goes in `SettingsGroup.Check`, `func(v map[string]any) []module.FieldError`: it runs on every save after the
+schema passed (admin, MCP and CLI), and its errors refuse the save field by field (`Pointer` "/locations/1/key").
+Numbers in `v` are `json.Number`.
+
 Each main section with items is one entry of the admin's icon rail; Settings opens the site and workspace sections.
 The Content section's panel has groups: `MenuItem.Group` and `CollectionDef.Group` take `module.GroupTypes`
 (`types`), `module.GroupWorkflow` (`workflow`), `module.GroupFooter` (`footer`, pinned to the panel's bottom) or a group

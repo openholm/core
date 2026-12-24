@@ -258,6 +258,11 @@ func (s *Store) Put(ctx context.Context, siteID int64, grp string, v json.RawMes
 			return module.ValidationError{Errors: errs}
 		}
 	}
+	if g.def.Check != nil {
+		if errs := g.def.Check(obj); len(errs) > 0 {
+			return module.ValidationError{Errors: errs}
+		}
+	}
 
 	var name string
 	if grp == generalID {

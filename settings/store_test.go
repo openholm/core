@@ -349,3 +349,32 @@ func TestSettingsPutHiddenField(t *testing.T) {
 		t.Errorf("stored key = %v, want k", got)
 	}
 }
+
+func TestSettingsGroupCheck(t *testing.T) {
+	s, st, _ := newStore(t)
+	ctx := context.Background()
+	err := s.Define(module.SettingsGroup{
+		ID: "t", Label: "T", Perm: PermSettings,
+		Schema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"a":{"type":"string","default":""}}}`),
+		Check: func(v map[string]any) []module.FieldError {
+			if v["a"] == "x" {
+				return []module.FieldError{{Pointer: "/a", Message: "no x"}}
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = s.Put(ctx, st.ID, "t", json.RawMessage(`{"a":"x"}`), 0)
+	var vv module.ValidationError
+	if !errors.As(err, &vv) || len(vv.Errors) != 1 || vv.Errors[0].Pointer != "/a" || vv.Errors[0].Message != "no x" {
+		t.Fatalf("Put x: err = %v, want the group's check error at /a", err)
+	}
+	if err := s.Put(ctx, st.ID, "t", json.RawMessage(`{"a":"y"}`), 0); err != nil {
+		t.Fatalf("Put y: %v", err)
+	}
+	if got := getMap(t, s, st.ID, "t")["a"]; got != "y" {
+		t.Errorf("a = %v, want y", got)
+	}
+}

@@ -25,4 +25,9 @@ type SettingsGroup struct {
 	// for a site group and SectionWorkspace for an installation group.
 	Section string
 	Order   int // ascending in the settings API and the admin, and within the section
+	// Check is what the schema cannot say about the group's value (unique keys in a list, one date after another):
+	// it runs on every save after the schema passed, from the admin, MCP and the CLI alike, and its errors refuse the
+	// save as a ValidationError. v is the whole value as decoded for the schema check: numbers arrive as
+	// json.Number. Nil checks nothing.
+	Check func(v map[string]any) []FieldError
 }
