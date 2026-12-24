@@ -56,6 +56,17 @@ func TestDeriveContrast(t *testing.T) {
 }
 
 func TestDeriveExtremes(t *testing.T) {
+	grey, _ := Derive("#808080", "")
+	for name, set := range map[string]TokenSet{"light": grey.Light, "dark": grey.Dark} {
+		for k, v := range set {
+			if k == "on-accent" { // a fixed colour, not derived
+				continue
+			}
+			if v[1:3] != v[3:5] || v[3:5] != v[5:7] {
+				t.Errorf("grey %s %s = %s is not a grey", name, k, v)
+			}
+		}
+	}
 	for _, a := range []string{"#808080", "#000000"} {
 		tok, _ := Derive(a, "")
 		for _, set := range []TokenSet{tok.Light, tok.Dark} {
@@ -130,27 +141,48 @@ func TestDeriveDarkOnly(t *testing.T) {
 	}
 }
 
+// The admin's TypeScript copy pins the same string.
 func TestCSS(t *testing.T) {
 	tok, _ := Derive("#0a6f78", "")
-	css := CSS(tok)
-	sels := []string{
-		`html[data-theme="light"], html[data-theme="system"] {`,
-		`html[data-theme="dark"] {`,
-		`@media (prefers-color-scheme: dark) {`,
+	const want = `html[data-theme="light"], html[data-theme="system"] {
+  --openholm-color-accent: #0a6f78;
+  --openholm-color-accent-soft: #d1f3f6;
+  --openholm-color-focus: #0a6f78;
+  --openholm-color-focus-on-ink: #4ea2ab;
+  --openholm-color-on-accent: #ffffff;
+}
+html[data-theme="dark"] {
+  --openholm-color-accent: #4ea2ab;
+  --openholm-color-accent-soft: #02353a;
+  --openholm-color-focus: #4ea2ab;
+  --openholm-color-focus-on-ink: #0a6f78;
+  --openholm-color-on-accent: #101113;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+    --openholm-color-accent: #4ea2ab;
+    --openholm-color-accent-soft: #02353a;
+    --openholm-color-focus: #4ea2ab;
+    --openholm-color-focus-on-ink: #0a6f78;
+    --openholm-color-on-accent: #101113;
+  }
+}
+`
+	if got := CSS(tok); got != want {
+		t.Fatalf("CSS output changed.\nwant:\n%s\ngot:\n%s", want, got)
 	}
-	at := 0
-	for _, s := range sels {
-		i := strings.Index(css[at:], s)
-		if i < 0 {
-			t.Fatalf("selector %q missing or out of order in:\n%s", s, css)
+}
+
+// Body text keeps 4.5:1 on the soft tints.
+func TestSoftTextContrast(t *testing.T) {
+	for _, a := range accents {
+		tok, _ := Derive(a, "")
+		if c := contrastHex("#17181b", tok.Light["accent-soft"]); c < 4.5 {
+			t.Errorf("%s: text on light soft %s has contrast %.2f", a, tok.Light["accent-soft"], c)
 		}
-		at += i + len(s)
-	}
-	if !strings.Contains(css, "--openholm-color-accent: #0a6f78;") {
-		t.Fatalf("accent line missing:\n%s", css)
-	}
-	if strings.Index(css, "--openholm-color-accent:") > strings.Index(css, "--openholm-color-accent-soft:") {
-		t.Fatal("keys are not sorted")
+		if c := contrastHex("#ececee", tok.Dark["accent-soft"]); c < 4.5 {
+			t.Errorf("%s: text on dark soft %s has contrast %.2f", a, tok.Dark["accent-soft"], c)
+		}
 	}
 }
 

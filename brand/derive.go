@@ -204,6 +204,10 @@ func srgbToOKLCH(r, g, b float64) (l, c, h float64) {
 	a := 1.9779984951*lc - 2.4285922050*mc + 0.4505937099*sc
 	bb := 0.0259040371*lc + 0.7827717662*mc - 0.8086757660*sc
 	c = math.Hypot(a, bb)
+	if c < 1e-4 {
+		// A pure grey has no hue; float noise must not invent one.
+		return l, 0, 0
+	}
 	h = math.Atan2(bb, a) * 180 / math.Pi
 	if h < 0 {
 		h += 360

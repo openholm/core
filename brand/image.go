@@ -31,19 +31,23 @@ var typeNames = map[string]string{"image/png": "PNG", "image/webp": "WebP", "ima
 
 const svgNamespace = "http://www.w3.org/2000/svg"
 
-// DecodeImage splits a base64 data URL into its media type and bytes. White space inside the base64 is ignored.
-func DecodeImage(dataURL string) (mime string, data []byte, err error) {
-	rest, ok := strings.CutPrefix(dataURL, "data:")
-	if !ok {
-		return "", nil, errors.New("not a data URL")
+// splitDataURL returns the media type (parameters dropped, lower-cased) and the base64 payload of a data URL
+// with all white space removed.
+func splitDataURL(dataURL string) (mime, payload string, err error) {
+	if len(dataURL) < 5 || !strings.EqualFold(dataURL[:5], "data:") {
+		return "", "", errors.New("not a data URL")
 	}
-	head, payload, ok := strings.Cut(rest, ",")
+	head, payload, ok := strings.Cut(dataURL[5:], ",")
 	if !ok {
-		return "", nil, errors.New("not a data URL")
+		return "", "", errors.New("not a data URL")
 	}
-	mime, ok = strings.CutSuffix(head, ";base64")
-	if !ok || mime == "" {
-		return "", nil, errors.New("the data URL is not base64")
+	parts := strings.Split(head, ";")
+	if len(parts) < 2 || !strings.EqualFold(strings.TrimSpace(parts[len(parts)-1]), "base64") {
+		return "", "", errors.New("the data URL is not base64")
+	}
+	mime = strings.ToLower(strings.TrimSpace(parts[0]))
+	if mime == "" {
+		return "", "", errors.New("the data URL has no media type")
 	}
 	payload = strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
@@ -51,11 +55,21 @@ func DecodeImage(dataURL string) (mime string, data []byte, err error) {
 		}
 		return r
 	}, payload)
+	return mime, payload, nil
+}
+
+// DecodeImage splits a base64 data URL into its media type and bytes. White space inside the base64 is ignored
+// and media-type parameters (";charset=utf-8") are dropped.
+func DecodeImage(dataURL string) (mime string, data []byte, err error) {
+	mime, payload, err := splitDataURL(dataURL)
+	if err != nil {
+		return "", nil, err
+	}
 	data, err = base64.StdEncoding.DecodeString(payload)
 	if err != nil {
 		return "", nil, errors.New("the image is not valid base64")
 	}
-	return strings.ToLower(mime), data, nil
+	return mime, data, nil
 }
 
 // CheckImage validates a brand image setting value ({"data": "<data URL>"}) and returns "" when it is fine,
@@ -70,9 +84,17 @@ func CheckImage(v any, maxBytes int, mimes []string) string {
 	if !ok {
 		return "The image must be an object with a data URL"
 	}
-	mime, data, err := DecodeImage(url)
+	mime, payload, err := splitDataURL(url)
 	if err != nil {
 		return "The image must be a base64 data URL: " + err.Error()
+	}
+	// Refuse an oversized payload before allocating the decoded bytes.
+	if len(payload) > maxBytes*4/3+4 {
+		return fmt.Sprintf("The image is over the limit of %s", size(maxBytes))
+	}
+	data, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil {
+		return "The image must be a base64 data URL: the image is not valid base64"
 	}
 	if !slices.Contains(mimes, mime) {
 		names := make([]string, len(mimes))

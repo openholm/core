@@ -103,9 +103,9 @@
     "accent": "#ffffff",
     "accentDark": "",
     "light": {
-      "accent": "#6b6a6a",
+      "accent": "#6a6a6a",
       "accent-soft": "#ebebeb",
-      "focus": "#6b6a6a",
+      "focus": "#6a6a6a",
       "focus-on-ink": "#ffffff",
       "on-accent": "#ffffff"
     },
@@ -113,7 +113,7 @@
       "accent": "#ffffff",
       "accent-soft": "#2e2e2e",
       "focus": "#ffffff",
-      "focus-on-ink": "#6b6a6a",
+      "focus-on-ink": "#6a6a6a",
       "on-accent": "#101113"
     },
     "adjustedLight": true,
@@ -123,17 +123,17 @@
     "accent": "#808080",
     "accentDark": "",
     "light": {
-      "accent": "#6b6a6a",
+      "accent": "#6a6a6a",
       "accent-soft": "#ebebeb",
-      "focus": "#6b6a6a",
-      "focus-on-ink": "#959594",
+      "focus": "#6a6a6a",
+      "focus-on-ink": "#959595",
       "on-accent": "#ffffff"
     },
     "dark": {
-      "accent": "#959594",
+      "accent": "#959595",
       "accent-soft": "#2e2e2e",
-      "focus": "#959594",
-      "focus-on-ink": "#6b6a6a",
+      "focus": "#959595",
+      "focus-on-ink": "#6a6a6a",
       "on-accent": "#101113"
     },
     "adjustedLight": true,
