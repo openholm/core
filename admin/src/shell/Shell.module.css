@@ -13,6 +13,9 @@
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
   font-size: var(--openholm-type-section-size);
   font-weight: var(--openholm-type-section-weight);
   letter-spacing: var(--openholm-type-display-tracking);

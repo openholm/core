@@ -14,3 +14,11 @@ export function writeStored(key: string, value: string): void {
     // Ignored: the choice then lasts for this page only.
   }
 }
+
+export function removeStored(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignored: nothing was stored that this page could read anyway.
+  }
+}

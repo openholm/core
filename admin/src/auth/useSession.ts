@@ -2,9 +2,16 @@ import type { QueryClient } from "@tanstack/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ApiError, toApiError, unwrap } from "../api/errors";
+import type { components } from "../api/schema";
+import { applyInstallationBrand, applySiteBrand, SITE_BRAND_KEY } from "../brand/apply";
+import { removeStored } from "../shell/storage";
 
 export const authStateKey = ["auth", "state"] as const;
-type AuthState = { hasUsers: boolean; signedIn: boolean; mail: boolean };
+type BrandInfo = components["schemas"]["BrandInfo"];
+type AuthState = { hasUsers: boolean; signedIn: boolean; mail: boolean; brand: BrandInfo };
+
+// What a state without a brand reads as: nothing set, the page as the HTML has it.
+export const noBrand: BrandInfo = { name: "", logoHasName: false, signInNote: "", logo: null, logoDark: null, favicon: null };
 
 export const meKey = ["me"] as const;
 
@@ -13,7 +20,12 @@ export const meKey = ["me"] as const;
 export function useAuthState() {
   return useQuery({
     queryKey: authStateKey,
-    queryFn: async () => unwrap(await api.GET("/auth/state")),
+    queryFn: async () => {
+      const state = unwrap(await api.GET("/auth/state"));
+      // The page's name, title and icon follow the installation as soon as it is known.
+      applyInstallationBrand(state.brand ?? noBrand);
+      return state;
+    },
     staleTime: Infinity,
   });
 }
@@ -36,7 +48,12 @@ export async function completeSignIn(client: QueryClient) {
 // (a reset or invite link) has nothing to keep, so the state is read again instead of guessing mail.
 export async function setSignedIn(client: QueryClient, signedIn: boolean) {
   const prev = client.getQueryData<AuthState>(authStateKey);
-  client.setQueryData<AuthState>(authStateKey, { hasUsers: true, mail: false, ...prev, signedIn });
+  client.setQueryData<AuthState>(authStateKey, { hasUsers: true, mail: false, brand: noBrand, ...prev, signedIn });
+  // The site's look belongs to the signed-in session: the next person on this browser starts from the installation's.
+  if (!signedIn) {
+    removeStored(SITE_BRAND_KEY);
+    applySiteBrand(null);
+  }
   if (!prev) await client.invalidateQueries({ queryKey: authStateKey });
 }
 

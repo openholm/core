@@ -15,9 +15,11 @@ interface Props {
   onForgot?: (email: string) => void;
   // Runs after the session exists and the cached data is refreshed.
   onSignedIn?: () => void;
+  // The installation's line for this screen, plain text; line breaks stay.
+  note?: string;
 }
 
-export function SignInForm({ fixedEmail, onForgot, onSignedIn }: Props) {
+export function SignInForm({ fixedEmail, onForgot, onSignedIn, note }: Props) {
   const signIn = useSignIn();
   const [typedEmail, setEmail] = useState("");
   const email = fixedEmail ?? typedEmail;
@@ -68,6 +70,7 @@ export function SignInForm({ fixedEmail, onForgot, onSignedIn }: Props) {
         {t("signIn.submit")}
       </Button>
       <p className={styles.note}>{t("signIn.stays")}</p>
+      {note && <p className={`${styles.note} ${styles.noteLines}`}>{note}</p>}
     </form>
   );
 }

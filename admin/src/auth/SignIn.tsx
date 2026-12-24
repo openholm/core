@@ -59,7 +59,7 @@ export function SignIn() {
       ) : (
         <>
           <h1 className={styles.title}>{t("signIn.title")}</h1>
-          <SignInForm onForgot={setForgot} />
+          <SignInForm onForgot={setForgot} note={state.data.brand?.signInNote} />
         </>
       )}
     </AuthLayout>

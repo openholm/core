@@ -1,0 +1,63 @@
+/* The ink square of a product without a logo. */
+.square {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--openholm-color-ink);
+  color: var(--openholm-color-on-ink);
+  letter-spacing: 0;
+}
+
+.small {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.large {
+  width: var(--openholm-size-control-lg);
+  height: var(--openholm-size-control-lg);
+  border-radius: var(--openholm-radius-md);
+  font-weight: 650;
+}
+
+/* A logo keeps its proportions inside height x 4 height. */
+.logo {
+  flex: none;
+  width: auto;
+  object-fit: contain;
+}
+
+/* Both logos are in the page; the theme decides which one shows. */
+.dark {
+  display: none;
+}
+
+html[data-theme="dark"] .light {
+  display: none;
+}
+
+html[data-theme="dark"] .dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] .light {
+    display: none;
+  }
+
+  html[data-theme="system"] .dark {
+    display: block;
+  }
+}
+
+/* A name that does not fit its slot ends in an ellipsis. */
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

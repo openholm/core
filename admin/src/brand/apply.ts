@@ -41,7 +41,8 @@ export function applyInstallationBrand(b: BrandInfo): void {
 // Puts the site's token rules last in <head>, so they beat the installation's stylesheet by order; null removes them.
 export function applySiteBrand(rec: SiteBrandRecord | null): void {
   let style = document.getElementById(STYLE_ID);
-  if (rec === null) {
+  // A site with only a logo has no tokens: nothing to put in <head>.
+  if (rec === null || rec.css === "") {
     style?.remove();
     return;
   }
@@ -57,11 +58,16 @@ export function applySiteBrand(rec: SiteBrandRecord | null): void {
 export function applyStoredSiteBrand(path: string): void {
   const rec = readRecord();
   if (rec === null || readStored(SITE_KEY) !== String(rec.site)) return;
-  if (rec.workspace.some((w) => path === w || path.startsWith(w.endsWith("/") ? w : w + "/"))) return;
+  if (inWorkspace(rec.workspace, path)) return;
   applySiteBrand(rec);
 }
 
-function readRecord(): SiteBrandRecord | null {
+// Whether path is one of the Workspace routes or below one.
+export function inWorkspace(routes: string[], path: string): boolean {
+  return routes.some((w) => path === w || path.startsWith(w.endsWith("/") ? w : w + "/"));
+}
+
+export function readRecord(): SiteBrandRecord | null {
   const raw = readStored(SITE_BRAND_KEY);
   if (raw === null) return null;
   try {

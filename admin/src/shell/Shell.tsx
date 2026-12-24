@@ -5,7 +5,9 @@ import { UNAUTHORIZED_EVENT } from "../api/client";
 import { AuthLayout } from "../auth/AuthLayout";
 import { UploadQueue } from "../media/UploadQueue";
 import { NoUsers } from "../auth/NoUsers";
-import { useAuthState, useMe } from "../auth/useSession";
+import { noBrand, useAuthState, useMe } from "../auth/useSession";
+import { BrandMark } from "../brand/BrandMark";
+import { brandLogos, storedSiteBrand, useSiteBrand } from "../brand/useSiteBrand";
 import { t } from "../i18n/t";
 import { Button, EmptyState, InlineAlert, Skeleton, ToastProvider, useToast } from "../ui";
 import { rememberMainPath } from "./lastMainPath";
@@ -68,6 +70,9 @@ export function Shell() {
 function SignedIn() {
   const me = useMe();
   const [expired, setExpired] = useState(false);
+  const inst = useAuthState().data?.brand ?? noBrand;
+  // Before the site is known the frame wears the logos kept from the last load, if they are the site's to show.
+  const logos = brandLogos(inst, storedSiteBrand(useLocation().pathname));
 
   // A 401 outside /auth/* means the session ended while the page was open; sign in again in place.
   useEffect(() => {
@@ -100,7 +105,13 @@ function SignedIn() {
       ) : (
         <div className={styles.frame}>
           <header className={styles.topbar}>
-            <div className={styles.brand}>{t("brand.name")}</div>
+            <div className={styles.brand}>
+              {logos.logo || logos.logoDark ? (
+                <BrandMark size={26} name={inst.name} logo={logos.logo} logoDark={logos.logoDark} logoHasName={logos.logoHasName} />
+              ) : (
+                inst.name || t("brand.name")
+              )}
+            </div>
           </header>
           <div className={styles.body}>
             <RailLoading />
@@ -145,6 +156,7 @@ function Frame({ me }: { me: Me }) {
   }, [refused, siteName, toast]);
   const manifest = useManifest(site?.id);
   const location = useLocation();
+  const siteBrand = useSiteBrand(site?.id, manifest.data, location.pathname);
   const navigate = useNavigate();
   // The ?m= of a refused entry names a message of another site: the screen waits until the address drops it with the
   // entry's ?site= (a data router navigates asynchronously, so the screen could read it first). Only while ?site= is
@@ -264,6 +276,7 @@ function Frame({ me }: { me: Me }) {
       <TopBar
         me={me}
         site={site}
+        siteBrand={siteBrand}
         onSearch={site && manifest.data ? openPalette : undefined}
         language={manifest.data && locales && <LanguageMenu lang={lang} locales={locales} defaultLocale={defaultLocale} onPick={setLang} />}
         bell={site && manifest.data && <Bell site={site.id} inboxUnread={inboxUnread} scheduledFailed={scheduledFailed} />}

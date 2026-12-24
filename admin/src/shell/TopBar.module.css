@@ -37,20 +37,6 @@
   letter-spacing: 0.04em;
 }
 
-.brandMark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--openholm-color-ink);
-  color: var(--openholm-color-on-ink);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
 .siteMark {
   display: flex;
   flex: none;

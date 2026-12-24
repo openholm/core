@@ -25,18 +25,6 @@
   gap: var(--openholm-space-12);
 }
 
-.mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--openholm-size-control-lg);
-  height: var(--openholm-size-control-lg);
-  border-radius: var(--openholm-radius-md);
-  background: var(--openholm-color-ink);
-  color: var(--openholm-color-on-ink);
-  font-weight: 650;
-}
-
 .name {
   font-weight: var(--openholm-type-small-strong-weight);
 }
@@ -67,6 +55,11 @@
   font-size: var(--openholm-type-meta-size);
   line-height: var(--openholm-type-meta-lh);
   color: var(--openholm-color-text-3);
+}
+
+/* The installation's note keeps the line breaks it was typed with. */
+.noteLines {
+  white-space: pre-line;
 }
 
 .linkButton {

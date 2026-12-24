@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { applyInstallationBrand } from "../brand/apply";
 import { manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
@@ -133,16 +134,15 @@ describe("reset", () => {
     expect(api.bodies["POST /auth/reset"]).toEqual([{ token: "tok123", password: "a brand new passphrase" }]);
   });
 
-  it("reads the auth state again after a link sign-in, so the mail flag is not lost", async () => {
-    // A reset page never read /auth/state, so there is no cached mail flag to keep.
-    const api = backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: true, mail: true }) });
+  it("keeps the mail flag it read for the brand when a link signs in", async () => {
+    // The reset page reads /auth/state for the brand, so the sign-in only flips signedIn and keeps mail.
+    const api = backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, mail: true }) });
     renderApp("/reset?token=tok123");
     const user = userEvent.setup();
-    expect(api.count("GET /auth/state")).toBe(0);
     await user.type(await screen.findByLabelText("New password"), "a brand new passphrase");
     await user.click(screen.getByRole("button", { name: "Set password and sign in" }));
     expect(await screen.findByRole("heading", { name: "Pages" })).toBeTruthy();
-    await waitFor(() => expect(api.count("GET /auth/state")).toBeGreaterThan(0));
+    expect(api.count("GET /auth/state")).toBe(1);
   });
 
   it("refuses a short password before calling the server", async () => {
@@ -215,5 +215,71 @@ describe("invite", () => {
     backend({ "GET /auth/invite": () => problem(409, "invite_revoked") });
     renderApp("/invite?token=inv1");
     expect((await screen.findByRole("alert")).textContent).toContain("withdrawn");
+  });
+});
+
+const acme = { name: "Acme", logoHasName: false, signInNote: "", logo: "/api/brand/logo?v=1", logoDark: null, favicon: null };
+
+describe("brand on the sign-in screens", () => {
+  // The product name and title are page-wide state: put them back for the tests after.
+  afterEach(() => applyInstallationBrand({ name: "", logoHasName: false, signInNote: "", logo: null, logoDark: null, favicon: null }));
+
+  it("shows the installation's logo, name and title", async () => {
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: acme }) });
+    renderApp("/sign-in");
+    const img = await screen.findByRole("img", { name: "Acme" });
+    expect(img.getAttribute("src")).toBe("/api/brand/logo?v=1");
+    expect(screen.getByText("Acme")).toBeTruthy();
+    expect(screen.queryByText("Openholm")).toBeNull();
+    expect(document.title).toBe("Acme");
+  });
+
+  it("shows the first letter of a name with no logo", async () => {
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: { ...acme, logo: null } }) });
+    renderApp("/sign-in");
+    const brand = (await screen.findByText("Acme")).closest("header")!;
+    expect(brand.textContent).toBe("AAcme" + window.location.host);
+  });
+
+  it("shows the note under the stay-signed-in line, line breaks kept", async () => {
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: { ...acme, signInNote: "Support: help@example.com\nMon-Fri" } }) });
+    renderApp("/sign-in");
+    const stays = await screen.findByText("Stays signed in for 30 days on this device.");
+    const note = screen.getByText(/Support: help@example\.com/);
+    expect(note.textContent).toBe("Support: help@example.com\nMon-Fri");
+    expect(note.className).toContain("noteLines");
+    expect(stays.nextElementSibling).toBe(note);
+  });
+
+  it("adds nothing with no note", async () => {
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: acme }) });
+    renderApp("/sign-in");
+    const stays = await screen.findByText("Stays signed in for 30 days on this device.");
+    expect(stays.nextElementSibling).toBeNull();
+  });
+
+  it("shows the note on the sign-in screen only", async () => {
+    backend({ "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: { ...acme, signInNote: "Support: help" } }) });
+    const reset = renderApp("/reset?token=t");
+    expect(await screen.findByRole("img", { name: "Acme" })).toBeTruthy();
+    expect(screen.getByLabelText("New password")).toBeTruthy();
+    expect(screen.queryByText("Support: help")).toBeNull();
+    reset.unmount();
+    backend(
+      {
+        "GET /auth/state": () => json({ hasUsers: true, signedIn: false, brand: { ...acme, signInNote: "Support: help" } }),
+        "GET /auth/invite": () => json({ siteName: "Acme site", roleName: "Editor", email: "new@example.com", locales: [] }),
+      },
+    );
+    renderApp("/invite?token=t");
+    await screen.findByLabelText("Your name");
+    expect(screen.queryByText("Support: help")).toBeNull();
+  });
+
+  it("works when the state cannot be read", async () => {
+    backend({ "GET /auth/state": () => problem(500, "boom") });
+    renderApp("/reset?token=t");
+    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    expect(screen.getByText("Openholm")).toBeTruthy();
   });
 });

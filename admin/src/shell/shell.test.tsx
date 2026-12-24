@@ -322,4 +322,97 @@ describe("shell", () => {
     await user.click(await screen.findByRole("button", { name: "Forgot password?" }));
     expect(screen.getByRole("button", { name: "Send reset link" })).toBeTruthy();
   });
+
+  describe("site brand", () => {
+    const tokens = { light: { accent: "#b3261e" }, dark: { accent: "#ff8a80" } };
+    const branded = (withSettings = false) => ({ ...manifestOf(1, withSettings), brand: { logoHasName: false, tokens } });
+    const style = () => document.getElementById("openholm-site-brand");
+    const record = () => JSON.parse(localStorage.getItem("openholm.siteBrand") ?? "null");
+    afterEach(() => style()?.remove());
+
+    function serveBranded(withSettings = true) {
+      let session = true;
+      return mockApi({
+        "GET /auth/state": () => json({ hasUsers: true, signedIn: session }),
+        "GET /me": () => json(meOf([siteA, siteB])),
+        "GET /sites/1/manifest": () => json(branded(withSettings)),
+        "GET /sites/2/manifest": () => json(manifestOf(2)),
+        "GET /sites": () => json([siteA, siteB].map((s) => ({ ...s, defaultLocale: "en", locales: [{ code: "en", hidden: false }] }))),
+        "POST /auth/sign-out": () => {
+          session = false;
+          return noContent();
+        },
+      });
+    }
+
+    it("site brand follows site and area", async () => {
+      serveBranded();
+      const { router } = renderApp("/c/pages");
+      await screen.findByRole("heading", { name: "Pages" });
+      await waitFor(() => expect(style()).not.toBeNull());
+      expect(style()!.textContent).toContain("--openholm-color-accent: #b3261e;");
+      expect(record()).toMatchObject({ site: 1, workspace: ["/settings/roles"] });
+      expect(record().css).toContain("#ff8a80");
+
+      // A Workspace screen shows the installation's brand; the record stays for the next load.
+      await act(() => router.navigate("/settings/roles"));
+      await waitFor(() => expect(style()).toBeNull());
+      expect(record()).not.toBeNull();
+
+      await act(() => router.navigate("/c/pages"));
+      await waitFor(() => expect(style()).not.toBeNull());
+
+      // A site with no brand clears the style and the record.
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Site: site.test" }));
+      await user.click(screen.getByRole("option", { name: "studio" }));
+      await screen.findByRole("button", { name: "Site: studio" });
+      await waitFor(() => expect(style()).toBeNull());
+      expect(localStorage.getItem("openholm.siteBrand")).toBeNull();
+    });
+
+    it("keeps the record of a site that only changes the logo, without a style", async () => {
+      mockApi({
+        "GET /auth/state": () => json({ hasUsers: true, signedIn: true }),
+        "GET /me": () => json(meOf()),
+        "GET /sites/1/manifest": () => json({ ...manifestOf(1), brand: { logoHasName: true, logo: { id: "ab", version: "v9" } } }),
+        "GET /sites": () => json([{ ...siteA, defaultLocale: "en", locales: [{ code: "en", hidden: false }] }]),
+      });
+      renderApp("/c/pages");
+      await screen.findByRole("heading", { name: "Pages" });
+      await waitFor(() => expect(record()).not.toBeNull());
+      expect(style()).toBeNull();
+      expect(record()).toMatchObject({ site: 1, logo: "/api/v1/sites/1/media/ab/thumb?v=v9", logoHasName: true, css: "" });
+    });
+
+    it("applies the stored record before the manifest arrives", async () => {
+      localStorage.setItem("openholm.site", "1");
+      localStorage.setItem(
+        "openholm.siteBrand",
+        JSON.stringify({ site: 1, css: "html { --x: 1; }", logo: "/stored-logo.png", logoHasName: false, workspace: [] }),
+      );
+      mockApi({
+        "GET /auth/state": () => json({ hasUsers: true, signedIn: true }),
+        "GET /me": () => json(meOf()),
+        "GET /sites/1/manifest": () => new Promise<Response>(() => {}),
+        "GET /sites": () => json([]),
+      });
+      renderApp("/c/pages");
+      // The top bar already carries the stored logo while the manifest is out.
+      expect((await screen.findByRole("img", { name: "Openholm" })).getAttribute("src")).toBe("/stored-logo.png");
+    });
+
+    it("sign-out clears the record and the style", async () => {
+      serveBranded();
+      renderApp("/c/pages");
+      await screen.findByRole("heading", { name: "Pages" });
+      await waitFor(() => expect(style()).not.toBeNull());
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Account" }));
+      await user.click(screen.getByRole("menuitem", { name: "Sign out" }));
+      expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+      expect(localStorage.getItem("openholm.siteBrand")).toBeNull();
+      expect(style()).toBeNull();
+    });
+  });
 });

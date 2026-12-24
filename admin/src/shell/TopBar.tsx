@@ -1,6 +1,9 @@
 import { CircleHelp, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { noBrand, useAuthState } from "../auth/useSession";
+import { BrandMark } from "../brand/BrandMark";
+import { brandLogos, type SiteBrand } from "../brand/useSiteBrand";
 import { t } from "../i18n/t";
 import { AccountMenu } from "./AccountMenu";
 import type { Me, MeSite } from "./context";
@@ -17,20 +20,21 @@ interface Props {
   // The content language switcher and the bell, when there is one to show.
   language?: ReactNode;
   bell?: ReactNode;
+  // The selected site's logos, which replace the installation's; null: the installation's.
+  siteBrand?: SiteBrand | null;
 }
 
 // The top bar of every signed-in screen (48px): Openholm and the site on the left, search in the middle, the
 // content language, the bell, help and the account on the right.
-export function TopBar({ me, site, onSearch, language, bell }: Props) {
+export function TopBar({ me, site, onSearch, language, bell, siteBrand = null }: Props) {
   const [help, setHelp] = useState(false);
+  const inst = useAuthState().data?.brand ?? noBrand;
+  const logos = brandLogos(inst, siteBrand);
   return (
     <header className={styles.bar}>
       <div className={styles.left}>
         <span className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">
-            O
-          </span>
-          {t("brand.name").toUpperCase()}
+          <BrandMark size={26} name={inst.name} logo={logos.logo} logoDark={logos.logoDark} logoHasName={logos.logoHasName} uppercase />
         </span>
         {site && <SiteMenu sites={me.sites} current={site} />}
       </div>
