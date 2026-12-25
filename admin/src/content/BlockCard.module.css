@@ -172,3 +172,18 @@
 .rowMore {
   color: var(--openholm-color-text-3);
 }
+
+/* A phone: the whole card is one target that opens its screen. */
+@media (max-width: 720px) {
+  .header {
+    min-height: 60px;
+  }
+
+  .name {
+    font-size: var(--openholm-font-size-15);
+  }
+
+  .summary {
+    font-size: var(--openholm-font-size-14);
+  }
+}

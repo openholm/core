@@ -17,11 +17,13 @@ import type { CanvasGlobals } from "../globals";
 import { patternSummary } from "../globals";
 import { blockId, blockIndexOf, blockType } from "../draft";
 import { blockMenuItems, deleteBlock, moveBlock, posOf } from "./blockMenu";
-import { CanvasContext } from "./BlockNode";
+import { CanvasContext, hasForm } from "./BlockNode";
 import type { CanvasCtx } from "./BlockNode";
 import { blocksToDoc, docToBlocks, headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
 import { DocrefPicker } from "./DocrefPicker";
 import { FileLinkPicker } from "./FileLinkPicker";
+import { FormatBar } from "./FormatBar";
+import { ADOPT_IDS } from "./keepCards";
 import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
 import { recentBlocks, rememberBlock } from "./recentBlocks";
@@ -50,6 +52,8 @@ export interface CanvasHandle {
   labelOf: (id: string) => string | null;
   // Files from the media drawer as image blocks after the caret's block (several: "Make them one gallery?").
   insertMedia: (files: DraggedMedia[]) => void;
+  // Takes back the last change of the text.
+  undo: () => void;
 }
 
 export interface CanvasProps {
@@ -78,7 +82,20 @@ export interface CanvasProps {
   site?: number;
   // Edit mode: closed cards list their fields, `limit` list items each (0: all); undefined: no rows.
   rows?: { limit: number };
+  // A phone: the text is edited in place, a card's form is a screen of the editor's. Undefined: a desktop.
+  phone?: CanvasPhone;
   ref?: Ref<CanvasHandle>;
+}
+
+export interface CanvasPhone {
+  // The block whose screen shows, with the field asked for.
+  openBlock: string | null;
+  field?: string;
+  onOpen: (id: string, field?: string) => void;
+  // Where that screen takes the form.
+  host: HTMLElement | null;
+  // While the text has the focus: whether there is something to undo; null otherwise.
+  onText?: (state: { undo: boolean } | null) => void;
 }
 
 // Block type of each text node.
@@ -169,7 +186,7 @@ function slashAt(editor: Editor): Slash | null {
 }
 
 // One TipTap document for the whole entry body: one top-level node per block.
-export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, patterns = NO_PATTERNS, globals, errors, readOnly, onChange, onBlock, marked = null, site, rows, ref }: CanvasProps) {
+export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, patterns = NO_PATTERNS, globals, errors, readOnly, onChange, onBlock, marked = null, site, rows, phone, ref }: CanvasProps) {
   const lockedTypes: Locked = useMemo(() => ({ ...unavailable, ...unsupported }), [unavailable, unsupported]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -178,7 +195,13 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<CanvasCtx["focus"]>(null);
   const focused = useCallback(() => setFocus(null), []);
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
   const toggle = useCallback((id: string) => {
+    if (phoneRef.current) {
+      phoneRef.current.onOpen(id);
+      return;
+    }
     setOpen((s) => {
       const next = new Set(s);
       if (!next.delete(id)) next.add(id);
@@ -195,7 +218,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   // Media drops (useMediaDrop); read on every event so they see the current editor.
   const dropRef = useRef<ReturnType<typeof useMediaDrop>["handleDOMEvents"] | null>(null);
 
-  const [extensions] = useState(() => canvasExtensions({ defs, onOpenCard: toggle }));
+  const [extensions] = useState(() => canvasExtensions({ defs, onOpenCard: toggle, keepCards: () => phoneRef.current !== undefined }));
   const editor = useEditor({
     extensions,
     content: blocksToDoc(initial, defs),
@@ -232,7 +255,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     editor.state.doc.forEach((node, _pos, i) => {
       if (bad.has(i) && node.type.name === "openholmBlock" && typeof node.attrs["id"] === "string") ids.push(node.attrs["id"]);
     });
-    if (ids.some((id) => !open.has(id))) setOpen(new Set([...open, ...ids]));
+    if (!phone && ids.some((id) => !open.has(id))) setOpen(new Set([...open, ...ids]));
   }
   useEffect(() => {
     if (!editor) return;
@@ -257,6 +280,13 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     // A text block takes the caret (a list in its first item); a card is selected.
     const sel = node.isAtom ? NodeSelection.create(doc, at) : TextSelection.near(doc.resolve(at + 1));
     editor.view.dispatch(editor.state.tr.setSelection(sel));
+    if (phone && node.type.name === "openholmBlock") {
+      // Its screen opens over the text; a card without a form is only shown. The keyboard stays away.
+      if (node.attrs["raw"] === null && hasForm(defs[String(node.attrs["type"])])) phone.onOpen(id, field);
+      const card = editor.view.nodeDOM(at);
+      if (card instanceof HTMLElement) card.scrollIntoView?.({ block: "center" });
+      return true;
+    }
     if (node.type.name === "openholmBlock") setOpen((s) => (s.has(id) ? s : new Set([...s, id])));
     setFocus(field !== undefined && node.type.name === "openholmBlock" ? { id, field } : null);
     editor.view.focus();
@@ -280,7 +310,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
             tr.setNodeAttribute(posOf(doc, i), "id", id);
           }
         });
-        if (tr.docChanged) editor.view.dispatch(tr.setMeta("addToHistory", false));
+        if (tr.docChanged) editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta(ADOPT_IDS, true));
       },
       select: (id, field) => selectBlock(id, field),
       insertAbove(id) {
@@ -307,8 +337,9 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         return editor && at >= 0 ? labelOfNode(editor.state.doc.child(at), defs, lockedTypes) : null;
       },
       insertMedia: (files) => insertRef.current(files),
+      undo: () => void editor?.chain().focus().undo().run(),
     }),
-    [editor, readOnly, defs, lockedTypes],
+    [editor, readOnly, defs, lockedTypes, phone],
   );
 
   const ui = useEditorState({
@@ -342,6 +373,13 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     if (!first) onBlockRef.current?.(block);
   }, [ready, block]);
 
+  // Undo stands in the document's header on a phone, while the text has the focus.
+  const undo = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? (e.can().undo() ? "some" : "none") : null) });
+  const onPhone = phone !== undefined;
+  useEffect(() => {
+    if (onPhone) phoneRef.current?.onText?.(undo === null || readOnly ? null : { undo: undo === "some" });
+  }, [onPhone, undo, readOnly]);
+
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [active, setActive] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -371,7 +409,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
       }),
     [defs],
   );
-  const slash = ui?.slash && ui.slash.from !== dismissed ? ui.slash : null;
+  // On a phone "/" is a character like any other.
+  const slash = !phone && ui?.slash && ui.slash.from !== dismissed ? ui.slash : null;
   const [tab, setTab] = useState<SlashTab>("blocks");
   const [saving, setSaving] = useState<{ from: number; to: number; name: string } | null>(null);
   const globalType = globalTypeOf(defs);
@@ -406,10 +445,19 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   }, [ui?.slash]);
 
   const pendingOf = media.pendingOf;
-  const rowLimit = rows?.limit;
+  const rowLimit = phone ? undefined : rows?.limit;
+  const host = phone?.host ?? null;
+  // The open card, and the field to focus in it: the phone's screen says which; a desktop keeps its own set.
+  const openBlock = phone && host ? phone.openBlock : null;
+  const phoneField = phone?.field;
+  const openCards = useMemo(() => (onPhone ? new Set(openBlock === null ? [] : [openBlock]) : open), [onPhone, openBlock, open]);
+  const focusCard = useMemo(
+    () => (onPhone ? (openBlock !== null && phoneField !== undefined ? { id: openBlock, field: phoneField } : null) : focus),
+    [onPhone, openBlock, phoneField, focus],
+  );
   const ctx: CanvasCtx = useMemo(
-    () => ({ defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus, focused, globals, saveGlobalAt: (index: number) => saveGlobalAtRef.current(index) }),
-    [defs, unavailable, unsupported, errors, readOnly, open, toggle, marked, pendingOf, rowLimit, focus, focused, globals],
+    () => ({ defs, unavailable, unsupported, errors, readOnly, open: openCards, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus: focusCard, focused, globals, saveGlobalAt: (index: number) => saveGlobalAtRef.current(index), phone: onPhone ? { host } : null }),
+    [defs, unavailable, unsupported, errors, readOnly, openCards, toggle, marked, pendingOf, rowLimit, focusCard, focused, globals, onPhone, host],
   );
 
   if (!editor || !ui) return null;
@@ -707,7 +755,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
       <div ref={wrap} className={styles.canvas} onMouseMove={onMouseMove} onMouseLeave={() => {
           if (!menuOpen) setHover(null);
         }}>
-        {!readOnly && (
+        {!readOnly && !phone && (
           // Beside the block, left of the text column: "+" and the handle, which drags or opens the menu.
           <div data-gutter="" className={styles.gutter} style={{ top: gutterTop }}>
             <button
@@ -745,9 +793,9 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
           </span>
         )}
         <EditorContent editor={editor} className={styles.surface} />
-        {!readOnly && isBlank(doc) && <EmptyHint starters={starters} top={blockBox(0).top} onPick={insertStarter} />}
+        {!readOnly && !phone && isBlank(doc) && <EmptyHint starters={starters} top={blockBox(0).top} onPick={insertStarter} />}
         {media.overlay}
-        {!readOnly && (
+        {!readOnly && !phone && (
           <div className={styles.tail} onMouseDown={addTail}>
             {!isBlank(doc) && (
               <button
@@ -782,7 +830,16 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
             tabs={hasPatterns ? { tab: shownTab, rows: rowsShown, onTab: setTab, onPickRow: pickRow } : undefined}
           />
         )}
-        {!readOnly && ui.text && !linkOpen && !docrefOpen && !fileOpen && (
+        {!readOnly && phone && ui.text && !linkOpen && (
+          <FormatBar
+            editor={editor}
+            onLink={() => {
+              setLinkHref(ed.getAttributes("link")["href"] as string | undefined);
+              setLinkOpen(true);
+            }}
+          />
+        )}
+        {!readOnly && !phone && ui.text && !linkOpen && !docrefOpen && !fileOpen && (
           <Toolbar
             editor={editor}
             top={toolbarTop(lineAt(ui.from), visibleTop())}

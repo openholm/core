@@ -2,6 +2,9 @@ import type { RefObject } from "react";
 import type { CanvasHandle } from "./canvas/Canvas";
 import { blockId, blockIndexOf } from "./draft";
 
+// The pointer inside a block's data ("/title" of "/blocks/2/data/title"); undefined for the block itself.
+const fieldIn = (pointer: string) => /^\/blocks\/\d+\/data(\/.+)$/.exec(pointer)?.[1];
+
 // The control of the field at pointer inside root: the one marked with it (data-pointer), else the first one below it
 // (a picture's, an object's), else the one of the list it is an item of (tags have one control for all).
 export function fieldAt(root: HTMLElement | null, pointer: string): HTMLElement | undefined {
@@ -12,12 +15,12 @@ export function fieldAt(root: HTMLElement | null, pointer: string): HTMLElement 
 }
 
 // "Go to" of the publish checklist: the block in the canvas, else the field carrying that pointer (data-pointer),
-// else the first marked field on the screen.
-export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>) {
+// else the first marked field on the screen. On a phone a block opens on its screen, at the field.
+export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>, phone = false) {
   const at = blockIndexOf(pointer);
   const id = at >= 0 ? blockId(blocks[at]) : undefined;
   if (id !== undefined) {
-    canvas.current?.select(id);
+    canvas.current?.select(id, phone ? fieldIn(pointer) : undefined);
     return;
   }
   const fields = [...(root?.querySelectorAll<HTMLElement>("[data-pointer]") ?? [])];

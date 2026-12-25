@@ -15,6 +15,7 @@ import type { BlockDef } from "../draft";
 import { CardView, CodeView, QuoteView } from "./BlockNode";
 import type { ListStyle } from "./convert";
 import { headingLevels, LIST_NODE, newBlockId, textKindOf } from "./convert";
+import { keepCards } from "./keepCards";
 
 // Every top-level node is one block: it keeps the block's id (shown as data-block-id, so the preview bridge and
 // paste find it) and anchor (never copied: an anchor names one place on the page).
@@ -493,11 +494,13 @@ export interface CanvasConfig {
   defs: Record<string, BlockDef>;
   // Opens (or closes) the card of a block, from Enter on a selected card.
   onOpenCard: (id: string) => void;
+  // True while no edit of the text may remove a card (a phone).
+  keepCards?: () => boolean;
 }
 
 // The canvas schema: only these nodes and marks exist, so a paste keeps text, headings and marks and
 // drops everything else.
-export function canvasExtensions({ defs, onOpenCard }: CanvasConfig): AnyExtension[] {
+export function canvasExtensions({ defs, onOpenCard, keepCards: keep }: CanvasConfig): AnyExtension[] {
   const has = (type: string) => textKindOf(type, defs) !== undefined;
   const levels = headingLevels(defs["heading"]);
   const out: AnyExtension[] = [CanvasDocument, CanvasParagraph, Text, ...inlineMarks];
@@ -506,5 +509,6 @@ export function canvasExtensions({ defs, onOpenCard }: CanvasConfig): AnyExtensi
   if (has("code")) out.push(CodeBlock);
   if (has("list")) out.push(BulletList, OrderedList, ListItem);
   out.push(OpenholmBlock.configure({ onOpen: onOpenCard, types: new Set(Object.keys(defs)) }), BlockIds, InvalidBlocks, MarkedBlock, UndoRedo, Dropcursor, Gapcursor);
+  if (keep) out.push(keepCards(keep));
   return out;
 }

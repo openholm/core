@@ -47,9 +47,17 @@ export interface CanvasCtx {
   globals?: CanvasGlobals;
   // "Save as global block" for the block at index; undefined where it is not offered.
   saveGlobalAt: (index: number) => (() => void) | undefined;
+  // A phone: cards have no menu and are never taken away; the open one's form is drawn into this element, the block's
+  // own screen. Null: a desktop.
+  phone: { host: HTMLElement | null } | null;
 }
 
-export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {}, saveGlobalAt: () => undefined });
+// Whether a card of this type has a form to open.
+export function hasForm(def: BlockDef | undefined): boolean {
+  return def !== undefined && def.kind !== "global" && Object.keys(propertiesOf(def.schema)).length > 0;
+}
+
+export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {}, saveGlobalAt: () => undefined, phone: null });
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -145,7 +153,7 @@ export function CardView(props: NodeViewProps) {
   if (locked) {
     return (
       <NodeViewWrapper as="section" aria-label={locked.label} className={styles.cardWrap}>
-        <UnavailableBlock label={locked.label} note={locked.note} selected={selected} readOnly={ctx.readOnly} onDelete={() => removeNode(props)} />
+        <UnavailableBlock label={locked.label} note={locked.note} selected={selected} readOnly={ctx.readOnly || ctx.phone !== null} onDelete={() => removeNode(props)} />
       </NodeViewWrapper>
     );
   }
@@ -155,7 +163,7 @@ export function CardView(props: NodeViewProps) {
     if (ctx.globals?.byDoc && !g) {
       return (
         <NodeViewWrapper as="section" aria-label={def.label} className={styles.cardWrap}>
-          <UnavailableBlock label={def.label} note={t("editor.global.notFound")} selected={selected} readOnly={ctx.readOnly} onDelete={() => removeNode(props)} />
+          <UnavailableBlock label={def.label} note={t("editor.global.notFound")} selected={selected} readOnly={ctx.readOnly || ctx.phone !== null} onDelete={() => removeNode(props)} />
         </NodeViewWrapper>
       );
     }
@@ -169,15 +177,15 @@ export function CardView(props: NodeViewProps) {
           selected={selected}
           readOnly={ctx.readOnly}
           note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
-          menu={ctx.readOnly ? undefined : cardMenu(props, true, ctx)}
+          menu={ctx.readOnly || ctx.phone ? undefined : cardMenu(props, true, ctx)}
           onEdit={g && edit ? () => edit(g) : undefined}
-          onDetach={g ? () => detach(props, ctx.defs, g.blocks) : undefined}
+          onDetach={g && !ctx.phone ? () => detach(props, ctx.defs, g.blocks) : undefined}
         />
       </NodeViewWrapper>
     );
   }
   const label = def?.label ?? (typeof type === "string" ? type : t("editor.block.unknown"));
-  const expandable = def !== undefined && typeof id === "string" && Object.keys(propertiesOf(def.schema)).length > 0;
+  const expandable = def !== undefined && typeof id === "string" && hasForm(def);
   return (
     <NodeViewWrapper as="section" aria-label={label} className={styles.cardWrap}>
       <BlockNameContext value={label}>
@@ -196,10 +204,11 @@ export function CardView(props: NodeViewProps) {
         selected={selected}
         note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
         readOnly={ctx.readOnly}
-        menu={ctx.readOnly ? undefined : cardMenu(props, def === undefined, ctx)}
+        menu={ctx.readOnly || ctx.phone ? undefined : cardMenu(props, def === undefined, ctx)}
         onChange={(v) => updateAttributes({ data: v })}
         focus={ctx.focus !== null && ctx.focus.id === id ? ctx.focus.field : undefined}
         onFocused={ctx.focused}
+        host={ctx.phone ? ctx.phone.host : undefined}
         rows={ctx.rows && def && expandable ? fieldRows(def.schema, data, ctx.rows.limit) : undefined}
       />
       </PendingUploadContext>

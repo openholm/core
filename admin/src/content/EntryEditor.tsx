@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -21,8 +22,10 @@ import { useMediaDrawer } from "../media/MediaDrawer";
 import { MediaScopeContext } from "../media/scope";
 import { useVocabularyTree, vocabOf } from "../taxonomy/api";
 import { TermParentPanel } from "../taxonomy/TermParentPanel";
-import { Button, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
+import { Button, IconButton, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
+import { hasForm } from "./canvas/BlockNode";
 import { Canvas } from "./canvas/Canvas";
+import { isTextBlock } from "./canvas/convert";
 import type { CanvasHandle } from "./canvas/Canvas";
 import { dropStalePlaceholders } from "./canvas/pendingUploads";
 import { useMovedToTrash } from "../trash/api";
@@ -30,10 +33,11 @@ import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLi
 import { DocHead } from "./DocHead";
 import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
 import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
-import { adoptIds, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
+import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
 import { LayerScreen } from "./phone/LayerScreen";
+import phoneStyles from "./phone/phone.module.css";
 import { PhoneBack, PhoneHeader } from "./phone/PhoneHeader";
 import { useLayer } from "./phone/useLayer";
 import { usePhone } from "../ui/usePhone";
@@ -257,6 +261,19 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const layer = layers.layer;
   const view = usePreviewMode(canvas, phone ? { shown: layer?.kind === "preview", open: () => layers.open({ kind: "preview" }), close: () => layers.close() } : undefined);
   const panel = usePanel(phone ? "edit" : view.mode);
+  // The open block's screen: its form is drawn into this element by the card in the text.
+  const [blockHost, setBlockHost] = useState<HTMLElement | null>(null);
+  const [text, setText] = useState<{ undo: boolean } | null>(null);
+  const openBlock = layer?.kind === "block" && draft.blocks.some((b) => blockId(b) === layer.id) ? layer : null;
+  const canvasPhone = phone
+    ? {
+        openBlock: openBlock?.id ?? null,
+        field: openBlock?.field,
+        onOpen: (id: string, field?: string) => layers.open({ kind: "block", id, ...(field !== undefined ? { field } : {}) }),
+        host: blockHost,
+        onText: setText,
+      }
+    : undefined;
   function openChecklist() {
     panel.show("checklist");
     if (phone && layer?.kind !== "details") layers.open({ kind: "details" });
@@ -618,9 +635,16 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     const name = pointer.startsWith("/fields/") ? tokens(pointer.slice("/fields".length))?.[0] : undefined;
     return name !== undefined && isObject(doc.rest?.["properties"]) && Object.hasOwn(doc.rest["properties"], name);
   }
+  const opensForm = (pointer: string) => {
+    const block = draftRef.current.blocks[blockIndexOf(pointer)];
+    const type = blockType(block);
+    return type !== undefined && Object.hasOwn(defs, type) && hasForm(defs[type]) && !isTextBlock(block, defs);
+  };
   function goTo(pointer: string) {
-    const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas);
+    const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas, phone);
     if (phone) {
+      // A block with a form takes the place of the screen shown now.
+      if (opensForm(pointer)) return jump();
       if (!inDetails(pointer)) return layers.close(jump);
       panel.show(inSeo(pointer) ? "seo" : "document");
       if (inMore(pointer)) setMoreAsk((n) => n + 1);
@@ -769,7 +793,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       {unshown.length > 0 && <UnshownErrors ref={listed} pointers={unshown} errors={errors} blocks={draft.blocks} defs={defs} unavailable={locked} />}
       {hasBlocks && (
         <section aria-label={t("editor.blocks")}>
-          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} patterns={patterns} globals={canvasGlobals} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} />
+          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} patterns={patterns} globals={canvasGlobals} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} phone={canvasPhone} />
         </section>
       )}
     </>
@@ -889,6 +913,19 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           back={listPath}
           indicator={indicator}
           languages={langs.chips}
+          undo={
+            text && (
+              <IconButton
+                label={t("editor.undo")}
+                icon={<Undo2 size={20} />}
+                disabled={!text.undo}
+                // The text keeps the focus, and with it the keyboard.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => canvas.current?.undo()}
+              />
+            )
+          }
           onPreview={may(!isNew && hasPreview, () => view.setMode("preview"))}
           onDetails={() => {
             panel.show("document");
@@ -936,6 +973,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         preview={preview}
         phone={phone}
       />
+      {openBlock && (
+        <LayerScreen title={labelOfBlock(draft.blocks, openBlock.id, defs)} status={indicator} onBack={() => layers.close()}>
+          <div ref={setBlockHost} className={phoneStyles.form} />
+        </LayerScreen>
+      )}
       {layer?.kind === "details" && (
         <LayerScreen title={t("doc.panel")} status={indicator} onBack={() => layers.close()}>
           {side}

@@ -72,3 +72,9 @@
   overflow-y: auto;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* The form of a block, drawn here by its card in the text. */
+.form {
+  padding: var(--openholm-space-16);
+  font-family: var(--openholm-font-ui);
+}

@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { SchemaForm } from "../forms/SchemaForm";
 import type { FieldErrors, Schema } from "../forms/SchemaForm";
 import { t } from "../i18n/t";
@@ -43,6 +44,9 @@ export interface BlockCardProps {
   // screen, then reported by onFocused. A field the form does not have is left alone.
   focus?: string;
   onFocused?: () => void;
+  // A phone: the open form is drawn into this element (the block's own screen) and the card stays closed in the text;
+  // null until that screen is there. Undefined: a desktop.
+  host?: HTMLElement | null;
 }
 
 // Controls the form puts focus on when a row names no control of its own.
@@ -90,7 +94,7 @@ function RowText({ id, value }: { id: string; value: RowValue }) {
 
 // A structured block inside the canvas: icon, name and summary line, ⋯ menu; a click
 // opens the block's schema form inline, Collapse closes it.
-export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows, focus, onFocused }: BlockCardProps) {
+export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows, focus, onFocused, host }: BlockCardProps) {
   const locked = schema === undefined;
   const expandable = open !== undefined;
   const hasSummary = summary !== "" && summary !== null && summary !== undefined;
@@ -114,9 +118,30 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
     el?.scrollIntoView?.({ block: "center" });
     onFocused?.();
   }, [open, focus, pointer, onFocused]);
+  const phone = host !== undefined;
+  // A tap must not put the caret beside the card, which would open the keyboard: the text never sees the press.
+  const tap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tap.current;
+    if (!phone || !el) return;
+    const quiet = (e: Event) => {
+      if ((e.target as Element).closest("a, button")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    el.addEventListener("mousedown", quiet);
+    return () => el.removeEventListener("mousedown", quiet);
+  }, [phone]);
+  const form = open && schema && (
+    <div ref={body} className={phone ? undefined : styles.body}>
+      <SchemaForm schema={schema} value={data} onChange={onChange} errors={errors} pointer={pointer} readOnly={readOnly} />
+    </div>
+  );
+  // What the card in the text shows: on a phone always the closed look.
+  const shut = !open || phone;
   const card = (
-    <div className={`${styles.card} ${locked ? styles.locked : ""} ${selected ? styles.selected : ""} ${invalid ? styles.invalid : ""}`}>
-      <div className={styles.header} onClick={() => expandable && !open && onToggle()}>
+    <div ref={tap} className={`${styles.card} ${locked ? styles.locked : ""} ${selected ? styles.selected : ""} ${invalid ? styles.invalid : ""}`}>
+      <div className={styles.header} onClick={() => expandable && shut && onToggle()}>
         <span className={styles.icon}>{locked ? <Lock size={16} aria-hidden="true" /> : icon}</span>
         <div className={styles.text}>
           <div className={styles.line}>
@@ -124,7 +149,7 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
             {note && <span className={styles.marked}>{note}</span>}
             {locked && <span className={styles.note}>{t("editor.blockUnavailable")}</span>}
           </div>
-          {!open && (hasSummary || (readOnly && !locked)) && (
+          {shut && (hasSummary || (readOnly && !locked)) && (
             <div className={styles.summary}>
               {summary}
               {readOnly && !locked && (
@@ -137,7 +162,7 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
             </div>
           )}
         </div>
-        {expandable && open && (
+        {expandable && !shut && (
           <Button
             size="sm"
             variant="ghost"
@@ -157,11 +182,7 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
           </span>
         )}
       </div>
-      {open && schema && (
-        <div ref={body} className={styles.body}>
-          <SchemaForm schema={schema} value={data} onChange={onChange} errors={errors} pointer={pointer} readOnly={readOnly} />
-        </div>
-      )}
+      {phone ? form && host && createPortal(form, host) : form}
     </div>
   );
   if (open !== false || !rows || rows.length === 0) return card;

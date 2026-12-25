@@ -424,6 +424,7 @@
   "editor.notDone": "Your latest changes could not be saved, so this was not done.",
   "list.byName": "by {name}",
   "editor.updated": "Last changed {when} {by}",
+  "editor.undo": "Undo",
   "editor.detailsSeo": "Page details and SEO",
   "editor.sharePreview": "Share preview",
   "editor.kind": "Entry",
