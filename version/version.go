@@ -8,4 +8,4 @@ const Version = "0.1.5"
 // AdminSDK is the version of the admin SDK the core's admin serves to module extensions (@openholm/admin-sdk), checked
 // against a module's Requires["admin-sdk"] at start. On 0.x a minor is breaking: an additive change is a patch, a new
 // React major or a changed contract a minor. admin/src/sdk/version.ts holds the same value.
-const AdminSDK = "0.1.0"
+const AdminSDK = "0.1.1"

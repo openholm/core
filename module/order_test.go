@@ -151,11 +151,11 @@ func TestOrderRangeConstraint(t *testing.T) {
 // "admin-sdk" is checked against the build's admin SDK version, never looked up as a module.
 func TestOrderAdminSDK(t *testing.T) {
 	_, err := Order([]Module{mod("a", "0.1.0", map[string]string{"admin-sdk": "^0.2"})})
-	if want := `module "a" requires "admin-sdk" ^0.2, but the build has 0.1.0`; err == nil || err.Error() != want {
+	if want := `module "a" requires "admin-sdk" ^0.2, but the build has 0.1.1`; err == nil || err.Error() != want {
 		t.Fatalf("Order = %v, want %q", err, want)
 	}
-	if version.AdminSDK != "0.1.0" {
-		t.Fatalf("version.AdminSDK = %q, the test above assumes 0.1.0", version.AdminSDK)
+	if version.AdminSDK != "0.1.1" {
+		t.Fatalf("version.AdminSDK = %q, the test above assumes 0.1.1", version.AdminSDK)
 	}
 	if _, err := Order([]Module{mod("a", "0.1.0", map[string]string{"admin-sdk": "^0.1"})}); err != nil {
 		t.Fatalf("Order with admin-sdk ^0.1 = %v", err)

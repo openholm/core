@@ -24,7 +24,7 @@ describe("admin SDK", () => {
     const Screen = () => null;
     const ext = defineExtension({ screens: { home: Screen } });
     expect(ext.sdk).toBe("0.1");
-    expect(SDK_VERSION).toBe("0.1.0");
+    expect(SDK_VERSION).toBe("0.1.1");
     expect(ext.screens?.home).toBe(Screen);
   });
 
@@ -42,6 +42,11 @@ describe("admin SDK", () => {
   it("answers a fake problem as an ApiError", async () => {
     renderExtension(<Items />, { api: { "GET /sites/1/items": new FakeProblem(422, "invalid") } });
     expect(await screen.findByText("failed")).toBeTruthy();
+  });
+
+  it("keeps the documented strings", () => {
+    expect(sdk.t("area.crumb", { site: "Bakery" })).toBe("Settings · Bakery");
+    for (const key of ["list.failed", "common.retry", "ui.cancel"]) expect(sdk.t(key), key).not.toBe(key);
   });
 
   it("serves the documented surface", () => {

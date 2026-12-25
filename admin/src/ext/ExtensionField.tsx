@@ -1,4 +1,4 @@
-import { useContext, useId } from "react";
+import { useContext, useId, useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { t } from "../i18n/t";
 import { MediaScopeContext } from "../media/scope";
@@ -24,8 +24,9 @@ export interface ExtensionFieldProps {
   hint?: string;
   error?: string;
   required: boolean;
-  // The row around the widget: label, hint and the error at the field itself, as for core widgets.
-  frame: (control: ReactNode) => ReactNode;
+  // The row around the widget: label, hint and the error at the field itself, as for core widgets; bare: without them,
+  // while the widget shows the core's control, which brings its own.
+  frame: (control: ReactNode, bare?: boolean) => ReactNode;
   // The core control of the same schema without the module widget, for when the widget is not there.
   generic: () => ReactNode;
 }
@@ -61,6 +62,8 @@ function Widget(p: ExtensionFieldProps & { module: string; files: ExtensionFiles
   const scope = useContext(MediaScopeContext);
   const shell = useContext(ShellContext);
   const { def, error } = useExtension(p.module, p.files);
+  // How many of the core's own controls the widget shows now (generic).
+  const [generics, setGenerics] = useState(0);
   if (error) throw error;
   if (!def) return p.frame(<span role="status" aria-label={t("ui.loading")}><Skeleton height={36} /></span>);
   const name = p.widget.slice(p.module.length + 1);
@@ -76,9 +79,18 @@ function Widget(p: ExtensionFieldProps & { module: string; files: ExtensionFiles
     readOnly: p.readOnly,
     errors: errorsUnder(p.errors, p.pointer),
     lang: scope?.locale ?? shell?.lang ?? shell?.manifest.site.defaultLocale ?? "",
-    generic: p.generic,
+    generic: () => <Generic count={setGenerics}>{p.generic()}</Generic>,
   };
-  return p.frame(<Drawn {...props} />);
+  return p.frame(<Drawn {...props} />, generics > 0);
+}
+
+// The core's control inside a widget: it counts itself while shown, before the browser paints.
+function Generic({ count, children }: { count: (step: (n: number) => number) => void; children: ReactNode }) {
+  useLayoutEffect(() => {
+    count((n) => n + 1);
+    return () => count((n) => n - 1);
+  }, [count]);
+  return children;
 }
 
 function Unavailable({ widget, generic }: { widget: string; generic: () => ReactNode }) {

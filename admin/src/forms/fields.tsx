@@ -99,10 +99,11 @@ function isSpansShape(items: Schema): boolean {
 
 // The widget a schema node gets; the side-by-side screen reads it to pick its rows' controls.
 export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
+  // "x-openholm-widget": "<module>.<name>": a widget of the module's admin extension, for a value of any type, also a
+  // schema that names none (oneOf, anyOf).
+  if (isModuleWidget(schema)) return "extension";
   const type = schema["type"];
   if (typeof type !== "string") return "unsupported";
-  // "x-openholm-widget": "<module>.<name>": a widget of the module's admin extension, for a value of any type.
-  if (isModuleWidget(schema)) return "extension";
   if (Array.isArray(schema["enum"]) && !(type === "string" && schema["enum"].every((v) => typeof v === "string"))) return "unsupported";
   switch (type) {
     case "object":
@@ -558,8 +559,8 @@ export function Node(p: NodeProps) {
           hint={hint}
           error={error}
           required={required}
-          frame={(control) => (
-            <Part label={label} hint={hint} error={error} required={required}>
+          frame={(control, bare) => (
+            <Part {...(bare ? {} : { label, hint, error, required })}>
               {control}
             </Part>
           )}

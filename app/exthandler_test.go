@@ -109,3 +109,40 @@ func TestExtDevReads(t *testing.T) {
 		t.Errorf("prod serves the dev file: %d", rec.Code)
 	}
 }
+
+// A dev build that cannot be read is served from the embedded one, with one warning until it reads again.
+func TestExtDevUnreadableWarnsOnce(t *testing.T) {
+	a := extApp(t, viteDist())
+	logs := quietLogs(t)
+	src := t.TempDir()
+	a.extensions[0].srcDir = src
+	a.cfg.Dev = true
+	warnings := func() int { return strings.Count(logs.String(), "dev build not readable") }
+
+	for range 3 {
+		if got := a.extensionURLs()["seo"].Entry; got != "/assets/ext/seo/assets/index-3f2a.js" {
+			t.Errorf("entry without a dev build = %q", got)
+		}
+	}
+	if n := warnings(); n != 1 {
+		t.Errorf("%d warnings for an unreadable build, want 1", n)
+	}
+
+	p := filepath.Join(src, "admin", "dist", ".vite", "manifest.json")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(`{"src/index.tsx": {"file": "assets/index-1.js", "isEntry": true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.extensionURLs()["seo"].Entry; got != "/assets/ext/seo/assets/index-1.js" {
+		t.Errorf("entry of the dev build = %q", got)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	a.extensionURLs()
+	if n := warnings(); n != 2 {
+		t.Errorf("%d warnings after it broke again, want 2", n)
+	}
+}

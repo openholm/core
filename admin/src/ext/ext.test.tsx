@@ -260,6 +260,21 @@ describe("extension widgets", () => {
     expect(await screen.findByText("cannot show these")).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Opens" }) as HTMLInputElement).value).toBe("08:00");
     expect(screen.queryByText("Widget organization.hours is not available")).toBeNull();
+    // The control brings the field's label: the row around the widget leaves its own out.
+    expect(screen.getAllByText("Opening hours")).toHaveLength(1);
+  });
+
+  it("draws a widget on a schema without a type", async () => {
+    function Either({ value }: WidgetProps) {
+      return <p>either: {String(value)}</p>;
+    }
+    useModules({ [orgExt.entry]: () => defineExtension({ widgets: { either: Either } }) });
+    const schema = {
+      type: "object",
+      properties: { size: { title: "Size", oneOf: [{ type: "string" }, { type: "integer" }], "x-openholm-widget": "organization.either" } },
+    };
+    renderForm({ schema, manifest: manifestWith({ organization: orgExt }), initial: { size: 4 } });
+    expect(await screen.findByText("either: 4")).toBeTruthy();
   });
 
   it("loads a module once for all its widgets on the page", async () => {

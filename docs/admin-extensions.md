@@ -31,7 +31,7 @@ func (m *Module) Register(r module.Registrar) error {
   source path of its entry in that manifest. A second call, a nil FS, a missing or broken manifest or an entry not in it
   is a registration error.
 - The module must require `"admin-sdk"` (`Info.Requires`), checked at start against the SDK the core's admin serves
-  (`version.AdminSDK`): `module "seo" requires "admin-sdk" ^0.2, but the build has 0.1.0`. A module that serves an
+  (`version.AdminSDK`): `module "seo" requires "admin-sdk" ^0.2, but the build has 0.1.1`. A module that serves an
   extension without the requirement does not start: `module "x" serves an admin extension but does not require
   "admin-sdk"`. No `"core"` requirement is needed for it.
 - A screen is a menu item with `Screen` (a name the bundle exports). Its `Route` must be `/x/<module>` or start with
@@ -71,7 +71,9 @@ seo/
   no longer build to fails with `<module>: admin/dist is stale, run make admin`.
 - The build leaves the shared libraries as imports: `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`,
   `react-router`, `@tanstack/react-query`, `@openholm/admin-sdk`. The admin's page maps them to its own modules with an
-  import map, so the page has one React. Everything else a module uses is in its bundle.
+  import map, so the page has one React. Everything else a module uses is in its bundle. The names are exact: another
+  path or package of the same libraries (`react-dom/server`, `react-router/dom`, `@tanstack/query-core`) is not shared
+  and would come as a second copy with its own state, so import only the names above.
 - The core serves the build at `/assets/ext/<module>/assets/…` (only files under `assets/`, hashed, cached for good).
   The manifest of a site lists, for each module on there, its entry and style sheets (`extensions`).
 
@@ -88,6 +90,9 @@ of the admin's source is public.
   the session, a failure throws `ApiError` with the problem detail, 204 answers `undefined`), and `downloadUrl(path)`.
   Module operations are not in the core's typed client: type them in the module.
 - `t(key, vars)` over the admin dictionary, which holds the module's strings; `formatDateTime` (`YYYY-MM-DD HH:mm`).
+  Of the core's own strings these are stable, as the exports are: `area.crumb` (`Settings · {site}`), `list.failed`
+  (an action that did not work), `common.retry` and `ui.cancel`. Any other core key may change in a patch: bring your
+  own string.
 - `useToast()`, `useConfirm()` (`confirm(...)` resolves to a boolean; render `dialog`), `useLeaveGuard(dirty)`,
   `Link`, `useNavigate`, `adminUrl(path)`.
 - The UI kit: Button, IconButton, TextField, TextArea, Select, Combobox, Checkbox, Switch, Segmented, Field, Table, Tabs,
@@ -117,7 +122,8 @@ interface WidgetProps<V> {
 The form draws the row around a widget (label, help, the error at the field itself); validation stays the core's JSON
 Schema check and the module's `Check`, so a widget cannot save a value its schema refuses. organization's hours widget
 shows the week and writes the same rows its schema has always stored; hours it cannot show (three ranges a day) go to
-`generic()` with a note, untouched.
+`generic()` with a note, untouched. The control `generic()` returns has its own label, help and error, so the row
+leaves its own out while it shows.
 
 ## Failures
 
@@ -173,6 +179,11 @@ allowed in a segment). Rebuild with `make admin` in the module's repo.
 
 The SDK is versioned like the core: on 0.x a minor is breaking. An additive change (a new export, a new optional prop)
 is a patch; a React major or a changed contract is a minor. `version.AdminSDK`, `core/admin/src/sdk/version.ts` and
-`core/admin/sdk/package.json` hold the same version (a test compares them). After a React upgrade run
-`node scripts/gen-shared.mjs` in `core/admin`: `make dist` checks that every shared module exports all its package's
-names.
+`core/admin/sdk/package.json` hold the same version (a test compares them).
+
+A module that uses something a patch added must require that patch: `"admin-sdk": "^0.1.1"`, not `^0.1`. The start then
+refuses an older core. Without it the module starts there, and its bundle fails in the browser: a missing export breaks
+the import, a missing prop is ignored. The patches so far: 0.1.1 added `phoneRow` of `Table` and `phone` of `Modal`.
+
+After a React upgrade run `node scripts/gen-shared.mjs` in `core/admin`: `make dist` checks that every shared module
+exports all its package's names.

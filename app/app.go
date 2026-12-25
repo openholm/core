@@ -100,6 +100,7 @@ type App struct {
 	menu        []regMenu
 	groups      []regGroup     // declared by modules (Registrar.PanelGroup)
 	extensions  []regExtension // module admin extensions (Registrar.AdminExtension), in module order
+	extUnread   sync.Map       // names of modules whose dev build could not be read last time (extFiles)
 	settingDefs []regSettings
 	authz       auth.Authorizer // from Options; nil means the role-based default
 	routes      []route

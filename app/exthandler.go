@@ -18,15 +18,19 @@ const extPrefix = "/assets/ext/"
 
 // extFiles returns the build of ext to serve and its entry's JS and CSS files: in dev, with the module's source dir
 // known, read from <srcDir>/admin/dist on every call, so a rebuild shows without a restart; otherwise the embedded
-// build parsed at start. A dev build that cannot be read falls back to the embedded one.
+// build parsed at start. A dev build that cannot be read falls back to the embedded one, with one warning until it reads
+// again: a rebuild leaves it unreadable for a moment, and every request comes here.
 func (a *App) extFiles(ext regExtension) (fsys fs.FS, js string, css []string) {
 	if a.cfg.Dev && ext.srcDir != "" {
 		dev := os.DirFS(filepath.Join(ext.srcDir, "admin", "dist"))
 		js, css, err := parseViteManifest(dev, ext.entry)
 		if err == nil {
+			a.extUnread.Delete(ext.module)
 			return dev, js, css
 		}
-		slog.Warn("admin extension: dev build not readable, serving the embedded one", "module", ext.module, "err", err)
+		if _, warned := a.extUnread.LoadOrStore(ext.module, true); !warned {
+			slog.Warn("admin extension: dev build not readable, serving the embedded one", "module", ext.module, "err", err)
+		}
 	}
 	return ext.fsys, ext.js, ext.css
 }
