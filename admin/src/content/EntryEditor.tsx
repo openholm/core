@@ -709,6 +709,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
 
   // A global block that pages show: a publish or an unpublish changes them all, so it asks first.
   async function askThenPublish(note: string | undefined) {
+    // Also from the note asked for by the failed schedule's banner.
+    if (photoOnItsWay) return tellPhoto();
     if (isGlobal && shownOn > 0) {
       const ok = await confirm.confirm({
         title: t("globals.publishTitle", { title: crumbTitle }),
@@ -896,12 +898,24 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       return true;
     },
   });
+  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || Boolean(langs.review));
+  const photoOnItsWay = phone && landing.busy;
+  const tellPhoto = () => void toast.push({ message: t("media.landing.wait"), tone: "info" });
+  // A tap on Publish on a phone: a photo still uploading is waited for; known problems are asked about again once what
+  // was typed is saved, and what is left of them is shown.
+  async function holdPublish(go: () => void) {
+    if (photoOnItsWay) return tellPhoto();
+    if (baseRef.current.issues.length > 0 && snapshotOf(draftRef.current) !== baseRef.current.snapshot) await saveAll();
+    if (baseRef.current.issues.length > 0) openChecklist();
+    else go();
+  }
   const publishProps: EditorHeaderProps["publish"] =
     isNew || !perms.publish || outOfScope
       ? undefined
       : {
           label: live ? t("editor.publishChanges") : t("editor.publish"),
-          disabled: publishDisabled,
+          // With a photo on its way there will be something to publish: the tap says to wait.
+          disabled: publishDisabled && !photoOnItsWay,
           loading: busy === "publish" || busy === "schedule",
           onPublish: (note) => void askThenPublish(note),
           onUnpublish: may(live, () => void askThenUnpublish()),
@@ -927,71 +941,74 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     <MediaScopeContext value={mediaScope}>
     <PhotoLandingContext value={phone ? landing : null}>
     <div ref={root} className={styles.page}>
-      {phone ? (
-        <PhoneHeader
-          back={listPath}
-          indicator={indicator}
-          languages={langs.chips}
-          undo={
-            text && (
-              <IconButton
-                label={t("editor.undo")}
-                icon={<Undo2 size={20} />}
-                disabled={!text.undo}
-                // The text keeps the focus, and with it the keyboard.
-                onPointerDown={(e) => e.preventDefault()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => canvas.current?.undo()}
-              />
-            )
-          }
-          onPreview={may(!isNew && hasPreview, () => view.setMode("preview"))}
-          onDetails={() => {
-            panel.show("document");
-            layers.open({ kind: "details" });
-          }}
-          seo={doc.seo !== null}
-          publish={publishProps}
-          onHold={landing.busy ? () => void toast.push({ message: t("media.landing.wait"), tone: "info" }) : base.issues.length > 0 ? openChecklist : undefined}
-          save={saveProps}
-          actions={actions}
+      {/* Always there, so the canvas never moves in the tree; what lies under a screen of a phone is out of reach. */}
+      <div className={styles.under} inert={covered}>
+        {phone ? (
+          <PhoneHeader
+            back={listPath}
+            indicator={indicator}
+            languages={langs.chips}
+            undo={
+              text && (
+                <IconButton
+                  label={t("editor.undo")}
+                  icon={<Undo2 size={20} />}
+                  disabled={!text.undo}
+                  // The text keeps the focus, and with it the keyboard.
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => canvas.current?.undo()}
+                />
+              )
+            }
+            onPreview={may(!isNew && hasPreview, () => view.setMode("preview"))}
+            onDetails={() => {
+              panel.show("document");
+              layers.open({ kind: "details" });
+            }}
+            seo={doc.seo !== null}
+            publish={publishProps}
+            onHold={(go) => void holdPublish(go)}
+            save={saveProps}
+            actions={actions}
+          />
+        ) : (
+          <EditorHeader
+            collection={{ label: collection.label, to: listPath }}
+            title={crumbTitle}
+            status={isNew ? undefined : pending?.publishAt ? "scheduled" : pillOf({ status: base.status, changed: base.differs || dirty })}
+            badge={langs.badge}
+            indicator={indicator}
+            languages={langs.chips}
+            sideBySide={translation && base.sourceLocale !== "" && entry ? `/c/${type}/${entry.id}/translate` : undefined}
+            mode={isNew || !hasPreview ? undefined : { value: view.mode, onChange: view.setMode }}
+            media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
+            onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
+            publish={publishProps}
+            save={saveProps}
+            actions={actions}
+          />
+        )}
+        {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
+        {conflicts.banner}
+        {!isNew && perms.publish && pending?.failed && (
+          <ScheduleFailed failed={pending.failed} zone={zone} busy={busy === "schedule"} onReview={reviewFailed} onDismiss={() => void unschedule([pending.failed!.action])} />
+        )}
+        {langs.banner}
+        {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
+        {isNew && createLocale !== lang && (
+          <InlineAlert tone="info">{t("editor.newInDefault", { locale: createLocale, lang, items: pluralText(collection).toLowerCase() })}</InlineAlert>
+        )}
+        <Stage
+          type={type}
+          mode={view.mode}
+          editor={column}
+          panel={langs.review ?? side}
+          drawer={phone ? undefined : drawer.element}
+          preview={preview}
+          phone={phone}
         />
-      ) : (
-        <EditorHeader
-          collection={{ label: collection.label, to: listPath }}
-          title={crumbTitle}
-          status={isNew ? undefined : pending?.publishAt ? "scheduled" : pillOf({ status: base.status, changed: base.differs || dirty })}
-          badge={langs.badge}
-          indicator={indicator}
-          languages={langs.chips}
-          sideBySide={translation && base.sourceLocale !== "" && entry ? `/c/${type}/${entry.id}/translate` : undefined}
-          mode={isNew || !hasPreview ? undefined : { value: view.mode, onChange: view.setMode }}
-          media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
-          onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
-          publish={publishProps}
-          save={saveProps}
-          actions={actions}
-        />
-      )}
-      {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
-      {conflicts.banner}
-      {!isNew && perms.publish && pending?.failed && (
-        <ScheduleFailed failed={pending.failed} zone={zone} busy={busy === "schedule"} onReview={reviewFailed} onDismiss={() => void unschedule([pending.failed!.action])} />
-      )}
-      {langs.banner}
-      {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
-      {isNew && createLocale !== lang && (
-        <InlineAlert tone="info">{t("editor.newInDefault", { locale: createLocale, lang, items: pluralText(collection).toLowerCase() })}</InlineAlert>
-      )}
-      <Stage
-        type={type}
-        mode={view.mode}
-        editor={column}
-        panel={langs.review ?? side}
-        drawer={phone ? undefined : drawer.element}
-        preview={preview}
-        phone={phone}
-      />
+      </div>
       {openBlock && (
         <LayerScreen title={labelOfBlock(draft.blocks, openBlock.id, defs)} status={indicator} onBack={() => layers.close()}>
           <div ref={setBlockHost} className={phoneStyles.form} />

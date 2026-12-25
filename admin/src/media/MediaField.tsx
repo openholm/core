@@ -196,8 +196,9 @@ interface SlotProps {
 // and the picker behind "choose".
 function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid, pointer, pending, landing, plain, onPick, onRemove, onEditAlt }: SlotProps) {
   const land = useContext(PhotoLandingContext);
-  // The upload this field started on a phone; after its screen was left and opened again, the one for this place.
-  const [started, setStarted] = useState<number | null>(null);
+  // The upload this field started on a phone; opened again after its screen was left, the one for its place. Looked up
+  // only then: later the place may be another item's, while this field and its upload moved on together.
+  const [started, setStarted] = useState<number | null>(() => land?.uploadAt(landing) ?? null);
   const [picking, setPicking] = useState(false);
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<Refusal[]>([]);
@@ -210,7 +211,7 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
   const openInLibrary = useOpenInLibrary(scope?.site ?? 0, pid ?? "");
   const uploadId = ownUpload ?? pending?.id ?? null;
   const upload = uploadId === null ? undefined : uploads.list.find((u) => u.id === uploadId);
-  const landId = land ? (started ?? land.uploadAt(landing)) : null;
+  const landId = land ? started : null;
   const landed = landId === null ? undefined : uploads.list.find((u) => u.id === landId);
   const onItsWay = landed && landed.state !== "done" ? landed : undefined;
   // The list around the field may have moved it: the upload follows while the field is here.

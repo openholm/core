@@ -68,12 +68,22 @@ describe("text on a phone", () => {
     select(3);
     expect(screen.queryByRole("toolbar", { name: "Text formatting" })).toBeNull();
     select(1, 6);
-    const bar = screen.getByRole("toolbar", { name: "Text formatting" });
+    const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
     expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Bold", "Italic", "Link"]);
     await userEvent.setup().click(within(bar).getByRole("button", { name: "Bold" }));
     expect(editor().getHTML()).toContain("<strong>Hello</strong>");
     // The selection stays, and with it the capsule.
     expect(within(screen.getByRole("toolbar", { name: "Text formatting" })).getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("the capsule goes away when the title is edited, and the selection it was for stays", async () => {
+    serve();
+    await open();
+    select(1, 6);
+    await screen.findByRole("toolbar", { name: "Text formatting" });
+    act(() => screen.getByRole("textbox", { name: "Page title" }).focus());
+    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Text formatting" })).toBeNull());
+    expect(editor().state.selection.to).toBe(6);
   });
 
   it("Undo in the header shows while the text has focus and takes back the last typing", async () => {
@@ -128,6 +138,20 @@ describe("blocks on a phone", () => {
     await user.click(within(screenOf).getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(box()).toBeTruthy();
+  });
+
+  it("what lies under a block's screen is out of reach until it closes", async () => {
+    serve();
+    await open();
+    const user = userEvent.setup();
+    await user.click(within(card()).getByText("Big sale"));
+    const dialog = await screen.findByRole("dialog", { name: "Hero" });
+    expect(box().closest("[inert]")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Page title" }).closest("[inert]")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Publish" }).closest("[inert]")).toBeTruthy();
+    expect(dialog.closest("[inert]")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(box().closest("[inert]")).toBeNull());
   });
 
   it("an edit in a block's form reaches the saved draft", async () => {

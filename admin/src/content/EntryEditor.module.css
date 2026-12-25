@@ -36,3 +36,8 @@
 .bare {
   margin: calc(-1 * var(--openholm-space-24)) calc(-1 * var(--openholm-space-24)) var(--openholm-space-16);
 }
+
+/* The header, the banners and the stage; it takes no part in the layout. */
+.under {
+  display: contents;
+}

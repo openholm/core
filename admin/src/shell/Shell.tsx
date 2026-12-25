@@ -281,6 +281,17 @@ function Frame({ me }: { me: Me }) {
       root.removeProperty("--openholm-bottom-bar");
     };
   }, [phone, keyboard, viewportTop, bottomBar]);
+  // Under the notch in phone mode only, where the frame leaves room for it: a phone held sideways has the desktop's frame,
+  // which the browser itself keeps clear of the notch.
+  useLayoutEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!phone || !meta) return;
+    const plain = meta.content;
+    meta.content = `${plain}, viewport-fit=cover`;
+    return () => {
+      meta.content = plain;
+    };
+  }, [phone]);
   const language = manifest.data && locales && locales.length > 1 && <LanguageMenu lang={lang} locales={locales} defaultLocale={defaultLocale} onPick={setLang} />;
   const phoneFrame = useMemo(
     () => ({ phone, hide, openSections: () => setSheet(active ?? null), language: phone ? language : null }),

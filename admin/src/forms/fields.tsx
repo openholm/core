@@ -683,6 +683,19 @@ function RepeaterNode({ ctx, schema, value, onChange, pointer, depth, label, hin
     }
     return k;
   };
+  // An item replaced from outside the form (a photo that finished uploading) is the same row: it takes over the key, so
+  // the person stays in the field they type in.
+  const before = useRef<unknown[]>([]);
+  if (before.current !== items) {
+    const old = before.current;
+    items.forEach((item, i) => {
+      const was = old[i];
+      if (old.length !== items.length || typeof item !== "object" || item === null || typeof was !== "object" || was === null) return;
+      const k = keys.current.get(was);
+      if (k !== undefined && !keys.current.has(item) && !items.includes(was)) keys.current.set(item, k);
+    });
+    before.current = items;
+  }
   const max = num(schema["maxItems"]);
 
   return (

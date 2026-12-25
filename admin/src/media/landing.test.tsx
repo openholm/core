@@ -14,6 +14,7 @@ const ONE = "/sites/1/collections/pages/entries/e1";
 const media = { type: "object", title: "Photo", "x-openholm-widget": "media", "x-openholm-media": { types: ["image"], pair: false }, required: ["id"], properties: { id: { type: "string" }, alt: { type: "string" } } };
 const pictureSchema = { type: "object", required: ["photo"], properties: { photo: media, caption: { type: "string", title: "Caption" } } };
 const listSchema = { type: "object", properties: { rows: { type: "array", title: "Rows", items: { type: "object", properties: { name: { type: "string", title: "Name" }, photo: media } } } } };
+const albumsSchema = { type: "object", properties: { rows: { type: "array", title: "Albums", items: { type: "object", properties: { name: { type: "string", title: "Name" }, images: { type: "array", title: "Images", "x-openholm-widget": "mediaList", items: media } } } } } };
 const gallerySchema = { type: "object", properties: { images: { type: "array", title: "Images", "x-openholm-widget": "mediaList", items: media } } };
 
 const p = { id: "a000000001", type: "paragraph", data: { spans: [{ text: "Hello" }] } };
@@ -27,6 +28,7 @@ function serve(blocks: unknown[], entry: Record<string, unknown> = {}) {
   Object.assign(m.collections.pages.blocks, {
     picture: { label: "Picture", schema: pictureSchema, group: "media" },
     team: { label: "Team", schema: listSchema },
+    albums: { label: "Albums", schema: albumsSchema },
     gallery: { label: "Gallery", schema: gallerySchema, group: "media" },
   });
   m.permissions.push("media.upload");
@@ -126,6 +128,32 @@ describe("a photo from the phone", () => {
     ]);
   });
 
+  it("an item moved after its screen was left and opened again takes its photo along", async () => {
+    serve([p, { ...team, data: { rows: [{ name: "Ann" }, { name: "Bob" }] } }]);
+    const block = await openBlock("Team");
+    await user.click(within(block).getAllByRole("button", { name: "Choose an image" })[0]!);
+    await screen.findByRole("button", { name: "Upload from phone" });
+    await choose();
+    await back();
+    await user.click(within(text()).getByText("Team", { selector: "span" }));
+    const again = await screen.findByRole("dialog", { name: "Team" });
+    await user.click(await within(again).findByRole("button", { name: "Move Item 1 down" }));
+    await xhr().answer(201, mediaItem("new"));
+    expect(dataOf(team.id)["rows"]).toEqual([{ name: "Bob" }, { name: "Ann", photo: { id: "new", alt: "Alt of new" } }]);
+  });
+
+  it("landing in a list item leaves the person in the field they type in", async () => {
+    serve([p, team]);
+    const block = await openBlock("Team");
+    await replacePhoto(block, 0);
+    const name = within(block).getAllByDisplayValue("Ann")[0]!;
+    await user.type(name, "x");
+    await xhr().answer(201, mediaItem("new"));
+    expect(document.activeElement).toBe(within(block).getByDisplayValue("Annx"));
+    await user.keyboard("y");
+    expect(dataOf(team.id)["rows"]).toEqual([{ name: "Annxy", photo: { id: "new", alt: "Alt of new" } }, { name: "Bob", photo: { id: "bob", alt: "Bob" } }]);
+  });
+
   it("the item was deleted, and another added: nothing else changes, the toast says it is in Media", async () => {
     serve([p, { ...team, data: { rows: [{ name: "Ann" }, { name: "Bob" }] } }]);
     const block = await openBlock("Team");
@@ -202,7 +230,61 @@ describe("a photo from the phone", () => {
   });
 });
 
+describe("a photo of a live document", () => {
+  const live = { status: "published", changed: false, live: { slug: "about" }, publishedVersion: 1, lastPublishedAt: "2026-11-01T10:00:00Z" };
+
+  it("with nothing else to publish, a tap on Publish says the photo is on its way", async () => {
+    const api = serve([p, picture], live);
+    await replacePhoto(await openBlock("Picture"));
+    await back();
+    const publish = screen.getByRole("button", { name: "Publish" }) as HTMLButtonElement;
+    expect(publish.disabled).toBe(false);
+    await user.click(publish);
+    expect(await screen.findByText("A photo is still uploading. Publish when it is in.")).toBeTruthy();
+    expect(api.count(`POST ${ONE}/publish`)).toBe(0);
+  });
+
+  it("a photo of the page details that did not upload is told, though they are closed", async () => {
+    serve([p], live);
+    renderApp("/c/pages/e1");
+    await screen.findByRole("textbox", { name: "Page content" });
+    await user.click(screen.getByRole("button", { name: "More actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Page details and SEO" }));
+    const details = await screen.findByRole("dialog", { name: "Page details" });
+    await user.click(within(details).getByText("SEO"));
+    await user.click(await within(details).findByText("More: social text and image, canonical"));
+    await user.click((await within(details).findAllByRole("button", { name: "Choose an image" })).at(-1)!);
+    await screen.findByRole("button", { name: "Upload from phone" });
+    await choose();
+    await back();
+    await xhr().fail();
+    expect(await screen.findByText("IMG_1.jpg did not upload. Open Page details to try again.")).toBeTruthy();
+  });
+});
+
 describe("a gallery on a phone", () => {
+  it("one inside a list item keeps its new images when the item is moved, and loses them when it is deleted", async () => {
+    const albums = { id: "f000000001", type: "albums", data: { rows: [{ name: "Ann", images: [] }, { name: "Bob", images: [] }] } };
+    serve([p, albums]);
+    const block = await openBlock("Albums");
+    const add = async (n: number) => {
+      await user.click(within(block).getAllByRole("button", { name: "Add images" })[n]!);
+      await screen.findByRole("button", { name: "Upload from phone" });
+      await choose(photo(`IMG_${n}.jpg`));
+    };
+    await add(0);
+    await user.click(within(block).getByRole("button", { name: "Move Item 1 down" }));
+    await xhr().answer(201, mediaItem("new"));
+    expect(dataOf(albums.id)["rows"]).toEqual([{ name: "Bob", images: [] }, { name: "Ann", images: [{ id: "new", alt: "Alt of new" }] }]);
+    await add(0);
+    await user.click(within(block).getByRole("button", { name: "Delete Item 1" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Delete Item 1?" })).getByRole("button", { name: "Delete" }));
+    await user.click(within(block).getByRole("button", { name: "Add item" }));
+    await xhr().answer(201, mediaItem("lib"));
+    expect(JSON.stringify(dataOf(albums.id))).not.toContain("lib");
+    expect(await screen.findByText(/lib\.jpg is in Media, the field was changed meanwhile/)).toBeTruthy();
+  });
+
   it("does not speak of dragging", async () => {
     serve([p, gallery]);
     const block = await openBlock("Gallery");

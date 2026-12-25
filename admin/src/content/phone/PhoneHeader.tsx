@@ -35,8 +35,8 @@ export interface PhoneHeaderProps {
   // The page details have an SEO section.
   seo: boolean;
   publish?: PublishMenuProps;
-  // Something holds publishing back (known problems, a photo still uploading): this tells it instead.
-  onHold?: () => void;
+  // Something may hold publishing back (known problems, a photo still uploading): it is told, or go runs.
+  onHold?: (go: () => void) => void;
   save?: { loading: boolean; onSave: () => void };
   actions: PageActions;
 }
@@ -50,9 +50,11 @@ export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDet
     publish?.onNotingChange?.(open);
   };
 
+  const held = (go: () => void) => (onHold ? onHold(go) : go());
+  const publishNow = () => held(() => publish?.onPublish(undefined));
   const menu: MenuItem[] = [];
   const add = (id: string, label: string, onSelect: (() => void) | undefined, danger = false) => onSelect && menu.push({ id, label, onSelect, danger });
-  const pub = publish ? publishItems(onHold ? { ...publish, onPublish: onHold } : publish, onHold ?? (() => setNoting(true))) : [];
+  const pub = publish ? publishItems({ ...publish, onPublish: publishNow }, () => held(() => setNoting(true))) : [];
   const fromPublish = (...ids: string[]) => menu.push(...ids.flatMap((id) => pub.filter((i) => i.id === id)));
   add("preview", t("preview.mode.preview"), onPreview);
   add("details", t(seo ? "editor.detailsSeo" : "doc.panel"), onDetails);
@@ -77,7 +79,7 @@ export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDet
             onClick={publish.onSchedule}
           />
         ) : (
-          <Button variant="primary" loading={publish.loading} disabled={publish.disabled} onClick={onHold ?? (() => publish.onPublish(undefined))}>
+          <Button variant="primary" loading={publish.loading} disabled={publish.disabled} onClick={publishNow}>
             {t("editor.publish")}
           </Button>
         ))}

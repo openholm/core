@@ -130,6 +130,22 @@ describe("document on a phone: details", () => {
     expect(api.count(`POST ${ONE}/publish`)).toBe(0);
   });
 
+  it("Publish right after the problem was fixed saves first, then publishes", async () => {
+    let saved = 0;
+    const api = serve(broken, {
+      [`PATCH ${ONE}`]: () => json(entryOf({ ...live, version: `s${++saved}` })),
+      [`PUT ${ONE}`]: () => json(entryOf({ ...live, version: `s${++saved}` })),
+      [`POST ${ONE}/publish`]: () => json(entryOf({ ...live, changed: false })),
+    });
+    renderApp("/c/pages/e1");
+    await text();
+    act(() => void editor().commands.insertContent("Better. "));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(api.count(`POST ${ONE}/publish`)).toBe(1));
+    expect(saved).toBe(1);
+    expect(screen.queryByRole("dialog", { name: "Page details" })).toBeNull();
+  });
+
   it("a publish the server refuses opens the checklist with its problems", async () => {
     serve(live, { [`POST ${ONE}/publish`]: () => problem(422, "invalid", { errors: [{ location: "/fields/title", message: "Title is taken" }] }) });
     renderApp("/c/pages/e1");

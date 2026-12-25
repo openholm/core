@@ -841,7 +841,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
             tabs={hasPatterns ? { tab: shownTab, rows: rowsShown, onTab: setTab, onPickRow: pickRow } : undefined}
           />
         )}
-        {!readOnly && phone && ui.text && !linkOpen && (
+        {!readOnly && phone && undo !== null && ui.text && !linkOpen && (
           <FormatBar
             editor={editor}
             onLink={() => {

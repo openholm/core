@@ -1289,6 +1289,7 @@
   "media.landing.kept": "{name} is in Media, the field was changed meanwhile.",
   "media.landing.left": "{name} is in Media, the document was left before it was in.",
   "media.landing.progress": "Uploading {pct}%",
+  "media.landing.failedField": "{name} did not upload. Open Page details to try again.",
   "media.landing.failed": "The photo did not upload",
   "media.gallery.remove": "Remove {name} from the gallery",
   "media.refused.typeOnly": "Use {list}",

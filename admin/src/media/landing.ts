@@ -23,6 +23,8 @@ interface PhotoTarget {
   plain?: boolean;
   // The place is gone (its list item was deleted).
   lost?: boolean;
+  // Its failure was told already.
+  told?: boolean;
 }
 
 export interface StartOptions {
@@ -35,6 +37,8 @@ export interface PhotoLanding {
   start: (pointer: string, file: File, opts?: StartOptions) => number;
   // A field still on screen says where its upload belongs now.
   move: (id: number, pointer: string) => void;
+  // The list around a gallery moved it from the pointer `from` to `to` (the same when only a list changed): its uploads follow.
+  follow: (id: number, from: string, to: string) => void;
   // The field of this upload went away: with its list item, or only with its screen.
   release: (id: number) => void;
   // The upload's place was removed.
@@ -149,6 +153,13 @@ export function usePhotoLanding(opts: LandingOptions): PhotoLanding {
       const u = uploadQueue().snapshot().find((x) => x.id === id);
       if (!u) targets.current.delete(id);
       else if (u.state === "duplicate") uploadQueue().keepExisting(id);
+      else {
+        // A block's card tells about its failed upload; a field of the document has no card to do it.
+        const target = targets.current.get(id)!;
+        const failed = u.state === "failed";
+        if (failed && target.block === null && !target.told) latest.current.toast.push({ message: t("media.landing.failedField", { name: u.name }), tone: "error" });
+        if (Boolean(target.told) !== failed) targets.current.set(id, { ...target, told: failed });
+      }
     }
   }, [states]);
 
@@ -171,6 +182,17 @@ export function usePhotoLanding(opts: LandingOptions): PhotoLanding {
       const target = targets.current.get(id);
       const at = target && !target.lost ? place(pointer) : null;
       if (target && at) targets.current.set(id, { ...target, ...at, lengths: lengthsOf(latest.current.read(at.block), at.path) });
+    },
+    [place],
+  );
+  const follow = useCallback(
+    (id: number, from: string, to: string) => {
+      const target = targets.current.get(id);
+      const a = place(from);
+      const b = place(to);
+      if (!target || target.lost || !a || !b) return;
+      const path = [...b.path, ...target.path.slice(a.path.length)];
+      targets.current.set(id, { ...target, block: b.block, path, lengths: lengthsOf(latest.current.read(b.block), path) });
     },
     [place],
   );
@@ -199,6 +221,7 @@ export function usePhotoLanding(opts: LandingOptions): PhotoLanding {
     () => ({
       start,
       move,
+      follow,
       release,
       lose,
       uploadAt: (pointer) => under(pointer, true).at(-1) ?? null,
@@ -207,6 +230,6 @@ export function usePhotoLanding(opts: LandingOptions): PhotoLanding {
       busy,
     }),
     // states: the readers above change with it.
-    [start, move, release, lose, under, busy, states],
+    [start, move, follow, release, lose, under, busy, states],
   );
 }

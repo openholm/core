@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
-import { useContext, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { t } from "../i18n/t";
 import { Button, IconButton, useConfirm } from "../ui";
 import control from "../ui/control.module.css";
@@ -12,6 +12,7 @@ import galleryCss from "./gallery.module.css";
 import tileCss from "./tile.module.css";
 import type { MediaValue } from "./MediaField";
 import { isMediaValue, UploadCard } from "./MediaField";
+import type { PhotoLanding } from "./landing";
 import { PhotoLandingContext } from "./landing";
 import { Picker } from "./Picker";
 import { Refusals } from "./Refusal";
@@ -63,6 +64,22 @@ export function MediaGallery(p: MediaGalleryProps) {
   // On a phone: uploads land through the editor, the chosen image has buttons under it, and removing asks first.
   const land = useContext(PhotoLandingContext);
   const [replacing, setReplacing] = useState(false);
+  // The uploads this gallery started, or finds for its place when its screen is opened again; they follow it when a list
+  // around it moves it, and are let go with it.
+  const [mine, setMine] = useState<number[]>(() => land?.uploadsUnder(p.pointer) ?? []);
+  const at = useRef(p.pointer);
+  useEffect(() => {
+    if (land) for (const id of mine) land.follow(id, at.current, p.pointer);
+    at.current = p.pointer;
+  });
+  const release = useRef<() => void>(() => {});
+  release.current = () => mine.forEach((id) => land?.release(id));
+  useEffect(() => () => release.current(), []);
+  const startUpload = (...args: Parameters<PhotoLanding["start"]>) => {
+    if (!land) return;
+    const id = land.start(...args);
+    setMine((m) => [...m, id]);
+  };
   const { confirm, dialog } = useConfirm();
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<Refusal[]>([]);
@@ -140,7 +157,7 @@ export function MediaGallery(p: MediaGalleryProps) {
   const cur = current === null ? undefined : items[current];
   const curItem = useMediaItem(scope?.site ?? 0, cur?.id);
   const curName = curItem.data?.name ?? cur?.id ?? "";
-  const onTheirWay = land ? land.uploadsUnder(p.pointer).flatMap((id) => uploads.list.filter((u) => u.id === id && u.state !== "done")) : [];
+  const onTheirWay = land ? mine.flatMap((id) => uploads.list.filter((u) => u.id === id && u.state !== "done")) : [];
   // Swaps two neighbours; an upload for one of them goes with it.
   function swap(from: number, to: number) {
     const a = land?.uploadAt(`${prefix}${from}`) ?? null;
@@ -276,7 +293,7 @@ export function MediaGallery(p: MediaGalleryProps) {
             land
               ? (file) => {
                   setPicking(false);
-                  land.start(p.pointer, file, { append: { max: p.max } });
+                  startUpload(p.pointer, file, { append: { max: p.max } });
                 }
               : undefined
           }
@@ -295,7 +312,7 @@ export function MediaGallery(p: MediaGalleryProps) {
           onClose={() => setReplacing(false)}
           onFile={(file) => {
             setReplacing(false);
-            land.start(`${prefix}${current}`, file);
+            startUpload(`${prefix}${current}`, file);
           }}
           onPick={(picked) => {
             setReplacing(false);

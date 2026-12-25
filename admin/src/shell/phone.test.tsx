@@ -145,6 +145,21 @@ describe("the frame on a phone", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("the page reaches under the notch in phone mode only", async () => {
+    document.head.insertAdjacentHTML("beforeend", '<meta name="viewport" content="width=device-width, initial-scale=1">');
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]')!;
+    try {
+      serve();
+      renderApp("/c/pages");
+      await bar();
+      expect(meta.content).toContain("viewport-fit=cover");
+      setPhone(false);
+      expect(meta.content).toBe("width=device-width, initial-scale=1");
+    } finally {
+      meta.remove();
+    }
+  });
+
   it("a document has neither bar", async () => {
     serve();
     renderApp("/c/pages/x1/history");
