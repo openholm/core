@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
 
 type Routes = Parameters<typeof mockApi>[0];
@@ -170,5 +171,16 @@ describe("invite page", () => {
     renderApp("/invite?token=inv1");
     await screen.findByText("You were invited as Editor.");
     expect(screen.queryByText(/^Languages:/)).toBeNull();
+  });
+});
+
+describe("people on a phone", () => {
+  it("a tap on a row opens the person", async () => {
+    setPhone(true);
+    signedIn({});
+    renderApp("/settings/people");
+    const row = await within(await screen.findByRole("list", { name: "People" })).findByRole("button", { name: /Sam Rivera.*Active.*Editor/ });
+    fireEvent.click(row);
+    expect(await screen.findByRole("dialog", { name: "Sam Rivera" })).toBeTruthy();
   });
 });

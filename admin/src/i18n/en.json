@@ -238,6 +238,8 @@
   "forms.datetime.apply": "Apply",
   "forms.datetime.siteZone": "{zone} · site timezone",
   "list.filters": "Filters",
+  "list.filtersOn": "Filters, {n} on",
+  "list.filtersDone": "Show results",
   "list.filter.clearAll": "Clear all",
   "list.filter.none": "No {plural} match these filters.",
   "list.filter.clear": "Clear filters",

@@ -93,6 +93,12 @@ export function People() {
           rows={people.data ?? []}
           getKey={(p) => p.id}
           loading={people.isPending}
+          phoneRow={(p) => ({
+            title: p.name || p.email,
+            status: p.disabled ? <span className={styles.disabled}>{t("people.status.disabled")}</span> : <span className={styles.muted}>{t("people.status.active")}</span>,
+            line: `${p.roleName} · ${p.email}`,
+            onSelect: () => setOpenId(p.id),
+          })}
           empty={<EmptyState icon={<Users size={24} />} title={t("people.empty.title")} description={t("people.empty.body")} action={invite} />}
         />
       )}

@@ -1,9 +1,10 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setPhone } from "../test/phone";
-import { ConfirmDialog, Menu, Modal, Repeater } from "./index";
+import { ConfirmDialog, Menu, Modal, Repeater, Table } from "./index";
 import { Sheet } from "./Sheet";
 import { useCloseWatcher } from "./useCloseWatcher";
 import { useKeyboardInset } from "./useKeyboardInset";
@@ -185,5 +186,48 @@ describe("close watcher", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     rerender(<Probe open={false} />);
     expect(made.at(-1)!.destroy).toHaveBeenCalled();
+  });
+});
+
+describe("table on a phone", () => {
+  const columns = [{ key: "n", header: "Name", render: (r: string) => r }];
+  const table = (extra = {}) => (
+    <MemoryRouter>
+      <Table label="People" columns={columns} rows={["Alex", "Olena"]} getKey={(r) => r} {...extra} />
+    </MemoryRouter>
+  );
+
+  it("draws named rows as one button or link each, with the row's menu beside it", async () => {
+    setPhone(true);
+    const onSelect = vi.fn();
+    const rowActions = () => [{ id: "x", label: "Remove", onSelect: vi.fn() }];
+    render(
+      table({
+        rowActions,
+        rowLabel: (r: string) => r,
+        phoneRow: (r: string) => (r === "Alex" ? { title: r, line: "Editor", onSelect } : { title: r, status: "Active", to: "/o" }),
+      }),
+    );
+    const list = screen.getByRole("list", { name: "People" });
+    expect(screen.queryByRole("table")).toBeNull();
+    await userEvent.click(within(list).getByRole("button", { name: /Alex.*Editor/ }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(within(list).getByRole("link", { name: /Olena.*Active/ }).getAttribute("href")).toBe("/o");
+    expect(within(list).getByRole("button", { name: "Actions for Olena" })).toBeTruthy();
+  });
+
+  it("shows what stands for no rows", () => {
+    setPhone(true);
+    render(table({ rows: [], empty: <p>Nobody</p>, phoneRow: (r: string) => ({ title: r }) }));
+    expect(screen.getByText("Nobody")).toBeTruthy();
+  });
+
+  it("keeps its table without a named row, and above 720 px", () => {
+    setPhone(true);
+    const { rerender } = render(table());
+    expect(screen.getByRole("table", { name: "People" })).toBeTruthy();
+    setPhone(false);
+    rerender(table({ phoneRow: (r: string) => ({ title: r }) }));
+    expect(screen.getByRole("table", { name: "People" })).toBeTruthy();
   });
 });

@@ -182,3 +182,39 @@ button.saveView:hover {
   color: var(--openholm-color-error);
   font-size: var(--openholm-font-size-12);
 }
+
+/* A phone: the search with the Filters button beside it; the filters themselves stand in a column on their screen. */
+@media (max-width: 720px) {
+  .bar {
+    flex-wrap: nowrap;
+  }
+
+  .search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--openholm-space-12);
+  }
+
+  /* A filter opens in place, under its chip. */
+  .sheet [role="dialog"] {
+    position: static;
+    margin-top: var(--openholm-space-8);
+    box-shadow: none;
+  }
+
+  .clear {
+    width: 44px;
+    height: 44px;
+  }
+
+  .clearAll {
+    font-size: var(--openholm-font-size-14);
+  }
+}

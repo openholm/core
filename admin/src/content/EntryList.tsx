@@ -554,7 +554,8 @@ function List({ type }: { type: string }) {
     state.set({ sort: next as typeof params.sort });
   };
 
-  const create = perms.create ? (
+  // Making a document is not offered on a phone.
+  const create = perms.create && !phoneFrame.phone ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>
@@ -579,7 +580,7 @@ function List({ type }: { type: string }) {
       <EmptyState
         icon={<FileText size={24} />}
         title={labelText(collection, "empty", "list.empty.title")}
-        description={perms.create ? labelText(collection, "emptyBody", "list.empty.body") : t("list.empty.bodyReadOnly")}
+        description={create ? labelText(collection, "emptyBody", "list.empty.body") : t("list.empty.bodyReadOnly")}
         action={create}
       />
     );
@@ -593,7 +594,7 @@ function List({ type }: { type: string }) {
         {phoneFrame.language}
         {entries.data && <span className={styles.count}>{t("list.count", { n: shown.filter((e) => !missing(e)).length, locale: lang })}</span>}
         <span className={styles.grow} />
-        {!isEmpty && <ViewToggle mode={params.mode} onChange={state.setMode} />}
+        {!isEmpty && !phoneFrame.phone && <ViewToggle mode={params.mode} onChange={state.setMode} />}
         {!isEmpty && create}
       </header>
       {!isEmpty && (
@@ -668,7 +669,7 @@ function List({ type }: { type: string }) {
           </InlineAlert>
         </div>
       ) : (
-        params.mode === "cards" && !entries.isPending ? (
+        params.mode === "cards" && !phoneFrame.phone && !entries.isPending ? (
           <div className={styles.cardsArea}>
             {paged.rows.length > 0 ? (
               <Cards
@@ -696,7 +697,8 @@ function List({ type }: { type: string }) {
             sort={params.sort ?? { key: "updated", dir: "desc" }}
             onSort={onSort}
             getKey={(e) => e.docId || e.id}
-            rowActions={actions}
+            rowActions={phoneFrame.phone ? undefined : actions}
+            phoneRow={(e) => ({ title: labelOf(e), status: statusCell(e), line: !missing(e) && formatDateTime(e.updatedAt), to: `/c/${type}/${idOf(e)}` })}
             rowLabel={labelOf}
             rowClass={(e) => (!missing(e) && selection.has(e.id) ? lib.trOn : undefined)}
             loading={entries.isPending}
@@ -710,7 +712,7 @@ function List({ type }: { type: string }) {
           <span className={styles.showing}>{t("list.showing", { from: paged.from, to: paged.to, total: paged.total })}</span>
           {paged.total > PAGE_SIZES[0] && <Pager page={paged.page} pages={pages} size={size} onPage={state.setPage} onSize={setSize} />}
           <span className={styles.grow} />
-          {multilingual && <Legend />}
+          {multilingual && !phoneFrame.phone && <Legend />}
         </footer>
       )}
       {adding && (

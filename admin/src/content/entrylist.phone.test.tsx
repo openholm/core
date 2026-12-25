@@ -1,0 +1,78 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setPhone } from "../test/phone";
+import { json } from "../test/mockApi";
+import { renderApp } from "../test/renderApp";
+import { formatDateTime } from "./format";
+import { signedIn } from "./list/listFixtures";
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  setPhone(true);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const list = () => screen.findByRole("list", { name: "Pages" });
+
+describe("document list on a phone", () => {
+  it("a row links to the document and shows title, status and the last change", async () => {
+    signedIn();
+    renderApp("/c/pages");
+    const row = await within(await list()).findByRole("link", { name: /About/ });
+    expect(row.getAttribute("href")).toBe("/c/pages/a");
+    expect(row.textContent).toContain("Published");
+    expect(row.textContent).toContain(formatDateTime("2026-12-10T10:00:00Z"));
+  });
+
+  it("a document missing in the working language opens in a language it has", async () => {
+    signedIn();
+    renderApp("/c/pages");
+    const row = await within(await list()).findByRole("link", { name: /Контакти/ });
+    expect(row.getAttribute("href")).toBe("/c/pages/uk-id");
+    expect(row.textContent).toContain("Missing");
+  });
+
+  it("no selection boxes, view toggle, legend, row menus or New button", async () => {
+    signedIn();
+    renderApp("/c/pages");
+    await within(await list()).findByRole("link", { name: /About/ });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Actions for|New page|Cards|Table/ })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(document.querySelector("footer")!.textContent).not.toContain("Outdated");
+  });
+
+  it("an empty list offers no New button", async () => {
+    signedIn({}, []);
+    renderApp("/c/pages");
+    expect(await screen.findByText("No pages yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+    expect(screen.queryByText("Create the first page and it will show up here.")).toBeNull();
+  });
+
+  it("search stays, the filters open behind one button that counts them", async () => {
+    signedIn();
+    renderApp("/c/pages");
+    const user = userEvent.setup();
+    await within(await list()).findByRole("link", { name: /About/ });
+    expect(screen.getByRole("searchbox", { name: "Search pages" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Status: all" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const dialog = screen.getByRole("dialog", { name: "Filters" });
+    await user.click(within(dialog).getByRole("button", { name: "Status: all" }));
+    await user.click(screen.getByRole("checkbox", { name: "Draft" }));
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(await screen.findByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("link", { name: /About/ })).toBeNull());
+    expect(screen.getByRole("link", { name: /Services/ })).toBeTruthy();
+  });
+
+  it("a cards view shows rows", async () => {
+    signedIn({ "GET /sites/1/views": () => json([]) });
+    renderApp("/c/pages?mode=cards");
+    expect(await within(await list()).findByRole("link", { name: /About/ })).toBeTruthy();
+    expect(document.querySelector('[class*="cardsArea"]')).toBeNull();
+  });
+});

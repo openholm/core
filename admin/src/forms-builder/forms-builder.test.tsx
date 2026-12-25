@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
 import type { FormDetail, FormList } from "./api";
 import { keyFrom } from "./draft";
@@ -629,5 +630,15 @@ describe("form editor", () => {
       ["budget", "budget"],
       ["deadline", "deadline"],
     ]);
+  });
+});
+
+describe("forms on a phone", () => {
+  test("a row opens the form", async () => {
+    setPhone(true);
+    setup();
+    renderApp("/forms");
+    const row = await within(await screen.findByRole("list", { name: "Forms" })).findByRole("link", { name: /Order.*1 unread/ });
+    expect(row.getAttribute("href")).toBe("/forms/1");
   });
 });

@@ -1,9 +1,10 @@
-import { Search, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { t } from "../../i18n/t";
 import { Popover } from "../../media/Popover";
-import { Checkbox } from "../../ui";
+import { Button, Checkbox, Modal } from "../../ui";
+import { usePhone } from "../../ui/usePhone";
 import { shapeWord } from "../coverage";
 import type { Shape } from "../coverage";
 import list from "../EntryList.module.css";
@@ -74,6 +75,8 @@ interface FilterBarProps {
 // The filter bar of a content list: search, Status, Language coverage, Updated, the type's listFields chips, Clear
 // all, Save view. Chips filter as they change; an applied one shows its value and ×.
 export function FilterBar({ params, set, rows, locales, locale, plural, chips, extra }: FilterBarProps) {
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
   const counts = new Map<RowStatus, number>();
   for (const e of rows) counts.set(rowStatus(e), (counts.get(rowStatus(e)) ?? 0) + 1);
   const statuses = rowStatuses.filter((s) => s !== "missing" || locales.length > 1);
@@ -103,19 +106,21 @@ export function FilterBar({ params, set, rows, locales, locale, plural, chips, e
   const setDates = (f: string, tt: string) =>
     set({ updated: f && tt ? { op: "between", from: f, to: tt } : f ? { op: "after", at: { date: f } } : tt ? { op: "before", at: { date: tt } } : null });
 
-  return (
-    <div role="group" aria-label={t("list.filters")} className={styles.bar}>
-      <label className={styles.search}>
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label={t("list.search", { plural })}
-          placeholder={t("list.searchPlaceholder", { plural })}
-          value={params.q}
-          onChange={(e) => set({ q: e.target.value }, { replace: true })}
-        />
-      </label>
+  const search = (
+    <label className={styles.search}>
+      <Search size={16} aria-hidden="true" />
+      <input
+        type="search"
+        aria-label={t("list.search", { plural })}
+        placeholder={t("list.searchPlaceholder", { plural })}
+        value={params.q}
+        onChange={(e) => set({ q: e.target.value }, { replace: true })}
+      />
+    </label>
+  );
 
+  const filters = (
+    <>
       <span className={styles.chipWrap}>
         <Popover label={t("list.col.status")} triggerClass={chip(true)} trigger={statusText}>
           {() => (
@@ -233,6 +238,31 @@ export function FilterBar({ params, set, rows, locales, locale, plural, chips, e
           {t("list.filter.clearAll")}
         </button>
       )}
+    </>
+  );
+
+  if (phone) {
+    // Everything but the search waits behind one button that tells how many filters are on.
+    const on = applied - (params.q.trim() !== "" ? 1 : 0);
+    return (
+      <div className={styles.bar}>
+        {search}
+        <Button icon={<SlidersHorizontal size={16} />} aria-label={on > 0 ? t("list.filtersOn", { n: on }) : t("list.filters")} onClick={() => setOpen(true)}>
+          {on > 0 ? on : null}
+        </Button>
+        <Modal open={open} title={t("list.filters")} onClose={() => setOpen(false)} footer={<Button variant="primary" onClick={() => setOpen(false)}>{t("list.filtersDone")}</Button>}>
+          <div className={styles.sheet}>
+            {filters}
+            {extra}
+          </div>
+        </Modal>
+      </div>
+    );
+  }
+  return (
+    <div role="group" aria-label={t("list.filters")} className={styles.bar}>
+      {search}
+      {filters}
       <span className={styles.grow} />
       {extra}
     </div>

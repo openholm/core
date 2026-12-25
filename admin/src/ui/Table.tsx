@@ -1,10 +1,21 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { t } from "../i18n/t";
 import { Menu } from "./Menu";
 import type { MenuItem } from "./Menu";
 import { Skeleton } from "./Skeleton";
 import styles from "./Table.module.css";
+import { usePhone } from "./usePhone";
+
+// A row on a phone: the title with its status, a quiet line under them. The whole row is one link (to) or button.
+export interface PhoneRow {
+  title: ReactNode;
+  status?: ReactNode;
+  line?: ReactNode;
+  to?: string;
+  onSelect?: () => void;
+}
 
 export interface TableColumn<T> {
   key: string;
@@ -37,12 +48,68 @@ export interface TableProps<T> {
   onSort?: (key: string) => void;
   // Edge to edge on a list screen, not a card.
   flush?: boolean;
+  // How a row reads on a phone; without it the table scrolls sideways inside its box there.
+  phoneRow?: (row: T) => PhoneRow;
 }
 
 const SKELETON_ROWS = 4;
 
-export function Table<T>({ label, columns, rows, getKey, rowActions, rowLabel, loading, empty, rowClass, sort, onSort, flush }: TableProps<T>) {
+function PhoneRowView({ row }: { row: PhoneRow }) {
+  const body = (
+    <>
+      <span className={styles.phoneTop}>
+        <span className={styles.phoneTitle}>{row.title}</span>
+        {row.status}
+      </span>
+      {row.line && <span className={styles.phoneLine}>{row.line}</span>}
+    </>
+  );
+  if (row.to !== undefined) {
+    return (
+      <Link to={row.to} className={styles.phoneMain}>
+        {body}
+      </Link>
+    );
+  }
+  if (row.onSelect) {
+    return (
+      <button type="button" className={styles.phoneMain} onClick={row.onSelect}>
+        {body}
+      </button>
+    );
+  }
+  return <div className={styles.phoneMain}>{body}</div>;
+}
+
+export function Table<T>({ label, columns, rows, getKey, rowActions, rowLabel, loading, empty, rowClass, sort, onSort, flush, phoneRow }: TableProps<T>) {
+  const phone = usePhone();
   const span = columns.length + (rowActions ? 1 : 0);
+  const menuOf = (row: T) => {
+    const name = rowLabel?.(row);
+    const items = rowActions?.(row) ?? [];
+    return items.length > 0 && <Menu label={name ? t("ui.table.rowActionsFor", { name }) : t("ui.table.rowActions")} items={items} />;
+  };
+
+  if (phone && phoneRow) {
+    if (!loading && rows.length === 0) return empty;
+    return (
+      <ul aria-label={label} aria-busy={loading || undefined} className={`${styles.phoneList} ${flush ? styles.flush : ""}`}>
+        {loading
+          ? Array.from({ length: SKELETON_ROWS }, (_, n) => (
+              <li key={`sk-${n}`} className={styles.phoneSkeleton}>
+                <Skeleton height={16} />
+              </li>
+            ))
+          : rows.map((row) => (
+              <li key={getKey(row)} className={styles.phoneItem}>
+                <PhoneRowView row={phoneRow(row)} />
+                {menuOf(row)}
+              </li>
+            ))}
+      </ul>
+    );
+  }
+
   return (
     <div className={`${styles.wrap} ${flush ? styles.flush : ""}`}>
       <table className={styles.table} aria-label={label} aria-busy={loading || undefined}>
@@ -88,8 +155,6 @@ export function Table<T>({ label, columns, rows, getKey, rowActions, rowLabel, l
             ))}
           {!loading &&
             rows.map((row) => {
-              const name = rowLabel?.(row);
-              const items = rowActions?.(row) ?? [];
               return (
                 <tr key={getKey(row)} className={`${styles.row} ${rowClass?.(row) ?? ""}`}>
                   {columns.map((c) => (
@@ -98,11 +163,7 @@ export function Table<T>({ label, columns, rows, getKey, rowActions, rowLabel, l
                     </td>
                   ))}
                   {rowActions && (
-                    <td className={styles.actions}>
-                      {items.length > 0 && (
-                        <Menu label={name ? t("ui.table.rowActionsFor", { name }) : t("ui.table.rowActions")} items={items} />
-                      )}
-                    </td>
+                    <td className={styles.actions}>{menuOf(row)}</td>
                   )}
                 </tr>
               );

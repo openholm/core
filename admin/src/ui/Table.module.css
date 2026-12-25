@@ -111,3 +111,93 @@
 .flush .table tbody tr:last-child td {
   border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
 }
+
+/* Named rows on a phone. */
+.phoneList {
+  margin: 0;
+  padding: 0;
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+  list-style: none;
+}
+
+.phoneList.flush {
+  border: 0;
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: 0;
+}
+
+.phoneItem {
+  display: flex;
+  align-items: center;
+}
+
+.phoneItem + .phoneItem {
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+.phoneMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--openholm-space-4);
+  min-width: 0;
+  min-height: 60px;
+  padding: var(--openholm-space-8) var(--openholm-space-16);
+  border: 0;
+  background: transparent;
+  color: var(--openholm-color-text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.phoneMain:active {
+  background: var(--openholm-color-hover);
+}
+
+.phoneMain:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.phoneTop {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+}
+
+.phoneTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--openholm-font-size-16);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phoneLine {
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phoneSkeleton {
+  padding: var(--openholm-space-20) var(--openholm-space-16);
+}
+
+/* A table without named rows scrolls inside its own box (row menus are portals, so nothing is clipped). */
+@media (max-width: 720px) {
+  .wrap {
+    overflow-x: auto;
+  }
+
+  .wrap .table {
+    min-width: 640px;
+  }
+}

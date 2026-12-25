@@ -119,6 +119,12 @@ export function FormsList() {
           rows={list.data?.forms ?? []}
           getKey={(f) => f.id}
           loading={list.isPending}
+          phoneRow={(f) => ({
+            title: f.name,
+            status: f.unread > 0 && <span className={styles.muted}>{t("formList.unread", { n: f.unread })}</span>,
+            line: f.usedOn.length === 0 ? t("formBuilder.notOnPage") : pageLabels(f.usedOn).map((p) => p.label).join(", "),
+            to: `/forms/${f.id}`,
+          })}
           empty={<EmptyState icon={<ClipboardList size={24} />} title={t("formList.empty.title")} description={t("formList.empty.body")} />}
         />
       )}
