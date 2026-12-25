@@ -118,6 +118,12 @@ function setup(s: State = startState(), items: string[] = ["inbox"]) {
       const page = all.slice(from, from + s.pageSize);
       return json({ messages: page, next: from + s.pageSize < all.length ? String(from + s.pageSize) : "" });
     },
+    "POST /modules/forms/1/spam/empty": async (req) => {
+      const { form } = (await req.json()) as { form: number };
+      const gone = s.spam.filter((r) => form === 0 || r.formId === form);
+      s.spam = s.spam.filter((r) => !gone.includes(r));
+      return json({ deleted: gone.length });
+    },
   });
   // The detail routes depend on the id; the mock table is keyed by path, so fill it for every message.
   return { api, s, find, manifest };
@@ -766,6 +772,93 @@ describe("inbox", () => {
     fireEvent.click(within(nav).getByRole("button", { name: /^Quote/ }));
     await waitFor(() => expect(router.state.location.search).toBe("?folder=spam&form=2"));
     await waitFor(() => expect(screen.queryAllByRole("option", { name: /Best SEO Agency/ })).toHaveLength(0));
+  });
+
+  test("Empty spam asks with the count, then empties the folder", async () => {
+    const s = startState();
+    const { api } = withMessages(s);
+    renderApp("/inbox?folder=spam");
+    expect(await screen.findByRole("listbox", { name: "Spam" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Empty spam" }));
+    const dialog = await screen.findByRole("dialog", { name: "Empty spam?" });
+    expect(within(dialog).getByText("Delete 2 spam messages of all forms for good? They can’t be brought back.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.bodies["POST /modules/forms/1/spam/empty"]).toEqual([{ form: 0 }]));
+    expect(await screen.findByText("Deleted 2 spam messages")).toBeTruthy();
+    expect(await screen.findByText("No spam")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Empty spam" })).toBeNull();
+  });
+
+  test("Empty spam of a form names the form and sends its id", async () => {
+    const s = startState();
+    s.spam.push(row({ id: 13, formId: 2, formName: "Quote", sender: "Spammer", spamReason: "Too fast" }));
+    const { api } = withMessages(s);
+    renderApp("/inbox?folder=spam&form=1");
+    expect(await screen.findByRole("listbox", { name: "Spam" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Empty spam" }));
+    const dialog = await screen.findByRole("dialog", { name: "Empty spam?" });
+    expect(within(dialog).getByText("Delete 2 spam messages of Contact for good? They can’t be brought back.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.bodies["POST /modules/forms/1/spam/empty"]).toEqual([{ form: 1 }]));
+    expect(s.spam.map((r) => r.id)).toEqual([13]);
+  });
+
+  test("Empty spam of one message says so in the singular, and Cancel deletes nothing", async () => {
+    const s = startState();
+    s.spam = s.spam.slice(0, 1);
+    const { api } = withMessages(s);
+    renderApp("/inbox?folder=spam");
+    fireEvent.click(await screen.findByRole("button", { name: "Empty spam" }));
+    const dialog = await screen.findByRole("dialog", { name: "Empty spam?" });
+    expect(within(dialog).getByText("Delete 1 spam message of all forms for good? It can’t be brought back.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.count("POST /modules/forms/1/spam/empty")).toBe(0);
+  });
+
+  test("Empty spam is not in the Inbox", async () => {
+    withMessages(startState());
+    renderApp("/inbox");
+    expect(await screen.findByRole("listbox", { name: "Inbox" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Empty spam" })).toBeNull();
+  });
+
+  test("Export offers two CSVs of the folder and form", async () => {
+    withMessages(startState());
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.getAttribute("href") ?? "");
+    });
+    renderApp("/inbox?form=1");
+    expect(await screen.findByRole("listbox", { name: "Inbox" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "CSV for Excel (semicolon)" }));
+    expect(clicked).toEqual(["/api/v1/modules/forms/1/messages.csv?folder=inbox&form=1&sep=semicolon"]);
+    vi.restoreAllMocks();
+  });
+
+  test("Export of all spam uses the folder and no form", async () => {
+    withMessages(startState());
+    const clicked: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this.getAttribute("href") ?? "");
+    });
+    renderApp("/inbox?folder=spam");
+    expect(await screen.findByRole("listbox", { name: "Spam" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "CSV" }));
+    expect(clicked).toEqual(["/api/v1/modules/forms/1/messages.csv?folder=spam&sep=comma"]);
+    vi.restoreAllMocks();
+  });
+
+  test("Export is off while the folder is empty", async () => {
+    const s = startState();
+    s.inbox = [];
+    withMessages(s);
+    renderApp("/inbox");
+    expect(await screen.findByText("No messages")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Export" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test("an empty inbox points at Spam", async () => {

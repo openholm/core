@@ -135,6 +135,12 @@
   font-weight: 650;
 }
 
+.headAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+  background: transparent;
+}
+
 .listSub,
 .listSort {
   font-size: var(--openholm-font-size-12);

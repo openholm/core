@@ -162,9 +162,22 @@ export function useMessage(client: QueryClient, site: number, id: number) {
   });
 }
 
+// The separator of a CSV export: semicolon suits Excel with European regional settings.
+export type CsvSep = "comma" | "semicolon";
+
+// The address of the CSV export of a folder (of one form, or of all); a plain link, the session cookie signs it.
+export function exportUrl(site: number, folder: Folder, form: number, sep: CsvSep): string {
+  const q = new URLSearchParams({ folder });
+  if (form !== 0) q.set("form", String(form));
+  q.set("sep", sep);
+  return `/api/v1${base(site)}/messages.csv?${q}`;
+}
+
 export const inboxCalls = (site: number) => ({
   patch: (id: number, body: MessagePatch) => callJSON<Message>("PATCH", `${base(site)}/messages/${id}`, body),
   remove: (id: number) => callJSON<void>("DELETE", `${base(site)}/messages/${id}`),
+  // Deletes the Spam folder of every form (form 0) or of one; answers how many messages went.
+  emptySpam: (form: number) => callJSON<{ deleted: number }>("POST", `${base(site)}/spam/empty`, { form }),
   retry: (id: number, channel: Channel) =>
     callJSON<{ status: DeliveryStatus }>("POST", `${base(site)}/messages/${id}/deliveries/${channel}/retry`),
 });

@@ -6,8 +6,8 @@ import { ApiError } from "../api/errors";
 import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
 import { EmptyState, useConfirm, useToast } from "../ui";
-import type { Channel, Folder, Message as MessageData } from "./api";
-import { inboxCalls, messageKey, refreshInbox, useFolders, useMessageList } from "./api";
+import type { Channel, CsvSep, Folder, Message as MessageData } from "./api";
+import { exportUrl, inboxCalls, messageKey, refreshInbox, useFolders, useMessageList } from "./api";
 import { PanelContent } from "../shell/panelSlot";
 import { Folders } from "./Folders";
 import type { Selection } from "./Folders";
@@ -136,6 +136,40 @@ export function Inbox() {
     }
   }
 
+  // Empty spam: the count and the form in the question are the folder's as shown; the toast says what the server did.
+  async function emptySpam() {
+    const n = counts?.spam ?? 0;
+    const form = folders.data?.forms.find((f) => f.id === selection.form)?.name;
+    const key =
+      form === undefined ? (n === 1 ? "inbox.spam.emptyAllOne" : "inbox.spam.emptyAll") : n === 1 ? "inbox.spam.emptyFormOne" : "inbox.spam.emptyForm";
+    const ok = await confirm({
+      title: t("inbox.spam.emptyTitle"),
+      message: <p className={styles.dialogText}>{t(key, { n, form: form ?? "" })}</p>,
+      confirmLabel: t("inbox.spam.emptyButton"),
+      destructive: true,
+    });
+    if (!ok) return;
+    let deleted: number;
+    try {
+      ({ deleted } = await calls.emptySpam(selection.form));
+    } catch {
+      failed();
+      return;
+    }
+    // The message open now is in this Spam folder: it is gone.
+    if (openRef.current !== 0) setOpen(0);
+    client.removeQueries({ queryKey: ["inbox-message", site.id] });
+    refreshInbox(client, site.id);
+    toast.push({ message: deleted === 1 ? t("inbox.toast.emptiedOne") : t("inbox.toast.emptied", { n: deleted }), tone: "info" });
+  }
+
+  function exportCsv(sep: CsvSep) {
+    const a = document.createElement("a");
+    a.href = exportUrl(site.id, selection.folder, selection.form, sep);
+    a.download = "";
+    a.click();
+  }
+
   const spamTotal = counts?.spam ?? 0;
   const empty = !list.isPending && !list.isError && rows.length === 0;
 
@@ -168,6 +202,8 @@ export function Inbox() {
         error={list.isError}
         onRetry={() => void list.refetch()}
         host={site.host}
+        onEmptySpam={selection.folder === "spam" && spamTotal > 0 ? () => void emptySpam() : undefined}
+        onExport={exportCsv}
       />
       {open !== 0 ? (
         <Message

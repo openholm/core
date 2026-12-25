@@ -1,10 +1,10 @@
-import { CircleSlash, LoaderCircle } from "lucide-react";
+import { CircleSlash, Download, LoaderCircle, Trash2 } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
-import { Button, EmptyState } from "../ui";
-import type { Folder, MessageRow } from "./api";
+import { Button, EmptyState, Menu } from "../ui";
+import type { CsvSep, Folder, MessageRow } from "./api";
 import styles from "./inbox.module.css";
 
 interface MessageListProps {
@@ -30,6 +30,10 @@ interface MessageListProps {
   error: boolean;
   onRetry: () => void;
   host: string;
+  // "Empty spam" in the header, when set.
+  onEmptySpam?: () => void;
+  // The Export menu in the header, when set; off while the folder holds nothing.
+  onExport?: (sep: CsvSep) => void;
 }
 
 // The list pane: the rows of a folder, newest first. The list takes these keys: arrows move, Enter
@@ -72,6 +76,28 @@ export function MessageList(p: MessageListProps) {
         )}
         <span className={styles.spacer} />
         {p.folder === "inbox" && <span className={styles.listSort}>{t("inbox.list.newest")}</span>}
+        {p.onEmptySpam && (
+          <Button variant="ghost" size="sm" onClick={p.onEmptySpam}>
+            <Trash2 size={14} aria-hidden="true" />
+            {t("inbox.spam.empty")}
+          </Button>
+        )}
+        {p.onExport && (
+          <Menu
+            label={t("inbox.export.label")}
+            trigger={
+              <>
+                <Download size={14} aria-hidden="true" />
+                {t("inbox.export.label")}
+              </>
+            }
+            triggerProps={{ disabled: !p.total, className: styles.headAction }}
+            items={[
+              { id: "comma", label: t("inbox.export.comma"), onSelect: () => p.onExport?.("comma") },
+              { id: "semicolon", label: t("inbox.export.semicolon"), onSelect: () => p.onExport?.("semicolon") },
+            ]}
+          />
+        )}
       </header>
       {p.folder === "spam" && p.blocked > 0 && <p className={styles.blocked}>{t("inbox.list.blocked", { n: p.blocked })}</p>}
       {p.loading ? (
