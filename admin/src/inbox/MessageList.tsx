@@ -77,8 +77,7 @@ export function MessageList(p: MessageListProps) {
         <span className={styles.spacer} />
         {p.folder === "inbox" && <span className={styles.listSort}>{t("inbox.list.newest")}</span>}
         {p.onEmptySpam && (
-          <Button variant="ghost" size="sm" onClick={p.onEmptySpam}>
-            <Trash2 size={14} aria-hidden="true" />
+          <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} onClick={p.onEmptySpam}>
             {t("inbox.spam.empty")}
           </Button>
         )}

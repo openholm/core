@@ -321,7 +321,8 @@ describe("inbox", () => {
     expect(api.bodies["PATCH /modules/forms/1/messages/:id"]).toEqual([{ folder: "spam" }]);
     expect(s.spam.map((r) => r.id)).toContain(1);
     await waitFor(() => expect(screen.queryByRole("option", { name: /Mary Koval/ })).toBeNull());
-    expect(screen.getByText("Choose a message")).toBeTruthy();
+    // The list and the closing of the message are two updates; the navigation may come a render later.
+    expect(await screen.findByText("Choose a message")).toBeTruthy();
 
     fireEvent.click(within(toast.closest("[role=status]") as HTMLElement).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(api.bodies["PATCH /modules/forms/1/messages/:id"]).toEqual([{ folder: "spam" }, { folder: "inbox" }]));

@@ -147,6 +147,14 @@
   color: var(--openholm-color-text-3);
 }
 
+/* One line beside the header's actions: a long count is cut, not wrapped. */
+.listSub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .blocked {
   margin: 0;
   padding: var(--openholm-space-8) var(--openholm-space-16);
