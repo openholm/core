@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -61,9 +62,10 @@ func moduleParts(t *testing.T) []module.Module {
 				return true
 			})
 		}},
-		siteMod{name: "seo", requires: map[string]string{"content": ">=0.1.0"}, fn: func(r module.Registrar) {
+		siteMod{name: "seo", requires: map[string]string{"content": ">=0.1.0", "admin-sdk": "^0.1"}, fn: func(r module.Registrar) {
 			r.Permission(module.Permission{ID: "seo.redirects", Label: "Manage redirects", Group: "Site", Defaults: []string{"editor"}})
-			r.AdminMenu(module.MenuItem{Section: module.SectionSiteGeneral, ID: "redirects", Label: "Redirects", Route: "/settings/redirects", Perm: "seo.redirects", Order: 6})
+			r.AdminExtension(viteDist(), "src/index.tsx")
+			r.AdminMenu(module.MenuItem{Section: module.SectionSiteGeneral, ID: "redirects", Label: "Redirects", Route: "/x/seo/redirects", Screen: "redirects", Perm: "seo.redirects", Order: 6})
 			r.Settings(module.SettingsGroup{ID: "seo", Label: "SEO defaults", Perm: "seo.redirects", Order: 25,
 				Schema: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"}}}`)})
 			r.API(func(api huma.API) {
@@ -91,6 +93,17 @@ func (e *adminEnv) switchModule(siteID int64, name string, on bool) {
 }
 
 // manifestItems are the menu item ids of the manifest of a site, and its collection types.
+// manifestExtensions are the modules whose admin extension the site's manifest lists.
+func (e *adminEnv) manifestExtensions(siteID int64) []string {
+	e.t.Helper()
+	rec := e.do("owner", "GET", fmt.Sprintf("/sites/%d/manifest", siteID), nil)
+	var m adminapi.Manifest
+	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
+		e.t.Fatal(err)
+	}
+	return slices.Sorted(maps.Keys(m.Extensions))
+}
+
 func (e *adminEnv) manifestItems(siteID int64) ([]string, []string) {
 	e.t.Helper()
 	rec := e.do("owner", "GET", fmt.Sprintf("/sites/%d/manifest", siteID), nil)
@@ -141,6 +154,13 @@ func TestModuleOffGatesAdmin(t *testing.T) {
 	if !slices.Contains(items, "modules") {
 		t.Errorf("site 1 menu lacks the Modules item: %v", items)
 	}
+	// The module's admin extension is not loaded where it is off: its screens and widgets fall away there.
+	if got := e.manifestExtensions(e.s.ID); len(got) != 0 {
+		t.Errorf("site 1 extensions = %v, want none", got)
+	}
+	if got := e.manifestExtensions(two.ID); !slices.Equal(got, []string{"seo"}) {
+		t.Errorf("site 2 extensions = %v, want seo", got)
+	}
 	items, colls = e.manifestItems(two.ID)
 	for _, there := range []string{"redirects", "site.seo", "pages.page"} {
 		if !slices.Contains(items, there) {
@@ -173,6 +193,9 @@ func TestModuleOffGatesAdmin(t *testing.T) {
 	e.switchModule(e.s.ID, "seo", true)
 	if items, _ := e.manifestItems(e.s.ID); !slices.Contains(items, "redirects") || !slices.Contains(items, "site.seo") {
 		t.Errorf("seo on again: menu = %v", items)
+	}
+	if got := e.manifestExtensions(e.s.ID); !slices.Equal(got, []string{"seo"}) {
+		t.Errorf("seo on again: extensions = %v", got)
 	}
 	if rec := e.do("owner", "GET", fmt.Sprintf("/sites/%d/redirects", e.s.ID), nil); rec.Code != 200 {
 		t.Errorf("seo on again: redirects = %d %s", rec.Code, rec.Body)

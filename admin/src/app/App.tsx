@@ -23,7 +23,6 @@ import { Gated } from "../settings/Gated";
 import { Languages } from "../settings/Languages";
 import { Modules } from "../settings/Modules";
 import { People } from "../settings/People";
-import { Redirects } from "../settings/Redirects";
 import { Roles } from "../settings/Roles";
 import { SiteSettings } from "../settings/SiteSettings";
 import { Texts } from "../settings/Texts";
@@ -78,7 +77,6 @@ export function App() {
         <Route path="settings/texts" element={<Gated item="texts"><Texts /></Gated>} />
         <Route path="settings/modules" element={<Gated item="modules"><Modules /></Gated>} />
         <Route path="settings/languages" element={<Gated item="languages"><Languages /></Gated>} />
-        <Route path="settings/redirects" element={<Gated item="redirects"><Redirects /></Gated>} />
         <Route path="settings/sites" element={<Gated item="sites"><Sites /></Gated>} />
         <Route path="settings/sites/new" element={<Gated item="sites"><NewSite /></Gated>} />
         <Route path="settings/people" element={<Gated item="people"><People /></Gated>} />
