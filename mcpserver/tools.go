@@ -336,9 +336,11 @@ var coreTools = []tool{
 	},
 	{
 		name: "theme_impact",
-		desc: "Say what switching a site to another theme would break: how many pages hold blocks the new theme lacks, " +
-			"how many hold values the current theme hides that fail their checks and the new theme shows (fix those " +
-			"first), and which menu slots would go. Nothing changes. Call it before set_theme and tell the person what it found.",
+		desc: "Say what switching a site to another theme would break: the pages holding blocks the new theme lacks " +
+			"(blockPages: page, language, block names; liveOnly when only the published version holds them), the pages " +
+			"holding values the current theme hides that fail their checks and the new theme shows (hiddenErrorPages: " +
+			"fix those first), and which menu slots would go. The counts are documents; pages the token's user may not " +
+			"view are counted in the Restricted numbers, not listed. Nothing changes. Call it before set_theme and tell the person what it found.",
 		input: object([]string{"site", "theme"}, siteArg,
 			`"theme": {"type": "string", "description": "The theme id to switch to, from get_theme"}`),
 		settings: true, run: themeImpact,

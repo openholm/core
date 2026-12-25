@@ -13,6 +13,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"openholm.com/core/auth"
 	"openholm.com/core/module"
 	"openholm.com/core/site"
 	"openholm.com/core/theme"
@@ -57,6 +58,23 @@ type ThemeImpact struct {
 	// PagesWithHiddenErrors: values the current theme hides (supports) are only warned about when their schema
 	// refuses them; with a theme that shows them they stop the publish and may break the page.
 	PagesWithHiddenErrors int `json:"pagesWithHiddenErrors" doc:"Documents whose draft holds a value the current theme hides with a schema error that the new theme shows: fix them before switching"`
+	// The pages behind the two counts, one row per language version (so there may be more rows than documents). Those
+	// of a type the caller may not view are only counted, in the Restricted numbers.
+	BlockPages                 []ImpactPage `json:"blockPages" nullable:"false" doc:"The pages of pagesWithUnavailableBlocks with the blocks that stop showing, per language"`
+	BlockPagesRestricted       int          `json:"blockPagesRestricted" doc:"Documents of pagesWithUnavailableBlocks you may not view: counted, not listed"`
+	HiddenErrorPages           []ImpactPage `json:"hiddenErrorPages" nullable:"false" doc:"The pages of pagesWithHiddenErrors with the fields and blocks to fix, per language"`
+	HiddenErrorPagesRestricted int          `json:"hiddenErrorPagesRestricted" doc:"Documents of pagesWithHiddenErrors you may not view: counted, not listed"`
+}
+
+// ImpactPage is one language version of a document a theme switch affects.
+type ImpactPage struct {
+	Type     string   `json:"type" doc:"The content type"`
+	Doc      string   `json:"doc"`
+	Entry    string   `json:"entry"`
+	Locale   string   `json:"locale"`
+	Title    string   `json:"title" doc:"Empty when it has none"`
+	Items    []string `json:"items" nullable:"false" doc:"Labels of the blocks or fields concerned, each once"`
+	LiveOnly bool     `json:"liveOnly" doc:"The blocks are only in the published version: the draft no longer holds them"`
 }
 
 type themeStateOut struct{ Body ThemeState }
@@ -162,20 +180,21 @@ func (d Deps) unavailableIn(def module.CollectionDef, to string) map[string]Mani
 	return out
 }
 
-// hasBlockOf reports whether the stored block list holds a block whose type is in types.
-func hasBlockOf(raw json.RawMessage, types map[string]ManifestUnavailableBlock) bool {
+// blocksOf are the labels of the blocks in the stored list whose type is in types, each once, in page order.
+func blocksOf(raw json.RawMessage, types map[string]ManifestUnavailableBlock) []string {
 	var bs []struct {
 		Type string `json:"type"`
 	}
 	if len(raw) == 0 || json.Unmarshal(raw, &bs) != nil {
-		return false
+		return nil
 	}
+	var out []string
 	for _, b := range bs {
-		if _, ok := types[b.Type]; ok {
-			return true
+		if u, ok := types[b.Type]; ok && !slices.Contains(out, u.Label) {
+			out = append(out, u.Label)
 		}
 	}
-	return false
+	return out
 }
 
 // shownBy reports whether the warning at pointer is a schema error inside a value the theme of view (a collection as
@@ -215,16 +234,57 @@ func shownBy(view ManifestCollection, blocksJSON json.RawMessage, pointer string
 	return false
 }
 
-// hidesError reports whether a warning of e is a schema error in a value the theme of view shows (shownBy); advice
-// about a valid value is none.
-func hidesError(view ManifestCollection, e module.Entry) bool {
-	return slices.ContainsFunc(e.Warnings, func(w module.FieldError) bool { return !w.Advice && shownBy(view, e.Blocks, w.Pointer) })
+// hiddenErrors names, each once, the fields and blocks of e with a schema error among the warnings in a value the
+// theme of view shows (shownBy); advice about a valid value is none.
+func (c collCall) hiddenErrors(view ManifestCollection, e module.Entry) []string {
+	var out []string
+	where := c.whereIn(e)
+	for _, w := range e.Warnings {
+		if w.Advice || !shownBy(view, e.Blocks, w.Pointer) {
+			continue
+		}
+		name := cmp.Or(where(w.Pointer), fieldLabel(c.def, nil, e.Fields, e.Blocks, w.Pointer))
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
-// themeImpact counts the documents of the site (of the modules on there) whose draft or live copy holds a theme
-// block that theme to lacks or a module block it does not support, and lists the current theme's menu slots to does not declare.
-func (d Deps) themeImpact(ctx context.Context, s site.Site, to theme.Manifest) (ThemeImpact, error) {
-	out := ThemeImpact{LostMenuSlots: []string{}}
+// impactRows gathers the affected language versions of one collection; its documents are counted once.
+type impactRows struct {
+	docs map[string]bool
+	rows []ImpactPage
+}
+
+func (r *impactRows) add(c collCall, e module.Entry, doc string, items []string, liveOnly bool) {
+	if len(items) == 0 {
+		return
+	}
+	if r.docs == nil {
+		r.docs = map[string]bool{}
+	}
+	r.docs[doc] = true
+	r.rows = append(r.rows, ImpactPage{Type: c.def.Type, Doc: doc, Entry: e.ID, Locale: e.Locale, Title: entryTitle(c.def, e), Items: items, LiveOnly: liveOnly})
+}
+
+// into adds what was gathered to the answer: the rows by document (order: the documents' place in the lists), then
+// language; only the number of documents when the caller may not view them.
+func (r *impactRows) into(order map[string]int, view bool, count *int, pages *[]ImpactPage, restricted *int) {
+	*count += len(r.docs)
+	if !view {
+		*restricted += len(r.docs)
+		return
+	}
+	slices.SortStableFunc(r.rows, func(a, b ImpactPage) int { return cmp.Compare(order[a.Doc], order[b.Doc]) })
+	*pages = append(*pages, r.rows...)
+}
+
+// themeImpact names and counts the documents of the site (of the modules on there) whose draft or live copy holds a
+// theme block that theme to lacks or a module block it does not support, and those with hidden errors it would show;
+// it lists the current theme's menu slots to does not declare.
+func (d Deps) themeImpact(ctx context.Context, u auth.User, s site.Site, to theme.Manifest) (ThemeImpact, error) {
+	out := ThemeImpact{LostMenuSlots: []string{}, BlockPages: []ImpactPage{}, HiddenErrorPages: []ImpactPage{}}
 	if cur, ok := d.themeManifests()[s.Theme]; ok {
 		for _, m := range cur.Menus {
 			if !to.HasMenu(m.Slot) {
@@ -238,20 +298,25 @@ func (d Deps) themeImpact(ctx context.Context, s site.Site, to theme.Manifest) (
 		} else if !on {
 			continue
 		}
+		c := collCall{ctx: ctx, d: d, def: def, user: u, site: s}
 		types := d.unavailableIn(def, to.ID)
+		view := manifestCollection(def, to.ID, to.Supports, nil) // what theme to offers and uses
 		// The module block types theme to does not support stop showing too.
-		for typ, b := range manifestCollection(def, to.ID, to.Supports, nil).UnsupportedBlocks {
+		for typ, b := range view.UnsupportedBlocks {
 			types[typ] = ManifestUnavailableBlock{Label: b.Label}
 		}
-		view := manifestCollection(def, to.ID, to.Supports, nil) // what theme to offers and uses
-		docs, hidden := map[string]bool{}, map[string]bool{}
+		var gone, hidden impactRows
+		order := map[string]int{}
 		for _, l := range s.Locales {
 			rows, err := def.Impl.List(ctx, s.ID, l.Code)
 			if err != nil {
 				return ThemeImpact{}, err
 			}
 			for _, r := range rows {
-				if r.ID == "" || (docs[r.DocID] && hidden[r.DocID]) {
+				if _, seen := order[r.DocID]; !seen {
+					order[r.DocID] = len(order)
+				}
+				if r.ID == "" {
 					continue
 				}
 				e, err := def.Impl.Get(ctx, s.ID, r.ID)
@@ -261,16 +326,18 @@ func (d Deps) themeImpact(ctx context.Context, s site.Site, to theme.Manifest) (
 				if err != nil {
 					return ThemeImpact{}, err
 				}
-				if len(types) > 0 && (hasBlockOf(e.Blocks, types) || (e.Live != nil && hasBlockOf(e.Live.Blocks, types))) {
-					docs[r.DocID] = true
+				draft := blocksOf(e.Blocks, types)
+				gone.add(c, e, r.DocID, draft, false)
+				if e.Live != nil {
+					live := slices.DeleteFunc(blocksOf(e.Live.Blocks, types), func(b string) bool { return slices.Contains(draft, b) })
+					gone.add(c, e, r.DocID, live, true)
 				}
-				if hidesError(view, e) {
-					hidden[r.DocID] = true
-				}
+				hidden.add(c, e, r.DocID, c.hiddenErrors(view, e), false)
 			}
 		}
-		out.PagesWithUnavailableBlocks += len(docs)
-		out.PagesWithHiddenErrors += len(hidden)
+		mayView := c.canView()
+		gone.into(order, mayView, &out.PagesWithUnavailableBlocks, &out.BlockPages, &out.BlockPagesRestricted)
+		hidden.into(order, mayView, &out.PagesWithHiddenErrors, &out.HiddenErrorPages, &out.HiddenErrorPagesRestricted)
 	}
 	return out, nil
 }
@@ -300,7 +367,8 @@ func registerThemeOps(api huma.API, d Deps) {
 		if !ok {
 			return nil, problem(http.StatusNotFound, "not_found", "no such theme")
 		}
-		out, err := d.themeImpact(ctx, st, to)
+		u, _ := UserFrom(ctx)
+		out, err := d.themeImpact(ctx, u, st, to)
 		if err != nil {
 			return nil, fail(ctx, "theme impact", err)
 		}

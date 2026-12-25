@@ -212,11 +212,11 @@ not offered in the insert and `/` menus, and an existing one is a locked card "N
 only action is Delete; publishing stays possible (a warning). An unused field is hidden in the admin form, in the
 field rows and in the card summary, and left out of MCP `get_schema` / `list_blocks`; its stored value is kept on every
 save, and a schema error inside it is a warning, not a publish blocker. A theme switch brings both back as they were;
-the switch confirm counts the pages with blocks the new theme does not render.
+the switch confirm names the pages with blocks the new theme does not render, and those blocks.
 
 Because a value the theme does not show is not checked before publishing, a live page may hold a hidden field or an
 unsupported block with data its schema refuses. The switch confirm (and MCP `theme_impact`, `pagesWithHiddenErrors`)
-counts the documents whose draft holds such a value the new theme shows: fix them before switching. Widening a theme's
+names the documents whose draft holds such a value the new theme shows: fix them before switching. Widening a theme's
 `supports` has no such check: look at the publish checklists of the pages that use the newly listed blocks and fields.
 
 ### Media on another host
