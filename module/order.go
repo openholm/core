@@ -17,6 +17,10 @@ var nameRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // reservedName is the core's migration owner and table prefix; no module may use it.
 const reservedName = "core"
 
+// adminSDKName is the requirement key for the admin SDK a module's admin extension is built against
+// (version.AdminSDK). No module can have it as a name: names have no "-".
+const adminSDKName = "admin-sdk"
+
 // validVersion reports whether v is a full MAJOR.MINOR.PATCH[-pre] version without "v".
 func validVersion(v string) bool {
 	return semver.Canonical("v"+v) == "v"+v
@@ -61,9 +65,13 @@ func Order(mods []Module) ([]Module, error) {
 			if err != nil {
 				return nil, fmt.Errorf("module %q requires %q with invalid constraint %q: %v", info.Name, dep, constraint, err)
 			}
-			if dep == reservedName {
-				if !c.Allows(version.Version) {
-					return nil, fmt.Errorf("module %q requires %q %s, but the build has %s", info.Name, dep, constraint, version.Version)
+			if dep == reservedName || dep == adminSDKName {
+				have := version.Version
+				if dep == adminSDKName {
+					have = version.AdminSDK
+				}
+				if !c.Allows(have) {
+					return nil, fmt.Errorf("module %q requires %q %s, but the build has %s", info.Name, dep, constraint, have)
 				}
 				continue
 			}

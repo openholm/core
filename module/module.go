@@ -106,6 +106,12 @@ type Registrar interface {
 	// module's content types and menu items name it in Group. Its ID is the module's name or "<module>_<name>"; a
 	// malformed, reserved (types, workflow, footer) or duplicate ID, or an empty Label, is a registration error.
 	PanelGroup(g PanelGroup)
+	// AdminExtension serves the module's prebuilt admin bundle, whose screens (MenuItem.Screen) and field widgets
+	// ("x-openholm-widget": "<module>.<name>") the admin loads: fsys is its Vite build (the dist dir, with
+	// .vite/manifest.json), entry the source path of its entry in that manifest ("src/index.tsx"). The module must
+	// require "admin-sdk". A second call, a nil fsys, a missing or broken manifest or an entry not in it is a
+	// registration error.
+	AdminExtension(fsys fs.FS, entry string)
 	// LocaleGuard adds a check the core runs before a language is added to a site (CLI and admin); the
 	// first error stops it. A guard refuses with site.Refused(reason) (the admin shows the reason at the
 	// code, 422); any other error is a failure (logged, 500). Guards get valid codes the site does not have

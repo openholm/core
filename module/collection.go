@@ -357,12 +357,15 @@ type PanelGroup struct {
 // MenuItem is an entry of the admin menu, shown when the user holds Perm (empty: any
 // role on the site) and, with Owner, only to owners. Icon names its panel icon (ItemIcons). Group places it in a group of its section's panel (GroupTypes,
 // GroupWorkflow, GroupFooter or a declared PanelGroup; content only); an unknown group is a registration error.
+// Screen names a screen of the module's admin extension (Registrar.AdminExtension) that the admin draws at Route,
+// which must then be /x/<module> or start with /x/<module>/.
 type MenuItem struct {
 	Section, ID, Label, Route, Perm string
 	Order                           int
 	Owner                           bool
 	Group                           string
 	Icon                            string // one of ItemIcons; empty: the group's own icon
+	Screen                          string // a screen the module's admin extension exports; empty: a core screen
 }
 
 // ItemIcons are the names of the icons a panel item may show (the admin draws lucide FileText, Newspaper, Package,

@@ -40,6 +40,7 @@ type registrar struct {
 	migrated  bool
 	strung    bool           // Strings was called
 	public    bool           // PublicStrings was called
+	extended  bool           // AdminExtension was called
 	facts     *catalog.Facts // the module's permissions and commands, for the catalog
 	errs      []error
 }
@@ -545,6 +546,9 @@ func (r *registrar) AdminMenu(item module.MenuItem) {
 	case item.Icon != "" && !slices.Contains(module.ItemIcons, item.Icon):
 		r.errs = append(r.errs, fmt.Errorf("menu item %q: unknown icon %q", item.ID, item.Icon))
 		return
+	case item.Screen != "" && !screenRoute(r.name, item.Route):
+		r.errs = append(r.errs, fmt.Errorf("menu item %q: a screen's route must be /x/%s or start with /x/%s/", item.ID, r.name, r.name))
+		return
 	}
 	for _, m := range r.app.menu {
 		if m.item.Section == item.Section && m.item.ID == item.ID {
@@ -651,6 +655,12 @@ func (a *App) checkRegistrations() error {
 			errs = append(errs, fmt.Errorf("module %q: menu item %s/%s uses permission %q that nobody registered", m.module, m.item.Section, m.item.ID, m.item.Perm))
 		}
 	}
+	for _, m := range a.menu {
+		if _, ok := a.extensionOf(m.module); m.item.Screen != "" && !ok {
+			errs = append(errs, fmt.Errorf("module %q: menu item %q names screen %q but the module serves no admin extension", m.module, m.item.ID, m.item.Screen))
+		}
+	}
+	errs = append(errs, a.checkExtensions()...)
 	for _, b := range a.badges {
 		if !slices.ContainsFunc(a.menu, func(m regMenu) bool { return m.module == b.module && m.item.ID == b.item }) {
 			errs = append(errs, fmt.Errorf("module %q: badge for menu item %q the module did not add", b.module, b.item))

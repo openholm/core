@@ -98,7 +98,8 @@ type App struct {
 	bound       *boundFuncs       // theme-bound ones
 	funcBy      map[string]string // template func name → the module that registered it (deprecated aliases too)
 	menu        []regMenu
-	groups      []regGroup // declared by modules (Registrar.PanelGroup)
+	groups      []regGroup     // declared by modules (Registrar.PanelGroup)
+	extensions  []regExtension // module admin extensions (Registrar.AdminExtension), in module order
 	settingDefs []regSettings
 	authz       auth.Authorizer // from Options; nil means the role-based default
 	routes      []route
