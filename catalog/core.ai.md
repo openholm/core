@@ -29,7 +29,7 @@ user accounts with roles and daily backups. Pages, forms, a blog and other conte
   schedule, trash; up to 200 at a time), revision history, shareable preview links (the guest sees a draft bar
   with the expiry and, if the author allows, their contact), translations of an entry, a trash with restore.
 - People: user accounts, invitations, password reset by e-mail (when SMTP is set up), an owner flag, roles per
-  site (admin, editor, author and custom roles) with a permission matrix, members who can be limited
+  site (admin, site owner, editor, author and custom roles) with a permission matrix, members who can be limited
   per site to chosen languages, access tokens for the API.
 - Site settings: name, tagline per language, time zone, logo and site icon (favicons and the web app manifest are
   made from it), contact e-mail and social links, an analytics snippet that only owners can change.

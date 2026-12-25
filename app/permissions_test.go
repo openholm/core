@@ -69,6 +69,10 @@ func TestMigrateSyncsCoreAndModulePermissions(t *testing.T) {
 	if strings.Join(got["author"], ",") != "media.upload" {
 		t.Errorf("author perms = %v", got["author"])
 	}
+	// Site owner gets the core's permissions but modules.manage; the test module's pages.edit names only editor.
+	if strings.Join(got["site_owner"], ",") != "media.manage,media.upload,menus.edit,site.settings,themes.manage,users.manage" {
+		t.Errorf("site owner perms = %v", got["site_owner"])
+	}
 }
 
 // denyAll is a custom Authorizer.

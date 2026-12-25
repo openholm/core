@@ -106,7 +106,7 @@ func TestRolesAndPermissionsLists(t *testing.T) {
 	for _, r := range roles {
 		byKey[r.Key] = r
 	}
-	if len(roles) != 3 || byKey["admin"].Users != 1 || byKey["author"].Users != 1 || byKey["editor"].Users != 1 {
+	if len(roles) != 4 || byKey["admin"].Users != 1 || byKey["author"].Users != 1 || byKey["editor"].Users != 1 || byKey["site_owner"].Users != 0 {
 		t.Errorf("roles = %+v", roles)
 	}
 	if !reflect.DeepEqual(byKey["editor"].Permissions, []string{"pages.create", "pages.edit"}) {

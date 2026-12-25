@@ -307,16 +307,16 @@ func (a *App) init(mods []module.Module, themes []module.Theme) error {
 	bound.names["img"] = true
 	bound.builders = append(bound.builders, a.cachedFuncs, a.imgFuncs)
 	// Core permissions come first, so a module reusing an id fails with its own name.
-	if err := a.addPermission(module.Permission{ID: "users.manage", Label: "Manage people on the site", Group: "People"}); err != nil {
+	if err := a.addPermission(module.Permission{ID: "users.manage", Label: "Manage people on the site", Group: "People", Defaults: []string{"site_owner"}}); err != nil {
 		return err
 	}
-	if err := a.addPermission(module.Permission{ID: settings.PermSettings, Label: "Change the site settings", Group: "Site"}); err != nil {
+	if err := a.addPermission(module.Permission{ID: settings.PermSettings, Label: "Change the site settings", Group: "Site", Defaults: []string{"site_owner"}}); err != nil {
 		return err
 	}
-	if err := a.addPermission(module.Permission{ID: menus.PermEdit, Label: "Edit the site menus", Group: "Site", Defaults: []string{"editor"}}); err != nil {
+	if err := a.addPermission(module.Permission{ID: menus.PermEdit, Label: "Edit the site menus", Group: "Site", Defaults: []string{"editor", "site_owner"}}); err != nil {
 		return err
 	}
-	if err := a.addPermission(module.Permission{ID: permThemes, Label: "Change theme and its settings", Group: "Site"}); err != nil {
+	if err := a.addPermission(module.Permission{ID: permThemes, Label: "Change theme and its settings", Group: "Site", Defaults: []string{"site_owner"}}); err != nil {
 		return err
 	}
 	if err := a.addPermission(module.Permission{ID: adminapi.PermModules, Label: "Turn modules on and off", Group: "Site"}); err != nil {

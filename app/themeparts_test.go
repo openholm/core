@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,7 +84,7 @@ func TestThemesManagePermission(t *testing.T) {
 	a, _, _ := newApp(t)
 	for _, p := range a.perms {
 		if p.ID == "themes.manage" {
-			if p.Label != "Change theme and its settings" || p.Group != "Site" || len(p.Defaults) != 0 {
+			if p.Label != "Change theme and its settings" || p.Group != "Site" || !slices.Equal(p.Defaults, []string{"site_owner"}) {
 				t.Errorf("permission = %+v", p)
 			}
 			return

@@ -60,8 +60,8 @@ func publicBase(cfg config.Config) string {
 
 // mediaPermissions are the core's media permissions; admin always has both.
 var mediaPermissions = []module.Permission{
-	{ID: media.PermUpload, Label: "Upload media", Group: "Media", Defaults: []string{"editor", "author"}},
-	{ID: media.PermManage, Label: "Manage media files", Group: "Media", Defaults: []string{"editor"}},
+	{ID: media.PermUpload, Label: "Upload media", Group: "Media", Defaults: []string{"editor", "author", "site_owner"}},
+	{ID: media.PermManage, Label: "Manage media files", Group: "Media", Defaults: []string{"editor", "site_owner"}},
 }
 
 // serveMedia answers /_media/{pid}/{name} on a site host.
