@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { MailOpen } from "lucide-react";
-import { useCallback, useRef } from "react";
-import { useSearchParams } from "react-router";
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError } from "../api/errors";
 import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
@@ -9,6 +9,7 @@ import { EmptyState, useConfirm, useToast } from "../ui";
 import type { Channel, CsvSep, Folder, Message as MessageData } from "./api";
 import { exportUrl, inboxCalls, messageKey, refreshInbox, useFolders, useMessageList } from "./api";
 import { PanelContent } from "../shell/panelSlot";
+import { useHidePhoneFrame, usePhoneFrame } from "../shell/phoneFrame";
 import { Folders } from "./Folders";
 import type { Selection } from "./Folders";
 import styles from "./inbox.module.css";
@@ -29,6 +30,21 @@ export function Inbox() {
   const openRef = useRef(open);
   openRef.current = open;
   const calls = inboxCalls(site.id);
+
+  // A phone shows the list or the message. Opening a message there adds a history step, so the phone's Back returns to
+  // the list as the arrow does.
+  const { phone } = usePhoneFrame();
+  const alone = phone && open !== 0;
+  useHidePhoneFrame(alone);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const listScroll = useRef(0);
+  const wasAlone = useRef(alone);
+  useLayoutEffect(() => {
+    if (alone === wasAlone.current) return;
+    wasAlone.current = alone;
+    window.scrollTo(0, alone ? 0 : listScroll.current);
+  }, [alone]);
 
   const folders = useFolders(site.id);
   const list = useMessageList(site.id, selection.folder, selection.form);
@@ -51,6 +67,21 @@ export function Inbox() {
     [setParams],
   );
 
+  // Closes the open message: a step back where opening it made one, else the address without it. Once per step: a second
+  // call before the first took effect would leave the Inbox.
+  const closed = useRef("");
+  function close() {
+    if ((location.state as { fromList?: unknown } | null)?.fromList !== true) {
+      setOpen(0);
+      return;
+    }
+    if (closed.current === location.key) return;
+    closed.current = location.key;
+    void navigate(-1);
+  }
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
   function select(next: Selection) {
     const p = new URLSearchParams();
     if (next.folder === "spam") p.set("folder", "spam");
@@ -61,6 +92,13 @@ export function Inbox() {
   function openMessage(id: number) {
     // Opening reads it on the server again (it may have been marked unread meanwhile).
     void client.invalidateQueries({ queryKey: messageKey(site.id, id) });
+    if (phone) {
+      listScroll.current = window.scrollY;
+      const next = new URLSearchParams(params);
+      next.set("m", String(id));
+      setParams(next, { state: { fromList: true } });
+      return;
+    }
     setOpen(id);
   }
 
@@ -84,7 +122,7 @@ export function Inbox() {
       return;
     }
     refreshInbox(client, site.id);
-    if (openRef.current === id) setOpen(0);
+    if (openRef.current === id) closeRef.current();
     if (undo) {
       const toastId = toast.push({
         message: t(folder === "spam" ? "inbox.toast.spam" : "inbox.toast.inbox", { sender }),
@@ -114,7 +152,7 @@ export function Inbox() {
         return;
       }
     }
-    if (openRef.current === m.id) setOpen(0);
+    if (openRef.current === m.id) closeRef.current();
     client.removeQueries({ queryKey: messageKey(site.id, m.id) });
     refreshInbox(client, site.id);
   }
@@ -157,7 +195,7 @@ export function Inbox() {
       return;
     }
     // The message open now is in this Spam folder: it is gone.
-    if (openRef.current !== 0) setOpen(0);
+    if (openRef.current !== 0) closeRef.current();
     client.removeQueries({ queryKey: ["inbox-message", site.id] });
     refreshInbox(client, site.id);
     toast.push({ message: deleted === 1 ? t("inbox.toast.emptiedOne") : t("inbox.toast.emptied", { n: deleted }), tone: "info" });
@@ -179,32 +217,34 @@ export function Inbox() {
       <PanelContent>
         <Folders data={folders.data} selection={selection} onSelect={select} host={site.host} />
       </PanelContent>
-      <MessageList
-        folder={selection.folder}
-        rows={rows}
-        total={total}
-        unread={counts?.unread ?? 0}
-        blocked={folders.data?.blocked ?? 0}
-        selected={open}
-        hasMore={list.hasNextPage}
-        loadingMore={list.isFetchingNextPage}
-        onLoadMore={() => void list.fetchNextPage()}
-        onOpen={openMessage}
-        onMarkUnread={(row) => void setRead(row.id, false)}
-        showForm={selection.form === 0}
-        empty={empty}
-        emptyAction={
-          selection.folder === "inbox" && spamTotal > 0
-            ? { label: t("inbox.empty.openSpam", { n: spamTotal }), onClick: () => select({ folder: "spam", form: selection.form }) }
-            : undefined
-        }
-        loading={list.isPending}
-        error={list.isError}
-        onRetry={() => void list.refetch()}
-        host={site.host}
-        onEmptySpam={selection.folder === "spam" && spamTotal > 0 ? () => void emptySpam() : undefined}
-        onExport={exportCsv}
-      />
+      <div hidden={alone} className={alone ? undefined : styles.pane}>
+        <MessageList
+          folder={selection.folder}
+          rows={rows}
+          total={total}
+          unread={counts?.unread ?? 0}
+          blocked={folders.data?.blocked ?? 0}
+          selected={open}
+          hasMore={list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onLoadMore={() => void list.fetchNextPage()}
+          onOpen={openMessage}
+          onMarkUnread={(row) => void setRead(row.id, false)}
+          showForm={selection.form === 0}
+          empty={empty}
+          emptyAction={
+            selection.folder === "inbox" && spamTotal > 0
+              ? { label: t("inbox.empty.openSpam", { n: spamTotal }), onClick: () => select({ folder: "spam", form: selection.form }) }
+              : undefined
+          }
+          loading={list.isPending}
+          error={list.isError}
+          onRetry={() => void list.refetch()}
+          host={site.host}
+          onEmptySpam={selection.folder === "spam" && spamTotal > 0 ? () => void emptySpam() : undefined}
+          onExport={exportCsv}
+        />
+      </div>
       {open !== 0 ? (
         <Message
           site={site}
@@ -213,9 +253,10 @@ export function Inbox() {
           onMove={(m, folder) => void move(m.id, m.sender, folder)}
           onDelete={(m) => void remove(m)}
           onRetryDelivery={(m, channel) => void retry(m, channel)}
-          onGone={() => setOpen(0)}
+          onGone={() => closeRef.current()}
+          onBack={phone ? () => closeRef.current() : undefined}
         />
-      ) : (
+      ) : phone ? null : (
         <section className={styles.detail} aria-label={t("inbox.msg.label")}>
           <div className={styles.pick}>
             <EmptyState

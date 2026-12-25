@@ -3,8 +3,9 @@ import type { KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
-import { PhoneTitle } from "../shell/phoneFrame";
+import { PhoneTitle, usePhoneFrame } from "../shell/phoneFrame";
 import { Button, EmptyState, Menu } from "../ui";
+import type { MenuItem } from "../ui";
 import type { CsvSep, Folder, MessageRow } from "./api";
 import styles from "./inbox.module.css";
 
@@ -40,6 +41,7 @@ interface MessageListProps {
 // The list pane: the rows of a folder, newest first. The list takes these keys: arrows move, Enter
 // opens, U marks the message unread.
 export function MessageList(p: MessageListProps) {
+  const { phone } = usePhoneFrame();
   const [active, setActive] = useState(0);
   const cursor = p.rows.some((r) => r.id === active) ? active : p.rows.some((r) => r.id === p.selected) ? p.selected : (p.rows[0]?.id ?? 0);
 
@@ -67,6 +69,21 @@ export function MessageList(p: MessageListProps) {
   const remaining = p.total === undefined ? 0 : p.total - p.rows.length;
   const loadLabel = remaining > 1 ? t("inbox.list.loadOlder", { n: remaining }) : remaining === 1 ? t("inbox.list.loadOlderOne") : t("inbox.list.loadMore");
 
+  // On a phone the header's actions share one ⋯ menu.
+  const more: MenuItem[] = !phone
+    ? []
+    : [
+        ...(p.onExport
+          ? (["comma", "semicolon"] as const).map((sep) => ({
+              id: sep,
+              label: `${t("inbox.export.label")} · ${t(`inbox.export.${sep}`)}`,
+              disabled: !p.total,
+              onSelect: () => p.onExport?.(sep),
+            }))
+          : []),
+        ...(p.onEmptySpam ? [{ id: "empty", label: t("inbox.spam.empty"), danger: true, onSelect: p.onEmptySpam }] : []),
+      ];
+
   return (
     <section className={styles.list} aria-label={t("inbox.list.label")}>
       <header className={styles.listHead}>
@@ -78,13 +95,14 @@ export function MessageList(p: MessageListProps) {
           <span className={styles.listSub}>{t("inbox.list.spamShown", { total: p.total, shown: p.rows.length })}</span>
         )}
         <span className={styles.spacer} />
-        {p.folder === "inbox" && <span className={styles.listSort}>{t("inbox.list.newest")}</span>}
-        {p.onEmptySpam && (
+        {!phone && p.folder === "inbox" && <span className={styles.listSort}>{t("inbox.list.newest")}</span>}
+        {more.length > 0 && <Menu items={more} />}
+        {!phone && p.onEmptySpam && (
           <Button variant="ghost" size="sm" icon={<Trash2 size={16} />} onClick={p.onEmptySpam}>
             {t("inbox.spam.empty")}
           </Button>
         )}
-        {p.onExport && (
+        {!phone && p.onExport && (
           <Menu
             label={t("inbox.export.label")}
             trigger={

@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Ban, Mail, MailOpen, Reply, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Ban, Mail, MailOpen, Phone, Reply, Trash2, Undo2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/errors";
 import { formatDateTime, formatTime } from "../content/format";
 import { t } from "../i18n/t";
-import { Avatar, Button, IconButton, InlineAlert, Skeleton, TextArea } from "../ui";
+import { Avatar, Button, IconButton, InlineAlert, Menu, Skeleton, TextArea } from "../ui";
 import type { Channel, Delivery, Message as MessageData } from "./api";
 import { NOTE_MAX, useMessage } from "./api";
+import { mailHref, phoneOf, telHref } from "./contact";
 import styles from "./inbox.module.css";
 import { tooLong, useNote } from "./useNote";
 
@@ -20,6 +22,25 @@ interface MessageProps {
   onRetryDelivery: (m: MessageData, channel: Channel) => void;
   // The message is gone (deleted elsewhere): the pane clears.
   onGone: () => void;
+  // Set on a phone, where the message is a screen of its own: returns to the list.
+  onBack?: () => void;
+}
+
+// The top of the message on a phone: back, and the menu once the message is there.
+function PhoneHead({ onBack, menu }: { onBack: () => void; menu?: ReactNode }) {
+  return (
+    <header className={styles.phoneHead}>
+      <IconButton label={t("nav.back")} icon={<ArrowLeft size={20} />} onClick={onBack} />
+      <span className={styles.spacer} />
+      {menu}
+    </header>
+  );
+}
+
+// A phone number and an e-mail address are links; everything else is the text as sent.
+function FieldValue({ type, value }: { type: string; value: string }) {
+  const href = type === "phone" ? telHref(value) : type === "email" ? mailHref(value) : null;
+  return href ? <a href={href}>{value}</a> : value;
 }
 
 // The detail pane: toolbar, who and when, the fields as sent, the notification lines, the private note.
@@ -27,7 +48,7 @@ export function Message({ site, id, ...actions }: MessageProps) {
   const client = useQueryClient();
   const q = useMessage(client, site.id, id);
   const gone = q.error instanceof ApiError && q.error.status === 404;
-  const { onGone } = actions;
+  const { onGone, onBack } = actions;
   useEffect(() => {
     if (gone) onGone();
   }, [gone, onGone]);
@@ -35,6 +56,7 @@ export function Message({ site, id, ...actions }: MessageProps) {
   if (q.data) return <Loaded key={q.data.id} site={site} m={q.data} {...actions} />;
   return (
     <section className={styles.detail} aria-label={t("inbox.msg.label")}>
+      {onBack && <PhoneHead onBack={onBack} />}
       {q.isError && !gone ? (
         <div className={styles.detailBody}>
           <InlineAlert tone="error" action={<Button size="sm" onClick={() => void q.refetch()}>{t("common.retry")}</Button>}>
@@ -85,7 +107,7 @@ export function replyLink(m: MessageData): string {
   return head + encodeURIComponent(text(lo));
 }
 
-function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery }: Omit<MessageProps, "id" | "onGone"> & { m: MessageData }) {
+function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery, onBack }: Omit<MessageProps, "id" | "onGone"> & { m: MessageData }) {
   const client = useQueryClient();
   const note = useNote(client, site.id, m);
   // True once Reply opened the mail app; the pane then waits for the window to come back.
@@ -122,43 +144,86 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery }: Omit<
   }
 
   const page = /^https?:\/\//.test(m.pageUrl) ? m.pageUrl : "";
+  const call = phoneOf(m);
+  const bottom = spam ? (
+    <Button size="lg" icon={<Undo2 size={18} />} onClick={() => onMove(m, "inbox")}>
+      {t("inbox.msg.notSpam")}
+    </Button>
+  ) : (
+    (m.email !== "" || call) && (
+      <>
+        {m.email !== "" && (
+          <Button size="lg" variant="primary" icon={<Reply size={18} />} onClick={reply}>
+            {t("inbox.msg.reply")}
+          </Button>
+        )}
+        {call && (
+          <a href={call} className={styles.call}>
+            <Phone size={18} aria-hidden="true" />
+            {t("inbox.msg.call")}
+          </a>
+        )}
+      </>
+    )
+  );
   const length = Array.from(note.text).length;
 
   return (
     <section className={styles.detail} aria-label={t("inbox.msg.label")}>
-      <div className={styles.toolbar} role="toolbar" aria-label={t("inbox.msg.label")}>
-        {!spam && (
-          <Button
-            variant="primary"
-            icon={<Reply size={16} />}
-            title={m.email === "" ? t("inbox.msg.replyNoEmail") : t("inbox.msg.replyHint")}
-            disabled={m.email === ""}
-            onClick={reply}
-          >
-            {t("inbox.msg.reply")}
-          </Button>
-        )}
-        {/* An open envelope while the message is read, a closed one once it is marked unread; a click turns it back. */}
-        {!spam &&
-          (m.read ? (
-            <IconButton label={t("inbox.msg.markUnread")} title={t("inbox.msg.markUnreadTitle")} icon={<MailOpen size={16} />} onClick={() => onSetRead(m, false)} />
+      {onBack ? (
+        <PhoneHead
+          onBack={onBack}
+          menu={
+            <Menu
+              items={[
+                ...(spam
+                  ? []
+                  : [
+                      m.read
+                        ? { id: "unread", label: t("inbox.msg.markUnread"), icon: <Mail size={18} />, onSelect: () => onSetRead(m, false) }
+                        : { id: "read", label: t("inbox.msg.markRead"), icon: <MailOpen size={18} />, onSelect: () => onSetRead(m, true) },
+                      { id: "spam", label: t("inbox.msg.spam"), icon: <Ban size={18} />, onSelect: () => onMove(m, "spam") },
+                    ]),
+                { id: "delete", label: t("inbox.msg.delete"), icon: <Trash2 size={18} />, danger: true, onSelect: () => onDelete(m) },
+              ]}
+            />
+          }
+        />
+      ) : (
+        <div className={styles.toolbar} role="toolbar" aria-label={t("inbox.msg.label")}>
+          {!spam && (
+            <Button
+              variant="primary"
+              icon={<Reply size={16} />}
+              title={m.email === "" ? t("inbox.msg.replyNoEmail") : t("inbox.msg.replyHint")}
+              disabled={m.email === ""}
+              onClick={reply}
+            >
+              {t("inbox.msg.reply")}
+            </Button>
+          )}
+          {/* An open envelope while the message is read, a closed one once it is marked unread; a click turns it back. */}
+          {!spam &&
+            (m.read ? (
+              <IconButton label={t("inbox.msg.markUnread")} title={t("inbox.msg.markUnreadTitle")} icon={<MailOpen size={16} />} onClick={() => onSetRead(m, false)} />
+            ) : (
+              <IconButton label={t("inbox.msg.markRead")} title={t("inbox.msg.markRead")} icon={<Mail size={16} />} onClick={() => onSetRead(m, true)} />
+            ))}
+          {spam ? (
+            <Button variant="ghost" icon={<Undo2 size={16} />} onClick={() => onMove(m, "inbox")}>
+              {t("inbox.msg.notSpam")}
+            </Button>
           ) : (
-            <IconButton label={t("inbox.msg.markRead")} title={t("inbox.msg.markRead")} icon={<Mail size={16} />} onClick={() => onSetRead(m, true)} />
-          ))}
-        {spam ? (
-          <Button variant="ghost" icon={<Undo2 size={16} />} onClick={() => onMove(m, "inbox")}>
-            {t("inbox.msg.notSpam")}
+            <Button variant="ghost" icon={<Ban size={16} />} onClick={() => onMove(m, "spam")}>
+              {t("inbox.msg.spam")}
+            </Button>
+          )}
+          <span className={styles.spacer} />
+          <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => onDelete(m)}>
+            {t("inbox.msg.delete")}
           </Button>
-        ) : (
-          <Button variant="ghost" icon={<Ban size={16} />} onClick={() => onMove(m, "spam")}>
-            {t("inbox.msg.spam")}
-          </Button>
-        )}
-        <span className={styles.spacer} />
-        <Button variant="ghost" icon={<Trash2 size={16} />} onClick={() => onDelete(m)}>
-          {t("inbox.msg.delete")}
-        </Button>
-      </div>
+        </div>
+      )}
       <div className={styles.detailBody}>
         <h2 className={styles.subject}>{m.formName}</h2>
         <div className={styles.who}>
@@ -204,7 +269,9 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery }: Omit<
           {m.fields.map((f) => (
             <div key={f.key} className={styles.fieldRow}>
               <dt className={styles.fieldLabel}>{f.label}</dt>
-              <dd className={styles.fieldValue}>{f.value}</dd>
+              <dd className={styles.fieldValue}>
+                <FieldValue type={f.type} value={f.value} />
+              </dd>
             </div>
           ))}
         </dl>
@@ -243,6 +310,7 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery }: Omit<
           </p>
         </div>
       </div>
+      {onBack && bottom && <div className={styles.act}>{bottom}</div>}
     </section>
   );
 }

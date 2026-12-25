@@ -1868,6 +1868,7 @@
   "inbox.msg.label": "Message",
   "inbox.msg.loadFailed": "Couldn’t load this message.",
   "inbox.msg.reply": "Reply",
+  "inbox.msg.call": "Call",
   "inbox.msg.replyHint": "Opens your e-mail with this message quoted. {product} itself sends nothing.",
   "inbox.msg.replySubject": "Re: {form}",
   "inbox.msg.replyNoEmail": "This message has no e-mail address to reply to",

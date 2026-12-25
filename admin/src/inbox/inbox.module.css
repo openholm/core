@@ -110,6 +110,11 @@
   color: var(--openholm-color-text-3);
 }
 
+/* The list pane's place in the grid; a phone hides it while a message is open. */
+.pane {
+  display: contents;
+}
+
 /* List pane */
 .list {
   display: flex;
@@ -464,5 +469,107 @@
   .detail {
     grid-column: 1 / -1;
     border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
+}
+
+/* A phone: the list or the message, each a page of its own that scrolls as a whole. */
+.phoneHead {
+  position: sticky;
+  top: 0;
+  z-index: var(--openholm-z-raised);
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 52px;
+  padding: env(safe-area-inset-top, 0px) var(--openholm-space-4) 0;
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.act {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex: none;
+  gap: var(--openholm-space-8);
+  padding: 10px var(--openholm-space-16) max(10px, env(safe-area-inset-bottom, 0px));
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.act > * {
+  flex: 1;
+  min-height: 46px;
+}
+
+.call {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--openholm-space-8);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line-ctl);
+  border-radius: var(--openholm-radius-md);
+  color: var(--openholm-color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.call:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .inbox {
+    display: block;
+    min-height: calc(100dvh - var(--openholm-size-header) - var(--openholm-bottom-bar, 0px));
+  }
+
+  .list {
+    border-right: 0;
+  }
+
+  .listHead {
+    align-items: center;
+    min-height: 52px;
+    padding: var(--openholm-space-4) var(--openholm-space-4) var(--openholm-space-4) var(--openholm-space-16);
+  }
+
+  .listTitle {
+    font-size: var(--openholm-font-size-20);
+  }
+
+  .rows {
+    overflow: visible;
+  }
+
+  .rowTop,
+  .snippet,
+  .reason {
+    font-size: var(--openholm-font-size-14);
+  }
+
+  .sender {
+    font-size: var(--openholm-font-size-16);
+  }
+
+  .detail {
+    min-height: 100dvh;
+    border-top: 0;
+  }
+
+  .detailBody {
+    padding: var(--openholm-space-16);
+    overflow: visible;
+  }
+
+  .fieldValue {
+    font-size: var(--openholm-font-size-16);
+    line-height: 24px;
+  }
+
+  .folder {
+    min-height: 48px;
+    font-size: var(--openholm-font-size-16);
   }
 }
