@@ -4,6 +4,9 @@ What an openholm module must know beyond the `module.Registrar` doc comments.
 
 A library module needs an `ai.md` ([ai-md.md](ai-md.md)).
 
+A module that brings its own admin screens or field widgets ships an admin extension
+([admin-extensions.md](admin-extensions.md)).
+
 ## Background jobs
 
 A module defines jobs with `r.Job(jobs.Def{...})` in `Register` and adds runs with `r.Enqueue`. Only the server
