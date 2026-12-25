@@ -214,7 +214,7 @@ func TestCopyToEmptyPostgres(t *testing.T) {
 	if err := dst.NewRaw(`SELECT name FROM core_roles ORDER BY id`).Scan(ctx, &roles); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(roles, ",") != "Admin,Editor,Author,Custom" {
+	if strings.Join(roles, ",") != "Admin,Editor,Author,Site owner,Custom" {
 		t.Errorf("roles = %v", roles)
 	}
 

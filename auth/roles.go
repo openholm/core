@@ -62,31 +62,31 @@ func decodeLocales(raw string) ([]string, error) {
 	return l, nil
 }
 
-// SyncPermissions registers the permission ids and, for each one not seen before,
-// grants it to admin and to the default roles it names. A seen permission is left
-// alone, so a removed grant stays removed.
+// SyncPermissions registers the permission ids and grants each one to admin and to the default roles it names,
+// once per role and permission: a removed grant stays removed, a deleted default role gets nothing, and a default
+// role added later still gets the permissions that name it.
 func (s *Store) SyncPermissions(ctx context.Context, perms []module.Permission) error {
 	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
 		for _, p := range perms {
-			res, err := tx.ExecContext(ctx, "INSERT INTO core_permissions_seen (permission) VALUES (?) ON CONFLICT DO NOTHING", p.ID)
-			if err != nil {
+			// core_permissions_seen is what an older build reads.
+			if _, err := tx.ExecContext(ctx, "INSERT INTO core_permissions_seen (permission) VALUES (?) ON CONFLICT DO NOTHING", p.ID); err != nil {
 				return err
 			}
-			if n, err := res.RowsAffected(); err != nil {
-				return err
-			} else if n == 0 {
-				continue
-			}
-			keys := append([]string{"admin"}, p.Defaults...)
-			marks := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
-			args := []any{p.ID}
-			for _, k := range keys {
-				args = append(args, k)
-			}
-			if _, err := tx.ExecContext(ctx,
-				"INSERT INTO core_role_permissions (role_id, permission) SELECT id, ? FROM core_roles WHERE key IN ("+marks+") ON CONFLICT DO NOTHING",
-				args...); err != nil {
-				return err
+			for _, k := range append([]string{"admin"}, p.Defaults...) {
+				res, err := tx.ExecContext(ctx, "INSERT INTO core_role_grants_seen (role_key, permission) VALUES (?, ?) ON CONFLICT DO NOTHING", k, p.ID)
+				if err != nil {
+					return err
+				}
+				if n, err := res.RowsAffected(); err != nil {
+					return err
+				} else if n == 0 {
+					continue
+				}
+				if _, err := tx.ExecContext(ctx,
+					"INSERT INTO core_role_permissions (role_id, permission) SELECT id, ? FROM core_roles WHERE key = ? ON CONFLICT DO NOTHING",
+					p.ID, k); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

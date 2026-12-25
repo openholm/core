@@ -48,7 +48,7 @@ func has(r Role, perm string) bool {
 
 func TestDefaultRolesSeeded(t *testing.T) {
 	s, _, _ := testStore(t)
-	for key, name := range map[string]string{"admin": "Admin", "editor": "Editor", "author": "Author"} {
+	for key, name := range map[string]string{"admin": "Admin", "editor": "Editor", "author": "Author", "site_owner": "Site owner"} {
 		if r := roleByKey(t, s, key); r.Name != name {
 			t.Errorf("role %q name = %q, want %q", key, r.Name, name)
 		}
@@ -86,6 +86,61 @@ func TestSyncRespectsRemoval(t *testing.T) {
 	}
 	if has(roleByKey(t, s, "editor"), "pages.edit") {
 		t.Error("removed grant came back after a second sync")
+	}
+}
+
+// Site owner gets what names it in Defaults on first sight, never what does not (admin gets everything).
+func TestSyncGrantsSiteOwnerOnFirstSight(t *testing.T) {
+	s, _, _ := testStore(t)
+	perms := []module.Permission{{ID: "pages.edit", Defaults: []string{"editor", "site_owner"}}, {ID: "modules.manage"}}
+	if err := s.SyncPermissions(context.Background(), perms); err != nil {
+		t.Fatal(err)
+	}
+	if so := roleByKey(t, s, "site_owner"); !has(so, "pages.edit") || has(so, "modules.manage") {
+		t.Errorf("site owner = %v; want pages.edit without modules.manage", so.Permissions)
+	}
+	if a := roleByKey(t, s, "admin"); !has(a, "pages.edit") || !has(a, "modules.manage") {
+		t.Errorf("admin = %v", a.Permissions)
+	}
+}
+
+func TestSyncRespectsSiteOwnerRemoval(t *testing.T) {
+	s, _, _ := testStore(t)
+	ctx := context.Background()
+	perms := []module.Permission{{ID: "pages.edit", Defaults: []string{"site_owner"}}}
+	if err := s.SyncPermissions(ctx, perms); err != nil {
+		t.Fatal(err)
+	}
+	so := roleByKey(t, s, "site_owner")
+	if _, err := s.UpdateRole(ctx, so.ID, so.Name, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SyncPermissions(ctx, perms); err != nil {
+		t.Fatal(err)
+	}
+	if has(roleByKey(t, s, "site_owner"), "pages.edit") {
+		t.Error("removed grant came back after a second sync")
+	}
+}
+
+// A deleted Site owner is not re-created, and a permission that names it still syncs.
+func TestSyncAfterSiteOwnerDeleted(t *testing.T) {
+	s, _, _ := testStore(t)
+	ctx := context.Background()
+	if err := s.DeleteRole(ctx, roleByKey(t, s, "site_owner").ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SyncPermissions(ctx, []module.Permission{{ID: "pages.edit", Defaults: []string{"site_owner"}}}); err != nil {
+		t.Fatal(err)
+	}
+	roles, err := s.ListRoles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range roles {
+		if r.Key == "site_owner" {
+			t.Errorf("site owner came back: %+v", r)
+		}
 	}
 }
 

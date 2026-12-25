@@ -216,8 +216,8 @@ func targetOpenholm(ctx context.Context, dst bun.IDB) error {
 }
 
 // startFilled are the tables that the first start of an Openholm server fills on a migrated schema: the permissions it
-// syncs (auth SyncPermissions).
-var startFilled = map[string]bool{"core_permissions_seen": true, "core_role_permissions": true}
+// syncs (auth SyncPermissions) and the grants it offers each default role.
+var startFilled = map[string]bool{"core_permissions_seen": true, "core_role_grants_seen": true, "core_role_permissions": true}
 
 // targetEmpty refuses a target that holds rows in any of its tables but the seeded ones. Before the target is
 // migrated it looks at the tables that exist.

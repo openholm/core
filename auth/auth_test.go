@@ -20,6 +20,7 @@ import (
 	"openholm.com/core/db/dbtest"
 	"openholm.com/core/internal/coremig"
 	"openholm.com/core/migrate"
+	"openholm.com/core/module"
 )
 
 const goodPw = "correct horse battery"
@@ -731,10 +732,10 @@ func TestMigrateWithCustomTranslatorRole(t *testing.T) {
 	}
 }
 
-// coreBefore returns the SQLite core migrations below version prefix (e.g. "00021").
+// coreBefore returns the core migrations of both dialects below version prefix (e.g. "00021").
 func coreBefore(prefix string) fstest.MapFS {
 	old := fstest.MapFS{}
-	names, _ := fs.Glob(coremig.FS, "sqlite/*.sql")
+	names, _ := fs.Glob(coremig.FS, "*/*.sql")
 	for _, n := range names {
 		if path.Base(n) < prefix {
 			data, _ := fs.ReadFile(coremig.FS, n)
@@ -801,8 +802,9 @@ func TestMigrateRemovesTranslator(t *testing.T) {
 				}
 			}
 
-			if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coremig.FS}}); err != nil {
-				t.Fatalf("migrate to latest: %v", err)
+			// Up to 00023: 00024 brings core_role_grants_seen back for every default role.
+			if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coreBefore("00024")}}); err != nil {
+				t.Fatalf("migrate to 00023: %v", err)
 			}
 			if v, err := migrate.Version(ctx, b, "core"); err != nil || v < 21 {
 				t.Fatalf("version = %d, %v; want >= 21", v, err)
@@ -859,5 +861,81 @@ func TestMigrateRemovesTranslator(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Migration 00024 on an installation that already ran: a custom "Site owner" makes room, the default roles keep their
+// grants (one the owner removed stays removed), and the new role gets on its first boot what a new installation gives it.
+func TestMigrateSiteOwnerUpgrade(t *testing.T) {
+	ctx := context.Background()
+	b, err := db.Open(ctx, db.Options{Path: filepath.Join(t.TempDir(), "openholm.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+	if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coreBefore("00024")}}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(b)
+	site := mustSite(t, s, "s")
+	custom, err := s.CreateRole(ctx, "Site owner", []string{"pages.edit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := mustUser(t, s, "member@site.test", false)
+	if err := s.SetSiteMember(ctx, u.ID, site, custom.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	// What an older boot left: both permissions seen and granted to admin and editor; then the owner took
+	// menus.edit from editor.
+	for _, q := range []string{
+		"INSERT INTO core_permissions_seen (permission) VALUES ('pages.edit'), ('menus.edit')",
+		"INSERT INTO core_role_permissions (role_id, permission) SELECT id, 'pages.edit' FROM core_roles WHERE key IN ('admin', 'editor')",
+		"INSERT INTO core_role_permissions (role_id, permission) SELECT id, 'menus.edit' FROM core_roles WHERE key = 'admin'",
+	} {
+		if _, err := b.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coremig.FS}}); err != nil {
+		t.Fatalf("migrate to latest: %v", err)
+	}
+	perms := []module.Permission{
+		{ID: "pages.edit", Defaults: []string{"editor", "site_owner"}},
+		{ID: "menus.edit", Defaults: []string{"editor", "site_owner"}},
+	}
+	if err := s.SyncPermissions(ctx, perms); err != nil {
+		t.Fatal(err)
+	}
+
+	roles, err := s.ListRoles(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range roles {
+		if r.ID == custom.ID && (r.Name != "Site owner (custom)" || r.Key != "" || !reflect.DeepEqual(r.Permissions, []string{"pages.edit"}) || r.Users != 1) {
+			t.Errorf("custom role = %+v", r)
+		}
+	}
+	for key, want := range map[string][]string{
+		"admin":      {"menus.edit", "pages.edit"},
+		"editor":     {"pages.edit"},
+		"author":     {},
+		"site_owner": {"menus.edit", "pages.edit"},
+	} {
+		if got := roleByKey(t, s, key).Permissions; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %v; want %v", key, got, want)
+		}
+	}
+	if r, _ := s.UserSiteRoles(ctx, u.ID); r[site] != custom.ID {
+		t.Errorf("member role = %v; want the custom role %d", r, custom.ID)
+	}
+
+	fresh, _, _ := testStore(t)
+	if err := fresh.SyncPermissions(ctx, perms); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := roleByKey(t, s, "site_owner").Permissions, roleByKey(t, fresh, "site_owner").Permissions; !reflect.DeepEqual(got, want) {
+		t.Errorf("upgraded site owner = %v, new installation %v", got, want)
 	}
 }
