@@ -27,7 +27,7 @@ import { Button, IconButton, InlineAlert, Skeleton, useConfirm, useToast } from 
 import { hasForm } from "./canvas/BlockNode";
 import { Canvas } from "./canvas/Canvas";
 import { isTextBlock } from "./canvas/convert";
-import type { CanvasHandle } from "./canvas/Canvas";
+import type { CanvasHandle, TextState } from "./canvas/Canvas";
 import { dropStalePlaceholders } from "./canvas/pendingUploads";
 import { useMovedToTrash } from "../trash/api";
 import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLive } from "./DeleteEntryDialog";
@@ -37,6 +37,7 @@ import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, Unsupport
 import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
+import { FormatButtons } from "./phone/FormatButtons";
 import { LayerScreen } from "./phone/LayerScreen";
 import phoneStyles from "./phone/phone.module.css";
 import { PhoneBack, PhoneHeader } from "./phone/PhoneHeader";
@@ -264,7 +265,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const panel = usePanel(phone ? "edit" : view.mode);
   // The open block's screen: its form is drawn into this element by the card in the text.
   const [blockHost, setBlockHost] = useState<HTMLElement | null>(null);
-  const [text, setText] = useState<{ undo: boolean } | null>(null);
+  const [text, setText] = useState<TextState | null>(null);
   const openBlock = layer?.kind === "block" && draft.blocks.some((b) => blockId(b) === layer.id) ? layer : null;
   const canvasPhone = phone
     ? {
@@ -948,6 +949,16 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
             back={listPath}
             indicator={indicator}
             languages={langs.chips}
+            format={
+              text?.format ? (
+                <FormatButtons
+                  on={text.format}
+                  onBold={() => canvas.current?.format("bold")}
+                  onItalic={() => canvas.current?.format("italic")}
+                  onLink={() => canvas.current?.format("link")}
+                />
+              ) : undefined
+            }
             undo={
               text && (
                 <IconButton

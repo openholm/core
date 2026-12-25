@@ -78,3 +78,20 @@
   padding: var(--openholm-space-16);
   font-family: var(--openholm-font-ui);
 }
+
+/* The format of the selected text, in the place of the save state; pressed ones are filled. */
+.format {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.formatTool[aria-pressed="true"] {
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text);
+}
+
+/* All of the buttons fit a 360 px phone. */
+.bar:has(.format) {
+  gap: 1px;
+}

@@ -23,7 +23,6 @@ import type { CanvasCtx } from "./BlockNode";
 import { blocksToDoc, docToBlocks, headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
 import { DocrefPicker } from "./DocrefPicker";
 import { FileLinkPicker } from "./FileLinkPicker";
-import { FormatBar } from "./FormatBar";
 import { ADOPT_IDS } from "./keepCards";
 import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
@@ -57,6 +56,8 @@ export interface CanvasHandle {
   setData: (id: string, data: unknown) => boolean;
   // Takes back the last change of the text.
   undo: () => void;
+  // Turns a mark of the selected text on or off; link asks for the address.
+  format: (mark: "bold" | "italic" | "link") => void;
 }
 
 export interface CanvasProps {
@@ -97,8 +98,22 @@ export interface CanvasPhone {
   onOpen: (id: string, field?: string) => void;
   // Where that screen takes the form.
   host: HTMLElement | null;
-  // While the text has the focus: whether there is something to undo; null otherwise.
-  onText?: (state: { undo: boolean } | null) => void;
+  // While the text has the focus; null otherwise.
+  onText?: (state: TextState | null) => void;
+}
+
+// What the selected text already is.
+export interface TextFormat {
+  bold: boolean;
+  italic: boolean;
+  link: boolean;
+}
+
+export interface TextState {
+  // There is something to undo.
+  undo: boolean;
+  // Null while no text is selected.
+  format: TextFormat | null;
 }
 
 // Block type of each text node.
@@ -170,6 +185,13 @@ function slashParagraph(ed: Editor, at: number) {
   const tr = state.tr.insert(at, state.schema.nodes["paragraph"]!.create(null, state.schema.text("/")));
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView());
   view.focus();
+}
+
+// Text of one block is selected, and it may carry marks.
+function textSelected(ed: Editor): boolean {
+  const sel = ed.state.selection;
+  const { $from } = sel;
+  return sel instanceof TextSelection && !sel.empty && $from.parent.isTextblock && !$from.parent.type.spec.code && $from.sameParent(sel.$to);
 }
 
 interface Slash {
@@ -349,6 +371,15 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         return true;
       },
       undo: () => void editor?.chain().focus().undo().run(),
+      format(mark) {
+        if (!editor || readOnly) return;
+        if (mark !== "link") {
+          editor.chain().focus().toggleMark(mark).run();
+          return;
+        }
+        setLinkHref(editor.getAttributes("link")["href"] as string | undefined);
+        setLinkOpen(true);
+      },
     }),
     [editor, readOnly, defs, lockedTypes, phone],
   );
@@ -365,7 +396,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         index,
         block: typeof id === "string" ? id : null,
         slash: slashAt(e),
-        text: sel instanceof TextSelection && !sel.empty && $from.parent.isTextblock && !$from.parent.type.spec.code && $from.sameParent(sel.$to),
+        text: textSelected(e),
         from: sel.from,
         // Re-renders the handle when blocks come and go.
         size: e.state.doc.content.size,
@@ -384,12 +415,16 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     if (!first) onBlockRef.current?.(block);
   }, [ready, block]);
 
-  // Undo stands in the document's header on a phone, while the text has the focus.
-  const undo = useEditorState({ editor, selector: ({ editor: e }) => (e?.isFocused ? (e.can().undo() ? "some" : "none") : null) });
+  // Undo and the format of the selected text stand in the document's header on a phone, while the text has the focus.
   const onPhone = phone !== undefined;
+  const said = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e?.isFocused ? { undo: e.can().undo(), text: textSelected(e), bold: e.isActive("bold"), italic: e.isActive("italic"), link: e.isActive("link") } : null),
+  });
   useEffect(() => {
-    if (onPhone) phoneRef.current?.onText?.(undo === null || readOnly ? null : { undo: undo === "some" });
-  }, [onPhone, undo, readOnly]);
+    if (!onPhone) return;
+    phoneRef.current?.onText?.(said === null || readOnly ? null : { undo: said.undo, format: said.text ? { bold: said.bold, italic: said.italic, link: said.link } : null });
+  }, [onPhone, readOnly, said]);
 
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [active, setActive] = useState(0);
@@ -839,15 +874,6 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
             onHover={setActive}
             onKeep={closeSlash}
             tabs={hasPatterns ? { tab: shownTab, rows: rowsShown, onTab: setTab, onPickRow: pickRow } : undefined}
-          />
-        )}
-        {!readOnly && phone && undo !== null && ui.text && !linkOpen && (
-          <FormatBar
-            editor={editor}
-            onLink={() => {
-              setLinkHref(ed.getAttributes("link")["href"] as string | undefined);
-              setLinkOpen(true);
-            }}
           />
         )}
         {!readOnly && !phone && ui.text && !linkOpen && !docrefOpen && !fileOpen && (

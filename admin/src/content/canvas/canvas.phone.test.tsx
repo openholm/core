@@ -62,21 +62,40 @@ describe("text on a phone", () => {
     expect(editor().getText()).toBe("/");
   });
 
-  it("the format capsule shows only while text is selected: Bold, Italic, Link", async () => {
+  it("the header offers Bold, Italic and Link while text is selected, in place of the save state", async () => {
     serve();
     await open();
     select(3);
     expect(screen.queryByRole("toolbar", { name: "Text formatting" })).toBeNull();
     select(1, 6);
     const bar = await screen.findByRole("toolbar", { name: "Text formatting" });
+    // Beside Publish, not over the text, where the phone draws its own menu.
+    const header = screen.getByRole("link", { name: "Back" }).closest("header")!;
+    expect(header.contains(bar)).toBe(true);
+    expect(within(header).queryByRole("status")).toBeNull();
+    expect(within(header).getByRole("button", { name: "Undo" })).toBeTruthy();
     expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Bold", "Italic", "Link"]);
     await userEvent.setup().click(within(bar).getByRole("button", { name: "Bold" }));
     expect(editor().getHTML()).toContain("<strong>Hello</strong>");
-    // The selection stays, and with it the capsule.
-    expect(within(screen.getByRole("toolbar", { name: "Text formatting" })).getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).toBe("true");
+    // The selection stays, and with it the buttons.
+    await waitFor(() => expect(within(screen.getByRole("toolbar", { name: "Text formatting" })).getByRole("button", { name: "Bold" }).getAttribute("aria-pressed")).toBe("true"));
+    select(3);
+    await waitFor(() => expect(screen.queryByRole("toolbar", { name: "Text formatting" })).toBeNull());
+    expect(within(header).getByRole("status")).toBeTruthy();
   });
 
-  it("the capsule goes away when the title is edited, and the selection it was for stays", async () => {
+  it("Link in the header asks for the address and links the selected text", async () => {
+    serve();
+    await open();
+    select(1, 6);
+    const user = userEvent.setup();
+    await user.click(within(await screen.findByRole("toolbar", { name: "Text formatting" })).getByRole("button", { name: "Link" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByRole("textbox"), "https://example.com{Enter}");
+    await waitFor(() => expect(editor().getHTML()).toMatch(/<a [^>]*href="https:\/\/example\.com"[^>]*>Hello<\/a>/));
+  });
+
+  it("the format buttons go away when the title is edited, and the selection it was for stays", async () => {
     serve();
     await open();
     select(1, 6);

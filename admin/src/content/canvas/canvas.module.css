@@ -643,23 +643,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* The format capsule of a phone. */
-.formatBar {
-  position: fixed;
-  bottom: calc(var(--openholm-keyboard, 0px) + 8px);
-  left: 50%;
-  z-index: 5;
-  display: flex;
-  padding: 0 var(--openholm-space-6);
-  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
-  border-radius: 23px;
-  background: var(--openholm-color-raised);
-  box-shadow: var(--openholm-shadow-2);
-  transform: translateX(-50%);
-}
-
-.formatTool[aria-pressed="true"] {
-  background: var(--openholm-color-hover);
-  color: var(--openholm-color-text);
-}
