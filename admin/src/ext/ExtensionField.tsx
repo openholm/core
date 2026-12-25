@@ -76,6 +76,7 @@ function Widget(p: ExtensionFieldProps & { module: string; files: ExtensionFiles
     readOnly: p.readOnly,
     errors: errorsUnder(p.errors, p.pointer),
     lang: scope?.locale ?? shell?.lang ?? shell?.manifest.site.defaultLocale ?? "",
+    generic: p.generic,
   };
   return p.frame(<Drawn {...props} />);
 }

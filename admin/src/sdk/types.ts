@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 // A JSON Schema node of a field, the x-openholm-* keywords included.
 export type JSONSchema = Record<string, unknown>;
@@ -28,6 +28,9 @@ export interface WidgetProps<V = unknown> {
   errors: Record<string, string>;
   // The language being edited.
   lang: string;
+  // The core's own control for this field (its JSON type's), for a value the widget cannot show; it edits the same
+  // value through onChange.
+  generic(): ReactNode;
 }
 
 export interface ExtensionDef {

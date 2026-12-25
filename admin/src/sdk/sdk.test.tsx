@@ -45,7 +45,7 @@ describe("admin SDK", () => {
   });
 
   it("serves the documented surface", () => {
-    for (const name of ["Button", "TextField", "Table", "Modal", "useToast", "useConfirm", "t", "formatDateTime", "useLeaveGuard", "PageHead", "frame", "Link", "useNavigate", "adminUrl", "ApiError", "Switch", "Repeater"]) {
+    for (const name of ["Button", "TextField", "Table", "Modal", "useToast", "useConfirm", "t", "formatDateTime", "useLeaveGuard", "PageHead", "frame", "Link", "useNavigate", "adminUrl", "ApiError", "Switch", "Repeater", "control"]) {
       expect(sdk, name).toHaveProperty(name);
     }
     expect(sdk.adminUrl("/x/seo/redirects")).toBe(window.location.origin + "/x/seo/redirects");

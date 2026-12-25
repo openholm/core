@@ -19,6 +19,8 @@ export type { PageHeadProps } from "../settings/PageHead";
 // The class names of the screen frame the settings screens use: page, intro, toolbar, search, mono, muted, nowrap,
 // dialogBody, dialogText, sec, secHead ...
 export { default as frame } from "../settings/area.module.css";
+// The class names of the kit's form controls: control (a text input's box), for widgets that draw their own inputs.
+export { default as control } from "../ui/control.module.css";
 export {
   Breadcrumbs,
   Button,

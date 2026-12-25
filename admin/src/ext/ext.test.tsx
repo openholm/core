@@ -246,6 +246,22 @@ describe("extension widgets", () => {
     await waitFor(() => expect(onValue).toHaveBeenLastCalledWith({ places: [{ title: "Shop 2", pin: "50.4,30.5" }] }));
   });
 
+  it("lets a widget show the core's own control for a value it cannot show", async () => {
+    function Cautious({ generic }: WidgetProps) {
+      return (
+        <div>
+          <p>cannot show these</p>
+          {generic()}
+        </div>
+      );
+    }
+    useModules({ [orgExt.entry]: () => defineExtension({ widgets: { hours: Cautious } }) });
+    renderForm({ schema: hoursSchema, manifest: manifestWith({ organization: orgExt }), initial: { hours: [{ opens: "08:00", closes: "12:00" }] } });
+    expect(await screen.findByText("cannot show these")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Opens" }) as HTMLInputElement).value).toBe("08:00");
+    expect(screen.queryByText("Widget organization.hours is not available")).toBeNull();
+  });
+
   it("loads a module once for all its widgets on the page", async () => {
     const seen = useModules({ [orgExt.entry]: () => defineExtension({ widgets: { hours: HoursWidget } }) });
     renderForm({ schema: hoursSchema, manifest: manifestWith({ organization: orgExt }), initial: {} });
