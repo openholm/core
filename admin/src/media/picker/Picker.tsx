@@ -6,7 +6,9 @@ import { isPicture } from "../api";
 import type { MediaScope } from "../scope";
 import { useMediaScope } from "../scope";
 import { useUpload } from "../useUpload";
+import { usePhone } from "../../ui/usePhone";
 import { LibraryGrid } from "./LibraryGrid";
+import { PhonePicker } from "./PhonePicker";
 import { UploadTab } from "./UploadTab";
 import { UrlTab } from "./UrlTab";
 import styles from "../picker.module.css";
@@ -28,21 +30,25 @@ export interface PickerProps {
   addLabel?: string;
   // Offers "Remove link" (a link to a file being edited).
   onRemove?: () => void;
+  // On a phone "Upload from phone" hands the file over and the caller uploads it; without it the picker keeps its tabs.
+  onFile?: (file: File) => void;
 }
 
 type Tab = "library" | "upload" | "recent" | "url";
 
 // The media picker: Library, Upload, Recent and From URL. Hidden files are never offered.
-export function Picker({ open, title, onClose, ...rest }: PickerProps) {
+export function Picker({ open, title, onClose, onFile, ...rest }: PickerProps) {
   const scope = useMediaScope();
+  const phone = usePhone();
   return (
     <Modal open={open && scope !== null} title={title} onClose={onClose} size="wide" flush>
-      {scope && <PickerBody scope={scope} onClose={onClose} {...rest} />}
+      {scope && phone && onFile && <PhonePicker scope={scope} multiple={rest.multiple} types={rest.types} inGallery={rest.inGallery ?? []} onPick={rest.onPick} onFile={onFile} />}
+      {scope && !(phone && onFile) && <PickerBody scope={scope} onClose={onClose} {...rest} />}
     </Modal>
   );
 }
 
-function PickerBody({ scope, onClose, onPick, multiple, types, inGallery = [], addLabel: label, onRemove }: Omit<PickerProps, "open" | "title"> & { scope: MediaScope }) {
+function PickerBody({ scope, onClose, onPick, multiple, types, inGallery = [], addLabel: label, onRemove }: Omit<PickerProps, "open" | "title" | "onFile"> & { scope: MediaScope }) {
   const [tab, setTab] = useState<Tab>("library");
   const [picked, setPicked] = useState<MediaItem[]>([]);
   // Uploads started here, in order; their files are picked when they are in.

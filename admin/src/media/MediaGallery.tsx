@@ -1,8 +1,8 @@
-import { Plus, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { useContext, useId, useRef, useState } from "react";
 import { t } from "../i18n/t";
-import { IconButton } from "../ui";
+import { Button, IconButton, useConfirm } from "../ui";
 import control from "../ui/control.module.css";
 import type { MediaItem, MediaKind, Refusal } from "./api";
 import { splitFiles, thumbUrl, useMediaItem } from "./api";
@@ -11,7 +11,8 @@ import fieldCss from "./field.module.css";
 import galleryCss from "./gallery.module.css";
 import tileCss from "./tile.module.css";
 import type { MediaValue } from "./MediaField";
-import { isMediaValue } from "./MediaField";
+import { isMediaValue, UploadCard } from "./MediaField";
+import { PhotoLandingContext } from "./landing";
 import { Picker } from "./Picker";
 import { Refusals } from "./Refusal";
 import { BlockNameContext, useMediaScope } from "./scope";
@@ -53,6 +54,10 @@ export function MediaGallery(p: MediaGalleryProps) {
   const [chosen, setChosen] = useState<number | null>(null);
   const current = chosen !== null && chosen < items.length ? chosen : errored >= 0 ? errored : items.length > 0 ? 0 : null;
   const [picking, setPicking] = useState(false);
+  // On a phone: uploads land through the editor, the chosen image has buttons under it, and removing asks first.
+  const land = useContext(PhotoLandingContext);
+  const [replacing, setReplacing] = useState(false);
+  const { confirm, dialog } = useConfirm();
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<Refusal[]>([]);
   const dragFrom = useRef<number | null>(null);
@@ -127,6 +132,31 @@ export function MediaGallery(p: MediaGalleryProps) {
   };
 
   const cur = current === null ? undefined : items[current];
+  const curItem = useMediaItem(scope?.site ?? 0, cur?.id);
+  const curName = curItem.data?.name ?? cur?.id ?? "";
+  const onTheirWay = land ? land.uploadsUnder(p.pointer).flatMap((id) => uploads.list.filter((u) => u.id === id && u.state !== "done")) : [];
+  // Swaps two neighbours; an upload for one of them goes with it.
+  function swap(from: number, to: number) {
+    const a = land?.uploadAt(`${prefix}${from}`) ?? null;
+    const b = land?.uploadAt(`${prefix}${to}`) ?? null;
+    p.onChange(move(items, from, to));
+    if (a !== null) land?.move(a, `${prefix}${to}`);
+    if (b !== null) land?.move(b, `${prefix}${from}`);
+    setChosen(to);
+  }
+  async function removeAsked(index: number) {
+    const v = items[index];
+    if (!v || !(await confirm({ title: t("media.gallery.confirmRemove", { name: curName }), message: null, confirmLabel: t("media.gallery.confirmRemoveButton"), destructive: true }))) return;
+    const now = latest.current.items;
+    const at = now[index] === v ? index : now.indexOf(v);
+    if (at < 0) return;
+    const later = now.flatMap((_, n) => (n > at ? [{ n, id: land?.uploadAt(`${prefix}${n}`) ?? null }] : []));
+    const own = land?.uploadAt(`${prefix}${at}`) ?? null;
+    latest.current.onChange(now.filter((_, n) => n !== at));
+    if (own !== null) land?.lose(own);
+    for (const { n, id } of later) if (id !== null) land?.move(id, `${prefix}${n - 1}`);
+    setChosen(null);
+  }
   const altPointer = current === null ? "" : `${prefix}${current}/alt`;
   const otherErrors = Object.entries(p.errors)
     .filter(([k]) => k.startsWith(prefix) && k !== altPointer)
@@ -156,6 +186,7 @@ export function MediaGallery(p: MediaGalleryProps) {
             locale={locale}
             picked={i === current}
             readOnly={readOnly}
+            removable={!readOnly && !land}
             invalid={Object.keys(p.errors).some((k) => k === `${prefix}${i}` || k.startsWith(`${prefix}${i}/`))}
             onPick={() => setChosen(i)}
             onKeyDown={(e) => onKey(e, i)}
@@ -176,7 +207,7 @@ export function MediaGallery(p: MediaGalleryProps) {
           <li>
             <button type="button" className={galleryCss.galleryAdd} onClick={() => setPicking(true)}>
               <Plus size={16} aria-hidden="true" />
-              {t("media.gallery.more")}
+              {t(land ? "media.picker.addImages" : "media.gallery.more")}
             </button>
           </li>
         )}
@@ -200,6 +231,20 @@ export function MediaGallery(p: MediaGalleryProps) {
           {p.errors[altPointer] && <p className={fieldCss.error}>{p.errors[altPointer]}</p>}
         </div>
       )}
+      {land && cur && current !== null && !readOnly && (
+        <div className={galleryCss.galleryTools}>
+          <Button onClick={() => setReplacing(true)} aria-label={t("media.gallery.replace", { name: curName })}>
+            {t("media.field.replace")}
+          </Button>
+          <IconButton variant="secondary" label={t("media.gallery.left", { name: curName })} icon={<ArrowLeft size={18} />} disabled={current === 0} onClick={() => swap(current, current - 1)} />
+          <IconButton variant="secondary" label={t("media.gallery.right", { name: curName })} icon={<ArrowRight size={18} />} disabled={current === items.length - 1} onClick={() => swap(current, current + 1)} />
+          <IconButton variant="secondary" label={t("media.gallery.remove", { name: curName })} icon={<Trash2 size={18} />} onClick={() => void removeAsked(current)} />
+        </div>
+      )}
+      {onTheirWay.map((u) => (
+        <UploadCard key={u.id} u={u} fromCanvas={false} dropProps={{}} onRemove={() => uploads.dismiss(u.id)} />
+      ))}
+      {dialog}
       <Refusals list={refused} onClose={() => setRefused([])} />
       {/* Every other error of an image, so none is only a red mark (the alt one shown above is not repeated). */}
       {otherErrors.length > 0 && (
@@ -221,9 +266,35 @@ export function MediaGallery(p: MediaGalleryProps) {
           types={p.types}
           inGallery={items.map((v) => v.id)}
           onClose={() => setPicking(false)}
+          onFile={
+            land
+              ? (file) => {
+                  setPicking(false);
+                  land.start(p.pointer, file, { append: { max: p.max } });
+                }
+              : undefined
+          }
           onPick={(picked) => {
             setPicking(false);
             append(picked.map(fromItem));
+          }}
+        />
+      )}
+      {scope && land && current !== null && (
+        <Picker
+          open={replacing}
+          title={t("media.picker.titleOne")}
+          multiple={false}
+          types={p.types}
+          onClose={() => setReplacing(false)}
+          onFile={(file) => {
+            setReplacing(false);
+            land.start(`${prefix}${current}`, file);
+          }}
+          onPick={(picked) => {
+            setReplacing(false);
+            const it = picked[0];
+            if (it) p.onChange(items.map((v, n) => (n === current ? fromItem(it) : v)));
           }}
         />
       )}
@@ -240,6 +311,8 @@ interface ThumbProps {
   locale: string;
   picked: boolean;
   readOnly: boolean;
+  // The × on the image.
+  removable: boolean;
   invalid: boolean;
   onPick: () => void;
   onKeyDown: (e: KeyboardEvent) => void;
@@ -250,7 +323,7 @@ interface ThumbProps {
 }
 
 // One gallery image: "Alt ✓ uk" or "▲ No alt in en" under it.
-function GalleryThumb({ site, value, index, pointer, locale, picked, readOnly, invalid, onPick, onKeyDown, onRemove, onDragStart, onDragEnd, onDrop }: ThumbProps) {
+function GalleryThumb({ site, value, index, pointer, locale, picked, readOnly, removable, invalid, onPick, onKeyDown, onRemove, onDragStart, onDragEnd, onDrop }: ThumbProps) {
   const item = useMediaItem(site, value.id);
   const name = item.data?.name ?? value.id;
   const hasAlt = (value.alt ?? "").trim() !== "";
@@ -288,7 +361,7 @@ function GalleryThumb({ site, value, index, pointer, locale, picked, readOnly, i
       <span className={hasAlt ? galleryCss.galleryAlt : `${galleryCss.galleryAlt} ${galleryCss.galleryAltMissing}`}>
         {hasAlt ? t("media.gallery.altOk", { lang: locale }) : t("media.gallery.altMissing", { lang: locale })}
       </span>
-      {!readOnly && <IconButton className={galleryCss.galleryRemove} label={t("media.gallery.remove", { name })} icon={<X size={12} />} onClick={onRemove} />}
+      {removable && <IconButton className={galleryCss.galleryRemove} label={t("media.gallery.remove", { name })} icon={<X size={12} />} onClick={onRemove} />}
     </li>
   );
 }

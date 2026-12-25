@@ -7,7 +7,8 @@ import { hiddenNames } from "../../forms/visible";
 import type { FieldErrors, Schema } from "../../forms/SchemaForm";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
-import { MediaLine, isMediaValue } from "../../media/MediaField";
+import { LandingLine, MediaLine, isMediaValue } from "../../media/MediaField";
+import { PhotoLandingContext } from "../../media/landing";
 import { BlockNameContext, PendingUploadContext } from "../../media/scope";
 import { BlockCard } from "../BlockCard";
 import type { BlockDef, UnavailableDef, UnsupportedDef } from "../draft";
@@ -141,6 +142,7 @@ function detach({ editor, node, getPos }: NodeViewProps, defs: Record<string, Bl
 // A structured block inside the text, drawn by BlockCard: click or Enter opens its schema form.
 export function CardView(props: NodeViewProps) {
   const ctx = useContext(CanvasContext);
+  const landing = useContext(PhotoLandingContext);
   const { node, selected, updateAttributes } = props;
   const { id, type, data, raw } = node.attrs as { id: unknown; type: unknown; data: unknown; raw: unknown };
   const index = indexOf(props);
@@ -185,6 +187,7 @@ export function CardView(props: NodeViewProps) {
     );
   }
   const label = def?.label ?? (typeof type === "string" ? type : t("editor.block.unknown"));
+  const uploading = landing && typeof id === "string" ? landing.uploadIn(id) : null;
   const expandable = def !== undefined && typeof id === "string" && hasForm(def);
   return (
     <NodeViewWrapper as="section" aria-label={label} className={styles.cardWrap}>
@@ -195,7 +198,7 @@ export function CardView(props: NodeViewProps) {
         schema={def?.schema as Schema | undefined}
         data={data}
         icon={blockIcon(def?.icon)}
-        summary={def ? summaryOf(def, data) : ""}
+        summary={uploading !== null ? <LandingLine id={uploading} /> : def ? summaryOf(def, data) : ""}
         open={expandable ? ctx.open.has(id as string) : undefined}
         onToggle={() => ctx.toggle(id as string)}
         errors={ctx.errors}

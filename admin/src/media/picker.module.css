@@ -111,3 +111,27 @@
   max-width: 460px;
   margin: 0;
 }
+
+@media (max-width: 720px) {
+  .pickerTabs {
+    padding: var(--openholm-space-16);
+  }
+
+  .pickerTools {
+    flex-wrap: wrap;
+  }
+
+  .pickerGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--openholm-space-8);
+  }
+
+  .pickerFoot {
+    flex-wrap: wrap;
+    padding: var(--openholm-space-12) var(--openholm-space-16) max(var(--openholm-space-12), env(safe-area-inset-bottom));
+  }
+
+  .pickerFoot > button {
+    flex: 1;
+  }
+}

@@ -20,6 +20,7 @@ import { altSignature } from "../media/altSignature";
 import { refreshLibrary } from "../media/libraryApi";
 import { useMediaDrawer } from "../media/MediaDrawer";
 import { MediaScopeContext } from "../media/scope";
+import { PhotoLandingContext, usePhotoLanding } from "../media/landing";
 import { useVocabularyTree, vocabOf } from "../taxonomy/api";
 import { TermParentPanel } from "../taxonomy/TermParentPanel";
 import { Button, IconButton, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
@@ -878,6 +879,23 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         onShare={canEdit ? () => setSharing(true) : undefined}
       />
     );
+  // Photos uploaded on a phone land in their field also after its screen was left.
+  const landing = usePhotoLanding({
+    site: site.id,
+    locale: mediaLocale,
+    blockAt: (index) => blockId(draftRef.current.blocks[index]),
+    read: (block) => {
+      if (block === null) return draftRef.current.fields;
+      const found = draftRef.current.blocks.find((b) => blockId(b) === block);
+      return isObject(found) ? found["data"] : undefined;
+    },
+    write: (block, next) => {
+      if (readOnly) return false;
+      if (block !== null) return canvas.current?.setData(block, next) ?? false;
+      setFields(next);
+      return true;
+    },
+  });
   const publishProps: EditorHeaderProps["publish"] =
     isNew || !perms.publish || outOfScope
       ? undefined
@@ -907,6 +925,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
 
   return (
     <MediaScopeContext value={mediaScope}>
+    <PhotoLandingContext value={phone ? landing : null}>
     <div ref={root} className={styles.page}>
       {phone ? (
         <PhoneHeader
@@ -933,7 +952,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           }}
           seo={doc.seo !== null}
           publish={publishProps}
-          onProblems={base.issues.length > 0 ? openChecklist : undefined}
+          onHold={landing.busy ? () => void toast.push({ message: t("media.landing.wait"), tone: "info" }) : base.issues.length > 0 ? openChecklist : undefined}
           save={saveProps}
           actions={actions}
         />
@@ -1031,6 +1050,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       )}
       {guard.dialog}
     </div>
+    </PhotoLandingContext>
     </MediaScopeContext>
   );
 }

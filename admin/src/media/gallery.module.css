@@ -108,3 +108,10 @@
   padding: 0;
   list-style: none;
 }
+
+/* The buttons of the chosen image on a phone. */
+.galleryTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+}

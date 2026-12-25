@@ -127,6 +127,16 @@ describe("repeater on a phone", () => {
     expect(onChange).toHaveBeenCalledWith(["Coffee"]);
   });
 
+  it.each([true, false])("deleting one of several items with the same key leaves the others (phone: %s)", async (phone) => {
+    setPhone(phone);
+    const onChange = vi.fn();
+    // A list of plain texts has no keys of its own (forms/fields.tsx).
+    render(<Repeater items={["Tea", "Coffee", "Milk"]} getKey={() => -1} getLabel={(v) => v} renderItem={(v) => <span>{v}</span>} onChange={onChange} onAdd={() => {}} addLabel="Add" />);
+    await userEvent.click(screen.getByRole("button", { name: "Delete Coffee" }));
+    if (phone) await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(onChange).toHaveBeenCalledWith(["Tea", "Milk"]);
+  });
+
   it("above 720 px an item is deleted at once", async () => {
     setPhone(false);
     const onChange = vi.fn();

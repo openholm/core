@@ -37,10 +37,13 @@ export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onA
   latest.current = items;
   const full = max !== undefined && items.length >= max;
 
-  async function remove(key: string | number, name: string) {
+  async function remove(item: T, index: number, name: string) {
     if (phone && !(await confirm({ title: t("ui.repeater.confirmTitle", { item: name }), message: null, confirmLabel: t("ui.repeater.confirmDelete"), destructive: true }))) return;
-    // The list may have changed while the question was open.
-    onChange(latest.current.filter((it) => getKey(it) !== key));
+    // The list may have changed while the question was open: the item itself, else the one that took over its key.
+    const now = latest.current;
+    const same = now.filter((it) => getKey(it) === getKey(item));
+    const at = now[index] === item ? index : now.includes(item) ? now.indexOf(item) : same.length === 1 ? now.indexOf(same[0]!) : -1;
+    if (at >= 0) onChange(now.filter((_, n) => n !== at));
   }
 
   return (
@@ -69,7 +72,7 @@ export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onA
                   <IconButton
                     label={t("ui.repeater.delete", { item: name })}
                     icon={<Trash2 size={16} />}
-                    onClick={() => void remove(getKey(item), name)}
+                    onClick={() => void remove(item, i, name)}
                   />
                 </div>
               </li>

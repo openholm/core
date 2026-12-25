@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { GripVertical, Plus } from "lucide-react";
@@ -52,6 +53,8 @@ export interface CanvasHandle {
   labelOf: (id: string) => string | null;
   // Files from the media drawer as image blocks after the caret's block (several: "Make them one gallery?").
   insertMedia: (files: DraggedMedia[]) => void;
+  // Replaces the data of a card as one undo step, the selection kept; false when the card is gone.
+  setData: (id: string, data: unknown) => boolean;
   // Takes back the last change of the text.
   undo: () => void;
 }
@@ -337,6 +340,14 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         return editor && at >= 0 ? labelOfNode(editor.state.doc.child(at), defs, lockedTypes) : null;
       },
       insertMedia: (files) => insertRef.current(files),
+      setData(id, data) {
+        const at = editor && !readOnly ? indexOfId(editor.state.doc, id) : -1;
+        if (!editor || at < 0 || editor.state.doc.child(at).type.name !== "openholmBlock") return false;
+        // Closed on both sides: neither the typing before it nor the one after joins this step.
+        editor.view.dispatch(closeHistory(editor.state.tr.setNodeAttribute(posOf(editor.state.doc, at), "data", data)));
+        editor.view.dispatch(closeHistory(editor.state.tr));
+        return true;
+      },
       undo: () => void editor?.chain().focus().undo().run(),
     }),
     [editor, readOnly, defs, lockedTypes, phone],

@@ -370,7 +370,8 @@ function Frame({ me }: { me: Me }) {
         <Palette onClose={closePalette} me={me} site={site} manifest={manifest.data} lang={lang} locales={locales ?? [defaultLocale]} setLang={setLang} />
       )}
       {/* Uploads go on while the screens change. */}
-      <UploadQueue />
+      {/* In a document on a phone the field and its card show the progress; the dock would cover the text. */}
+      {barsShown && <UploadQueue />}
     </div>
   );
 }

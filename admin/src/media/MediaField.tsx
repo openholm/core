@@ -1,6 +1,6 @@
 import { ImageOff, TriangleAlert } from "lucide-react";
 import type { DragEvent, ReactNode } from "react";
-import { useContext, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "../api/errors";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
@@ -12,6 +12,7 @@ import { carriesFiles, carriesMedia, defaultAlt, readMediaDrag } from "./drag";
 import fieldCss from "./field.module.css";
 import uploadCss from "./upload.module.css";
 import { Thumb } from "./MediaTile";
+import { PhotoLandingContext } from "./landing";
 import { useOpenInLibrary } from "./openInLibrary";
 import { Picker } from "./Picker";
 import { Refusals } from "./Refusal";
@@ -92,6 +93,7 @@ export function MediaField(p: MediaFieldProps) {
         invalid={Boolean(p.error || idError)}
         pointer={`${p.pointer}/id`}
         pending={value ? null : pending}
+        landing={p.pointer}
         onPick={set}
         onRemove={() => p.onChange(undefined)}
         onEditAlt={() => altRef.current?.focus()}
@@ -149,6 +151,8 @@ function DarkSlot({ scope, value, types, readOnly, pointer, onChange, label }: {
       invalid={false}
       pointer={`${pointer}/id`}
       pending={null}
+      landing={pointer}
+      plain
       onPick={(it) => onChange({ ...value, dark: { id: it.pid } })}
       onRemove={() => {
         const { dark: _dark, ...rest } = value;
@@ -180,6 +184,9 @@ interface SlotProps {
   pointer: string;
   // An upload a drop into the canvas started for this block.
   pending: { id: number; onRemove: () => void } | null;
+  // Where an upload from a phone lands (landing.ts), and whether it brings no alt text (the dark slot).
+  landing: string;
+  plain?: boolean;
   onPick: (it: Chosen) => void;
   onRemove: () => void;
   onEditAlt?: () => void;
@@ -187,7 +194,10 @@ interface SlotProps {
 
 // One file place: the card in its states, a drop target (files from the computer, files from the media drawer)
 // and the picker behind "choose".
-function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid, pointer, pending, onPick, onRemove, onEditAlt }: SlotProps) {
+function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid, pointer, pending, landing, plain, onPick, onRemove, onEditAlt }: SlotProps) {
+  const land = useContext(PhotoLandingContext);
+  // The upload this field started on a phone; after its screen was left and opened again, the one for this place.
+  const [started, setStarted] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
   const [over, setOver] = useState(false);
   const [refused, setRefused] = useState<Refusal[]>([]);
@@ -200,6 +210,18 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
   const openInLibrary = useOpenInLibrary(scope?.site ?? 0, pid ?? "");
   const uploadId = ownUpload ?? pending?.id ?? null;
   const upload = uploadId === null ? undefined : uploads.list.find((u) => u.id === uploadId);
+  const landId = land ? (started ?? land.uploadAt(landing)) : null;
+  const landed = landId === null ? undefined : uploads.list.find((u) => u.id === landId);
+  const onItsWay = landed && landed.state !== "done" ? landed : undefined;
+  // The list around the field may have moved it: the upload follows while the field is here.
+  useEffect(() => {
+    if (land && landId !== null) land.move(landId, landing);
+  });
+  const release = useRef<() => void>(() => {});
+  release.current = () => {
+    if (land && landId !== null) land.release(landId);
+  };
+  useEffect(() => () => release.current(), []);
 
   const accepts = (dt: DataTransfer) => !readOnly && scope !== null && (carriesMedia(dt) || carriesFiles(dt));
   function onDragOver(e: DragEvent) {
@@ -244,6 +266,16 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
       multiple={false}
       types={types}
       onClose={() => setPicking(false)}
+      onFile={
+        land
+          ? (file) => {
+              setPicking(false);
+              // A second choice takes the place of the first.
+              if (landId !== null) uploads.dismiss(landId);
+              setStarted(land.start(landing, file, { plain }));
+            }
+          : undefined
+      }
       onPick={(items) => {
         setPicking(false);
         const it = items[0];
@@ -252,6 +284,18 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
     />
   );
   const refusal = <Refusals list={refused} onClose={() => setRefused([])} />;
+
+  const progress = onItsWay && (
+    <UploadCard
+      u={onItsWay}
+      fromCanvas={false}
+      dropProps={{}}
+      onRemove={() => {
+        uploads.dismiss(onItsWay.id);
+        setStarted(null);
+      }}
+    />
+  );
 
   if (!pid && upload && upload.state !== "done") {
     const drop = () => {
@@ -264,6 +308,7 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
   }
 
   if (!pid) {
+    if (progress) return progress;
     return (
       <>
         <button
@@ -275,7 +320,7 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
           onClick={() => setPicking(true)}
           {...dropProps}
         >
-          {readOnly ? t("media.field.readOnly") : t("media.field.empty")}
+          {readOnly ? t("media.field.readOnly") : land ? t(types.some(isPicture) ? "media.picker.titleOne" : "media.picker.titleFile") : t("media.field.empty")}
         </button>
         {refusal}
         {picker}
@@ -322,6 +367,7 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
   );
   return (
     <>
+      {progress}
       <div
         className={`${fieldCss.card} ${altMissing || gone ? fieldCss.cardWarn : ""} ${readOnly ? fieldCss.cardDisabled : ""} ${invalid ? fieldCss.cardInvalid : ""}`}
         data-pointer={pointer}
@@ -341,6 +387,11 @@ function Slot({ scope, label, pid, item, missing, types, readOnly, alt, invalid,
         )}
         {menu}
       </div>
+      {land && !readOnly && (
+        <Button size="lg" onClick={() => setPicking(true)}>
+          {t("media.field.replace")}
+        </Button>
+      )}
       {refusal}
       {picker}
     </>
@@ -351,7 +402,7 @@ const pctOf = (u: Upload) => (u.total > 0 ? Math.min(100, Math.round((u.loaded /
 
 // A slot while its file uploads ("38% · you can keep editing"; a canvas drop: "72% · 1.4 of 1.9 MB"),
 // failed (Retry, Remove) or found in the library already (Use existing, Upload copy).
-function UploadCard({ u, fromCanvas, dropProps, onRemove }: { u: Upload; fromCanvas: boolean; dropProps: object; onRemove: () => void }) {
+export function UploadCard({ u, fromCanvas, dropProps, onRemove }: { u: Upload; fromCanvas: boolean; dropProps: object; onRemove: () => void }) {
   const q = useUpload();
   let status: ReactNode;
   let actions: ReactNode = null;
@@ -417,4 +468,11 @@ export function MediaLine({ pid, alt }: { pid: string; alt: string }) {
   const name = item.data?.trashed ? t("media.field.deleted") : (item.data?.name ?? "");
   const mark = t("media.line.alt", { mark: alt.trim() === "" ? "—" : "✓" });
   return <>{name ? `${name} · ${mark}` : mark}</>;
+}
+
+// The progress of a photo from the phone, in the closed card of its block: "Uploading 38%".
+export function LandingLine({ id }: { id: number }) {
+  const u = useUpload().list.find((x) => x.id === id);
+  if (!u || u.state === "done") return null;
+  return <>{u.state === "failed" ? t("media.landing.failed") : t("media.landing.progress", { pct: pctOf(u) })}</>;
 }

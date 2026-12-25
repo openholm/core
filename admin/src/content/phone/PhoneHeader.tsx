@@ -35,14 +35,14 @@ export interface PhoneHeaderProps {
   // The page details have an SEO section.
   seo: boolean;
   publish?: PublishMenuProps;
-  // Known problems hold publishing back: this shows them instead.
-  onProblems?: () => void;
+  // Something holds publishing back (known problems, a photo still uploading): this tells it instead.
+  onHold?: () => void;
   save?: { loading: boolean; onSave: () => void };
   actions: PageActions;
 }
 
 // The document's header on a phone: back, the save state, Publish; everything else is in ⋯.
-export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDetails, seo, publish, onProblems, save, actions }: PhoneHeaderProps) {
+export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDetails, seo, publish, onHold, save, actions }: PhoneHeaderProps) {
   const [inner, setInner] = useState(false);
   const noting = publish?.noting ?? inner;
   const setNoting = (open: boolean) => {
@@ -52,7 +52,7 @@ export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDet
 
   const menu: MenuItem[] = [];
   const add = (id: string, label: string, onSelect: (() => void) | undefined, danger = false) => onSelect && menu.push({ id, label, onSelect, danger });
-  const pub = publish ? publishItems(onProblems ? { ...publish, onPublish: onProblems } : publish, onProblems ?? (() => setNoting(true))) : [];
+  const pub = publish ? publishItems(onHold ? { ...publish, onPublish: onHold } : publish, onHold ?? (() => setNoting(true))) : [];
   const fromPublish = (...ids: string[]) => menu.push(...ids.flatMap((id) => pub.filter((i) => i.id === id)));
   add("preview", t("preview.mode.preview"), onPreview);
   add("details", t(seo ? "editor.detailsSeo" : "doc.panel"), onDetails);
@@ -77,7 +77,7 @@ export function PhoneHeader({ back, indicator, undo, languages, onPreview, onDet
             onClick={publish.onSchedule}
           />
         ) : (
-          <Button variant="primary" loading={publish.loading} disabled={publish.disabled} onClick={onProblems ?? (() => publish.onPublish(undefined))}>
+          <Button variant="primary" loading={publish.loading} disabled={publish.disabled} onClick={onHold ?? (() => publish.onPublish(undefined))}>
             {t("editor.publish")}
           </Button>
         ))}
