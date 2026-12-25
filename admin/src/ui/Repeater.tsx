@@ -1,8 +1,11 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useRef } from "react";
 import { t } from "../i18n/t";
 import { Button, IconButton } from "./Button";
+import { useConfirm } from "./ConfirmDialog";
 import styles from "./Repeater.module.css";
+import { usePhone } from "./usePhone";
 
 export interface RepeaterProps<T> {
   items: T[];
@@ -25,9 +28,21 @@ function move<T>(items: T[], from: number, to: number): T[] {
   return next;
 }
 
-// Controlled list of rows; reordering is by buttons, so it needs no pointer drag.
+// Controlled list of rows; reordering is by buttons, so it needs no pointer drag. On a phone
+// deleting an item asks first: a thumb slips.
 export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onAdd, addLabel, max, empty }: RepeaterProps<T>) {
+  const phone = usePhone();
+  const { confirm, dialog } = useConfirm();
+  const latest = useRef(items);
+  latest.current = items;
   const full = max !== undefined && items.length >= max;
+
+  async function remove(key: string | number, name: string) {
+    if (phone && !(await confirm({ title: t("ui.repeater.confirmTitle", { item: name }), message: null, confirmLabel: t("ui.repeater.confirmDelete"), destructive: true }))) return;
+    // The list may have changed while the question was open.
+    onChange(latest.current.filter((it) => getKey(it) !== key));
+  }
+
   return (
     <div className={styles.repeater}>
       {items.length === 0 && empty}
@@ -54,7 +69,7 @@ export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onA
                   <IconButton
                     label={t("ui.repeater.delete", { item: name })}
                     icon={<Trash2 size={16} />}
-                    onClick={() => onChange(items.filter((_, n) => n !== i))}
+                    onClick={() => void remove(getKey(item), name)}
                   />
                 </div>
               </li>
@@ -68,6 +83,7 @@ export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onA
         </Button>
         {full && <span className={styles.note}>{t("ui.repeater.max", { max: max })}</span>}
       </div>
+      {dialog}
     </div>
   );
 }

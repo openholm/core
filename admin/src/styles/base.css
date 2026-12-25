@@ -59,3 +59,26 @@ main {
     scroll-behavior: auto !important;
   }
 }
+
+/* Phone mode (ui/usePhone.ts): controls for a thumb, and 16 px text in inputs, or iOS zooms the page on focus. */
+@media (max-width: 720px) {
+  :root {
+    --openholm-size-control-sm: 44px;
+    --openholm-size-control-md: 44px;
+    --openholm-size-control-lg: 44px;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
+  main {
+    padding: var(--openholm-space-16);
+  }
+}

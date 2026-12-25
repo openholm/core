@@ -1,0 +1,46 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--openholm-z-modal) - 1);
+  display: flex;
+  align-items: flex-end;
+  background: var(--openholm-color-scrim);
+}
+
+.aboveModal {
+  z-index: calc(var(--openholm-z-modal) + 1);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--openholm-space-8) max(var(--openholm-space-8), env(safe-area-inset-bottom));
+  border-radius: var(--openholm-radius-dialog) var(--openholm-radius-dialog) 0 0;
+  background: var(--openholm-color-raised);
+  box-shadow: var(--openholm-shadow-2);
+  animation: up var(--openholm-dur-dialog-in) var(--openholm-ease-out);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.grip {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--openholm-space-8) auto;
+  border-radius: 2px;
+  background: var(--openholm-color-line-ctl);
+}
+
+@keyframes up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}

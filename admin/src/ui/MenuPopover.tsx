@@ -2,6 +2,8 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import styles from "./Menu.module.css";
+import { Sheet } from "./Sheet";
+import { usePhone } from "./usePhone";
 
 // Space kept between the popover and the viewport edge, and between popover and its anchor.
 const EDGE = 8;
@@ -33,14 +35,17 @@ export interface MenuPopoverProps {
   inside?: () => Element | null;
   // Element the popover joins when it is inside a dialog (a modal hides its siblings from assistive tech).
   host?: HTMLElement | null;
+  // Drawn above the items, on a phone only.
+  header?: ReactNode;
   // returnFocus: Escape, Tab or a picked item (the caller refocuses); false for an outside click.
   onClose: (returnFocus: boolean) => void;
 }
 
 // The open popover of a menu: placed under (or, when cramped, above) its anchor, kept inside the viewport, arrows +
 // Home/End move, Escape and Tab close. It lives in a portal on body, or in the enclosing dialog, so a card with
-// overflow: hidden never clips it.
-export function MenuPopover({ id, label, items, anchor, align = "end", startAt = 0, inside, host, onClose }: MenuPopoverProps) {
+// overflow: hidden never clips it. On a phone the same menu is a sheet from the bottom.
+export function MenuPopover({ id, label, items, anchor, align = "end", startAt = 0, inside, host, header, onClose }: MenuPopoverProps) {
+  const phone = usePhone();
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const anchorRef = useRef(anchor);
@@ -54,6 +59,7 @@ export function MenuPopover({ id, label, items, anchor, align = "end", startAt =
 
   // Follow the anchor on scroll and resize.
   useLayoutEffect(() => {
+    if (phone) return;
     function place() {
       const menu = menuRef.current;
       const a = anchorRef.current();
@@ -78,11 +84,17 @@ export function MenuPopover({ id, label, items, anchor, align = "end", startAt =
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [align, items.length, anchor]);
+  }, [align, items.length, anchor, phone]);
 
   useEffect(() => {
     const target = startAt < 0 ? enabled[enabled.length - 1] : enabled[0];
     if (target !== undefined) itemRefs.current[target]?.focus();
+    // Focus moves in once, when the popover opens.
+  }, []);
+
+  useEffect(() => {
+    // A sheet closes from its own scrim.
+    if (phone) return;
     function onPointerDown(e: MouseEvent) {
       const node = e.target as Node;
       if (menuRef.current?.contains(node) || insideRef.current?.()?.contains(node)) return;
@@ -90,8 +102,7 @@ export function MenuPopover({ id, label, items, anchor, align = "end", startAt =
     }
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-    // Focus moves in once, when the popover opens.
-  }, []);
+  }, [phone]);
 
   function onKeyDown(e: KeyboardEvent) {
     const current = itemRefs.current.findIndex((el) => el === document.activeElement);
@@ -132,15 +143,15 @@ export function MenuPopover({ id, label, items, anchor, align = "end", startAt =
     item.onSelect();
   }
 
-  return createPortal(
+  const menu = (
     <div
       ref={menuRef}
       id={id}
       role="menu"
       aria-label={label}
-      className={`${styles.menu} ${host ? styles.aboveModal : ""}`}
+      className={phone ? styles.sheetMenu : `${styles.menu} ${host ? styles.aboveModal : ""}`}
       // Inline so the popover never lands in flow, even before the stylesheet applies.
-      style={{ position: "fixed", top: 0, left: 0 }}
+      style={phone ? undefined : { position: "fixed", top: 0, left: 0 }}
       onKeyDown={onKeyDown}
     >
       {items.map((item, i) => (
@@ -163,7 +174,16 @@ export function MenuPopover({ id, label, items, anchor, align = "end", startAt =
           </button>
         </Fragment>
       ))}
-    </div>,
-    host ?? document.body,
+    </div>
   );
+
+  if (phone) {
+    return (
+      <Sheet label={label} role="menu" host={host} onClose={() => onClose(true)}>
+        {header}
+        {menu}
+      </Sheet>
+    );
+  }
+  return createPortal(menu, host ?? document.body);
 }

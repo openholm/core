@@ -20,13 +20,15 @@ export interface MenuProps {
   // Controlled open state (a menu another control opens); uncontrolled when undefined.
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Drawn above the items, on a phone only (there the menu is a sheet).
+  header?: ReactNode;
   // More props of the trigger button, e.g. a drag handle's.
   triggerProps?: Omit<ComponentProps<"button">, "type" | "onClick" | "onKeyDown" | "aria-label" | "aria-haspopup" | "aria-expanded" | "aria-controls">;
 }
 
 // Menu button: Enter/Space/ArrowDown open it, arrows + Home/End move, Escape closes and returns focus to the trigger.
 // The popover (MenuPopover) lives in a portal on body, or in the enclosing dialog (fixed position).
-export function Menu({ label, items, trigger, align = "end", menuLabel, open: shown, onOpenChange, triggerProps }: MenuProps) {
+export function Menu({ label, items, trigger, align = "end", menuLabel, open: shown, onOpenChange, header, triggerProps }: MenuProps) {
   const [inner, setInner] = useState(false);
   const open = shown ?? inner;
   const setOpen = (next: boolean) => {
@@ -86,6 +88,7 @@ export function Menu({ label, items, trigger, align = "end", menuLabel, open: sh
           startAt={startAt.current}
           inside={inside}
           host={dialogHost}
+          header={header}
           onClose={close}
         />
       )}

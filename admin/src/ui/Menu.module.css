@@ -115,3 +115,17 @@
   color: var(--openholm-color-text-3);
   font-size: var(--openholm-type-meta-size);
 }
+
+/* The same menu inside a sheet (a phone): it fills the sheet, with rows for a thumb. */
+.sheetMenu {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetMenu .item {
+  min-height: 48px;
+  padding: 0 var(--openholm-space-12);
+  gap: var(--openholm-space-12);
+  font-size: var(--openholm-font-size-16);
+  white-space: normal;
+}

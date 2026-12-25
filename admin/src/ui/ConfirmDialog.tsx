@@ -28,6 +28,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, cancelLabel,
     <Modal
       open={open}
       title={title}
+      phone="dialog"
       onClose={() => onResolve(false)}
       initialFocus={destructive || safeFocus ? cancel : confirm}
       footer={

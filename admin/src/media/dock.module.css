@@ -42,3 +42,15 @@
   color: var(--openholm-color-text-3);
   font-size: var(--openholm-font-size-12);
 }
+
+/* Above the bottom bar and the keyboard. */
+@media (max-width: 720px) {
+  .queue {
+    right: 12px;
+    width: auto;
+    left: 12px;
+    max-width: none;
+    bottom: calc(max(var(--openholm-bottom-bar, 0px), var(--openholm-keyboard, 0px)) + 12px);
+    max-height: 40dvh;
+  }
+}

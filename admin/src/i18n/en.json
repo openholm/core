@@ -157,6 +157,8 @@
   "ui.repeater.moveUp": "Move {item} up",
   "ui.repeater.moveDown": "Move {item} down",
   "ui.repeater.delete": "Delete {item}",
+  "ui.repeater.confirmTitle": "Delete {item}?",
+  "ui.repeater.confirmDelete": "Delete",
   "ui.repeater.max": "This block holds up to {max}.",
   "ui.toast.region": "Notifications",
   "ui.status.draft": "Draft",

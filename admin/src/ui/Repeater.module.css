@@ -45,3 +45,15 @@
   font-size: var(--openholm-type-meta-size);
   line-height: var(--openholm-type-meta-lh);
 }
+
+/* The item takes the whole width; its buttons go under it. */
+@media (max-width: 720px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions {
+    justify-content: flex-end;
+  }
+}

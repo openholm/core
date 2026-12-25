@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { t } from "../i18n/t";
 import { IconButton } from "./Button";
 import styles from "./Modal.module.css";
+import { useCloseWatcher } from "./useCloseWatcher";
+import { usePhone } from "./usePhone";
 
 export interface ModalProps {
   open: boolean;
@@ -20,6 +22,8 @@ export interface ModalProps {
   size?: "default" | "wide";
   // True: the body has no padding, for content that lays out its own panes.
   flush?: boolean;
+  // How it looks on a phone: "screen" (the default) fills the screen, "dialog" stays a small centred dialog.
+  phone?: "dialog" | "screen";
 }
 
 const FOCUSABLE =
@@ -53,8 +57,10 @@ export function Modal({ open, ...rest }: ModalProps) {
   return createPortal(<ModalContent {...rest} />, document.body);
 }
 
-function ModalContent({ title, onClose, children, footer, initialFocus, dismissible = true, size = "default", flush = false }: Omit<ModalProps, "open">) {
+function ModalContent({ title, onClose, children, footer, initialFocus, dismissible = true, size = "default", flush = false, phone: form = "screen" }: Omit<ModalProps, "open">) {
   const titleId = useId();
+  const phone = usePhone();
+  useCloseWatcher(phone && dismissible, onClose);
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   // Held in a ref so the mount effect never re-runs when the parent re-renders.
@@ -107,6 +113,7 @@ function ModalContent({ title, onClose, children, footer, initialFocus, dismissi
   return (
     <div
       className={styles.scrim}
+      data-phone={phone ? form : undefined}
       onMouseDown={(e) => {
         if (dismissible && e.target === e.currentTarget) onClose();
       }}
@@ -117,6 +124,7 @@ function ModalContent({ title, onClose, children, footer, initialFocus, dismissi
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-phone={phone ? form : undefined}
         className={`${styles.dialog} ${size === "wide" ? styles.wide : ""}`}
         onKeyDown={onKeyDown}
       >

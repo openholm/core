@@ -82,3 +82,42 @@
     transform: translateY(var(--openholm-space-8));
   }
 }
+
+/* A phone: a form dialog is a screen of its own, with its buttons above the keyboard; a confirm stays a dialog. */
+@media (max-width: 720px) {
+  .scrim[data-phone="screen"] {
+    align-items: stretch;
+    padding: 0 0 var(--openholm-keyboard, 0px);
+    background: var(--openholm-color-raised);
+  }
+
+  .dialog[data-phone="screen"] {
+    max-width: none;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .dialog[data-phone="screen"] .header {
+    padding: var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-8) var(--openholm-space-16);
+    border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
+
+  .dialog[data-phone="screen"] .body {
+    flex: 1;
+    min-height: 0;
+    padding: var(--openholm-space-16);
+  }
+
+  .dialog[data-phone="screen"] .flush {
+    padding: 0;
+  }
+
+  .dialog[data-phone="screen"] .footer {
+    flex-wrap: wrap;
+    padding: var(--openholm-space-12) var(--openholm-space-16) max(var(--openholm-space-12), env(safe-area-inset-bottom));
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
+}

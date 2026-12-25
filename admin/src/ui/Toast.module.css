@@ -71,3 +71,13 @@
     transform: rotate(360deg);
   }
 }
+
+/* Above the bottom bar and the keyboard. */
+@media (max-width: 720px) {
+  .region {
+    right: 12px;
+    left: 12px;
+    max-width: none;
+    bottom: calc(max(var(--openholm-bottom-bar, 0px), var(--openholm-keyboard, 0px)) + 12px);
+  }
+}
