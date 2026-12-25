@@ -5,6 +5,7 @@ import { Reset } from "../auth/Reset";
 import { SignIn } from "../auth/SignIn";
 import { EntryEditor } from "../content/EntryEditor";
 import { EntryList } from "../content/EntryList";
+import { ExtensionScreen } from "../ext/ExtensionScreen";
 import { SideBySide } from "../content/translate/SideBySide";
 import { FormEditor } from "../forms-builder/FormEditor";
 import { FormsList } from "../forms-builder/FormsList";
@@ -85,6 +86,7 @@ export function App() {
         <Route path="settings/jobs" element={<Gated item="jobs"><Jobs /></Gated>} />
         <Route path="settings/tokens" element={<Gated item="tokens"><Tokens /></Gated>} />
         <Route path="account" element={<Account />} />
+        <Route path="x/:module/*" element={<ExtensionScreen />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

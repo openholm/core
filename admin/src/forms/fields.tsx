@@ -9,6 +9,7 @@ import { MediaField } from "../media/MediaField";
 import { MediaGallery } from "../media/MediaGallery";
 import { ColorField } from "./ColorField";
 import { DateTimeField } from "./DateTimeField";
+import { ExtensionField } from "../ext/ExtensionField";
 import { FormField } from "./FormField";
 import { ImageFileField } from "./ImageFileField";
 import { RefField } from "./RefField";
@@ -68,7 +69,14 @@ export type Kind =
   | "number"
   | "switch"
   | "form"
+  | "extension"
   | "unsupported";
+
+// A module widget names its module: "organization.hours"; the core's own names have no dot.
+export function isModuleWidget(schema: Schema): boolean {
+  const w = schema["x-openholm-widget"];
+  return typeof w === "string" && w.includes(".");
+}
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -93,6 +101,8 @@ function isSpansShape(items: Schema): boolean {
 export function kindOf(ctx: Pick<Ctx, "root">, schema: Schema): Kind {
   const type = schema["type"];
   if (typeof type !== "string") return "unsupported";
+  // "x-openholm-widget": "<module>.<name>": a widget of the module's admin extension, for a value of any type.
+  if (isModuleWidget(schema)) return "extension";
   if (Array.isArray(schema["enum"]) && !(type === "string" && schema["enum"].every((v) => typeof v === "string"))) return "unsupported";
   switch (type) {
     case "object":
@@ -214,6 +224,9 @@ export function shownPointers(root: Schema, value: unknown, errors: FieldErrors,
       // The field shows the first error of its items (an image's data) under it.
       const under = Object.keys(errors).find((k) => k.startsWith(`${p}/`));
       if (!(p in errors) && under !== undefined) out.push(under);
+    } else if (kind === "extension") {
+      // A module widget gets every error under its field and shows them its own way.
+      out.push(...Object.keys(errors).filter((k) => k.startsWith(`${p}/`)));
     } else if (kind === "spans") {
       const prefix = `${p}/`;
       const under = Object.keys(errors).find((k) => k.startsWith(prefix));
@@ -529,6 +542,31 @@ export function Node(p: NodeProps) {
     }
     case "form":
       return <FormField label={label} hint={hint} error={error} required={required} value={value} onChange={onChange} pointer={pointer} />;
+    case "extension": {
+      // The same schema without the module widget: the core's control for its type, when the widget is not there.
+      const { ["x-openholm-widget"]: widget, ...plain } = schema;
+      return (
+        <ExtensionField
+          widget={widget as string}
+          schema={schema}
+          value={value}
+          onChange={onChange}
+          pointer={pointer}
+          errors={ctx.errors}
+          readOnly={ctx.readOnly ?? false}
+          label={label}
+          hint={hint}
+          error={error}
+          required={required}
+          frame={(control) => (
+            <Part label={label} hint={hint} error={error} required={required}>
+              {control}
+            </Part>
+          )}
+          generic={() => <Node {...p} schema={plain} />}
+        />
+      );
+    }
     case "switch":
       return (
         <Part hint={hint} error={error}>

@@ -2148,5 +2148,9 @@
   "views.actionsFor": "Actions for {name}",
   "views.rename": "Rename…",
   "views.delete": "Delete",
-  "nav.group.savedViews": "Saved views · {plural}"
+  "nav.group.savedViews": "Saved views · {plural}",
+  "ext.failed": "This part of the admin failed",
+  "ext.failedBody": "The {module} module's screen did not load or stopped working.",
+  "ext.reload": "Reload",
+  "ext.widgetMissing": "Widget {widget} is not available"
 }
