@@ -1,7 +1,7 @@
 // The Vite config of a module's admin extension (docs/admin-extensions.md):
 //
-//   // <module>/admin/vite.config.ts
-//   import { openholmExtension } from "@openholm/admin-sdk/preset";
+//   // <module>/admin/vite.config.ts, in a checkout beside the core's (modules/seo/admin → ../../../core)
+//   import { openholmExtension } from "../../../core/admin/sdk/preset.js";
 //   export default openholmExtension({ entry: "src/index.tsx" });
 //
 // A build writes dist/ with .vite/manifest.json and hashed files under dist/assets/; the shared libraries
@@ -22,17 +22,21 @@ export const sharedNames = Object.keys(JSON.parse(fs.readFileSync(path.join(sdkD
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
-// Packages a module's code and its tests take from the core checkout: the shared ones and the test libraries.
-const fromCore = ["react", "react-dom", "react-router", "@tanstack/react-query", "@testing-library/react", "@testing-library/user-event"];
+// Packages a module takes from the core checkout, at the admin's own versions: the icons (bundled into the module's
+// build), and under Vitest the shared libraries and the test libraries too. A module has no npm packages of its own
+// that import React: Vitest would load their CommonJS build with Node's require, which reaches another React.
+const bundledFromCore = ["lucide-react"];
+const testedFromCore = ["react", "react-dom", "react-router", "@tanstack/react-query", "@testing-library/react", "@testing-library/user-event", "vitest"];
+
+function fromCore(names) {
+  return names.map((name) => ({ find: new RegExp(`^${escape(name)}(/.*)?$`), replacement: `${path.join(nodeModules, name)}$1` }));
+}
 
 function testAliases() {
   return [
     { find: /^@openholm\/admin-sdk$/, replacement: path.join(adminDir, "src/sdk/index.ts") },
     { find: /^@openholm\/admin-sdk\/test$/, replacement: path.join(adminDir, "src/sdk/test.tsx") },
-    ...fromCore.map((name) => ({
-      find: new RegExp(`^${escape(name)}(/.*)?$`),
-      replacement: `${path.join(nodeModules, name)}$1`,
-    })),
+    ...fromCore([...bundledFromCore, ...testedFromCore]),
   ];
 }
 
@@ -40,7 +44,9 @@ export function openholmExtension({ entry = "src/index.tsx" } = {}) {
   const testing = Boolean(process.env.VITEST);
   return {
     base: "./",
-    resolve: testing ? { alias: testAliases() } : {},
+    resolve: { alias: testing ? testAliases() : fromCore(bundledFromCore) },
+    // The SDK's source and the test setup live in the core checkout, beside the module.
+    server: { fs: { allow: [adminDir, process.cwd()] } },
     // Automatic JSX: the bundle imports react/jsx-runtime, which the import map shares.
     oxc: { jsx: { runtime: "automatic", importSource: "react" } },
     build: {
@@ -54,6 +60,10 @@ export function openholmExtension({ entry = "src/index.tsx" } = {}) {
         input: entry,
         external: (id) => sharedNames.includes(id),
         preserveEntrySignatures: "exports-only",
+        // lucide-react marks its files "use client", which means nothing in a browser bundle.
+        onwarn(warning, warn) {
+          if (warning.code !== "MODULE_LEVEL_DIRECTIVE") warn(warning);
+        },
         output: {
           entryFileNames: "assets/[name]-[hash].js",
           chunkFileNames: "assets/[name]-[hash].js",
