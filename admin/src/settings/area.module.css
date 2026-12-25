@@ -355,6 +355,27 @@
   padding-left: var(--openholm-space-16);
 }
 
+/* The pages behind a "Goes out" line. */
+.impactPages {
+  margin: var(--openholm-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.impactMore {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--openholm-color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.impactNote {
+  color: var(--openholm-color-text-3);
+}
+
 /* Theme texts: search and filter above one card per key; rows as the per-language fields of the settings forms. */
 .textsTools {
   display: flex;

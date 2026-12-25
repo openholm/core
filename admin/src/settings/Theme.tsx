@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { api } from "../api/client";
 import { ApiError, unwrap } from "../api/errors";
@@ -7,6 +8,7 @@ import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
 import { Button, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
 import styles from "./area.module.css";
+import { ImpactPages } from "./ImpactPages";
 import { PageHead } from "./PageHead";
 import { GroupForm } from "./SiteSettings";
 
@@ -62,15 +64,25 @@ function ThemeSections({ state }: { state: State }) {
   // Unsaved theme settings would be lost with the old theme's form: the confirm says so and its button names it.
   function ask(th: ThemeRow, impact: Impact) {
     const slotLabel = (slot: string) => manifest.menuSlots?.find((s) => s.slot === slot)?.label || slot;
-    const goes: string[] = [];
+    const goes: { line: string; pages?: ReactNode }[] = [];
     const enable = th.missingModules ?? [];
-    if (enable.length > 0) goes.push(t("theme.confirmEnable", { module: enable.join(", ") }));
+    if (enable.length > 0) goes.push({ line: t("theme.confirmEnable", { module: enable.join(", ") }) });
     const n = impact.pagesWithUnavailableBlocks;
-    if (n > 0) goes.push(n === 1 ? t("theme.confirmPagesOne", { theme: th.name }) : t("theme.confirmPages", { n, theme: th.name }));
+    if (n > 0) {
+      goes.push({
+        line: n === 1 ? t("theme.confirmPagesOne", { theme: th.name }) : t("theme.confirmPages", { n, theme: th.name }),
+        pages: <ImpactPages site={site.id} pages={impact.blockPages} restricted={impact.blockPagesRestricted} />,
+      });
+    }
     // Values the current theme hides with errors: the new theme shows them, so they would stop a publish.
-    const h = impact.pagesWithHiddenErrors ?? 0;
-    if (h > 0) goes.push(h === 1 ? t("theme.confirmHiddenOne", { theme: th.name }) : t("theme.confirmHidden", { n: h, theme: th.name }));
-    if (impact.lostMenuSlots.length > 0) goes.push(t("theme.confirmSlots", { slots: impact.lostMenuSlots.map(slotLabel).join(", ") }));
+    const h = impact.pagesWithHiddenErrors;
+    if (h > 0) {
+      goes.push({
+        line: h === 1 ? t("theme.confirmHiddenOne", { theme: th.name }) : t("theme.confirmHidden", { n: h, theme: th.name }),
+        pages: <ImpactPages site={site.id} pages={impact.hiddenErrorPages} restricted={impact.hiddenErrorPagesRestricted} />,
+      });
+    }
+    if (impact.lostMenuSlots.length > 0) goes.push({ line: t("theme.confirmSlots", { slots: impact.lostMenuSlots.map(slotLabel).join(", ") }) });
     const discard = settingsDirty.current;
     return confirm({
       title: t("theme.confirmTitle", { theme: th.name }),
@@ -82,8 +94,11 @@ function ThemeSections({ state }: { state: State }) {
             <div className={styles.goesOut}>
               <span className={styles.goesOutLabel}>{t("theme.goesOut")}</span>
               <ul className={styles.goesOutList}>
-                {goes.map((line) => (
-                  <li key={line}>{line}</li>
+                {goes.map(({ line, pages }) => (
+                  <li key={line}>
+                    <span>{line}</span>
+                    {pages}
+                  </li>
                 ))}
               </ul>
             </div>
