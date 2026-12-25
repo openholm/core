@@ -244,6 +244,17 @@ describe("a photo of a live document", () => {
     expect(api.count(`POST ${ONE}/publish`)).toBe(0);
   });
 
+  it("the note asked for by a failed schedule waits for the photo too", async () => {
+    const failed = { action: "publish", at: "2026-11-02T09:00:00Z", error: "Gone", errors: [] };
+    const api = serve([p, picture], { ...live, schedule: { publishAt: null, unpublishAt: null, failed } });
+    await replacePhoto(await openBlock("Picture"));
+    await back();
+    await user.click(await screen.findByRole("button", { name: "Review and publish…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Publish this page" })).getByRole("button", { name: "Publish now" }));
+    expect(await screen.findByText("A photo is still uploading. Publish when it is in.")).toBeTruthy();
+    expect(api.count(`POST ${ONE}/publish`)).toBe(0);
+  });
+
   it("a photo of the page details that did not upload is told, though they are closed", async () => {
     serve([p], live);
     renderApp("/c/pages/e1");
