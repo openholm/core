@@ -143,6 +143,7 @@ export function useLanguages({ type, entryId, title, base, dirty, canEdit, panel
         onAdd={add}
       />
     ),
+    closeReview: () => setReview(null),
     review: review && <SourceChanges type={type} lag={review} onClose={() => setReview(null)} />,
     dialog: adding !== null && (
       <AddTranslationDialog

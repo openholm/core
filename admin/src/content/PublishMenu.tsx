@@ -28,6 +28,33 @@ export interface PublishMenuProps {
   onNotingChange?: (open: boolean) => void;
 }
 
+// The menu beside Publish; onNote asks for the note.
+export function publishItems({ disabled, loading, onPublish, onUnpublish, scheduled, onSchedule, onCancelSchedule }: PublishMenuProps, onNote: () => void): MenuItem[] {
+  const items: MenuItem[] = [];
+  if (scheduled !== undefined) items.push({ id: "now", label: t("editor.publishNow"), disabled: disabled || loading, onSelect: () => onPublish(undefined) });
+  items.push({ id: "note", label: t("editor.publishWithNote"), disabled: disabled || loading, onSelect: onNote });
+  // The main part opens the sheet while a publish is scheduled.
+  if (onSchedule && scheduled === undefined) items.push({ id: "schedule", label: t("editor.schedule"), disabled: loading, onSelect: onSchedule });
+  if (onCancelSchedule) items.push({ id: "unschedule", label: t("editor.cancelSchedule"), disabled: loading, onSelect: onCancelSchedule });
+  if (onUnpublish) items.push({ id: "unpublish", label: t("editor.unpublish"), disabled: loading, onSelect: onUnpublish });
+  return items;
+}
+
+// The note and its Publish now button.
+export function PublishNote({ onPublish }: { onPublish: (note: string | undefined) => void }) {
+  const [note, setNote] = useState("");
+  return (
+    <>
+      <TextArea label={t("editor.publishNote")} hint={t("editor.publishNoteHint")} value={note} maxLength={NOTE_MAX} autoFocus onChange={(e) => setNote(e.target.value)} />
+      <div className={styles.footer}>
+        <Button variant="primary" disabled={Array.from(note).length > NOTE_MAX} onClick={() => onPublish(note.trim() === "" ? undefined : note.trim())}>
+          {t("editor.publishNow")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 // The Publish split button: the main part publishes, the chevron offers a note, Schedule… and Unpublish. With nothing
 // to publish both halves look disabled alike; the chevron still opens (Schedule…, Unpublish). While a publish is
 // scheduled the main part names its time and opens the sheet, in the secondary look.
@@ -38,7 +65,6 @@ export function PublishMenu({ label, disabled, loading, onPublish, onUnpublish, 
     if (shown === undefined) setInner(open);
     onNotingChange?.(open);
   };
-  const [note, setNote] = useState("");
   const wrap = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLButtonElement>(null);
   const popoverId = useId();
@@ -52,20 +78,12 @@ export function PublishMenu({ label, disabled, loading, onPublish, onUnpublish, 
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [noting]);
 
-  function submit() {
-    const text = note.trim();
+  function submit(note: string | undefined) {
     setNoting(false);
-    setNote("");
-    onPublish(text === "" ? undefined : text);
+    onPublish(note);
   }
 
-  const items: MenuItem[] = [];
-  if (scheduled !== undefined) items.push({ id: "now", label: t("editor.publishNow"), disabled: disabled || loading, onSelect: () => onPublish(undefined) });
-  items.push({ id: "note", label: t("editor.publishWithNote"), disabled: disabled || loading, onSelect: () => setNoting(true) });
-  // The main part opens the sheet while a publish is scheduled.
-  if (onSchedule && scheduled === undefined) items.push({ id: "schedule", label: t("editor.schedule"), disabled: loading, onSelect: onSchedule });
-  if (onCancelSchedule) items.push({ id: "unschedule", label: t("editor.cancelSchedule"), disabled: loading, onSelect: onCancelSchedule });
-  if (onUnpublish) items.push({ id: "unpublish", label: t("editor.unpublish"), disabled: loading, onSelect: onUnpublish });
+  const items = publishItems({ label, disabled, loading, onPublish, onUnpublish, scheduled, onSchedule, onCancelSchedule }, () => setNoting(true));
   const chevron = [styles.chevron, scheduled !== undefined ? styles.quiet : disabled ? styles.idle : ""].filter(Boolean).join(" ");
 
   return (
@@ -93,19 +111,7 @@ export function PublishMenu({ label, disabled, loading, onPublish, onUnpublish, 
             main.current?.focus();
           }}
         >
-          <TextArea
-            label={t("editor.publishNote")}
-            hint={t("editor.publishNoteHint")}
-            value={note}
-            maxLength={NOTE_MAX}
-            autoFocus
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <div className={styles.footer}>
-            <Button variant="primary" disabled={Array.from(note).length > NOTE_MAX} onClick={submit}>
-              {t("editor.publishNow")}
-            </Button>
-          </div>
+          <PublishNote onPublish={submit} />
         </div>
       )}
     </div>

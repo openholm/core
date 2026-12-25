@@ -17,3 +17,22 @@
 .orphan {
   margin: 0;
 }
+
+/* A phone: exactly the part of the screen the keyboard leaves free, so the header and the text's end stay in reach. */
+@media (max-width: 720px) {
+  .page {
+    position: fixed;
+    top: var(--openholm-viewport-top, 0px);
+    right: 0;
+    bottom: var(--openholm-keyboard, 0px);
+    left: 0;
+    height: auto;
+    margin: 0;
+    background: var(--openholm-color-surface);
+  }
+}
+
+/* The way back over a document that is not there (yet), on a phone. */
+.bare {
+  margin: calc(-1 * var(--openholm-space-24)) calc(-1 * var(--openholm-space-24)) var(--openholm-space-16);
+}

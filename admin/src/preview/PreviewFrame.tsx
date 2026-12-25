@@ -56,12 +56,14 @@ export interface PreviewFrameProps {
   onBack: () => void;
   // Missing without the right to make share links.
   onShare?: () => void;
+  // On a phone: the page at the screen's own width, without the toolbar.
+  phone?: boolean;
 }
 
 type Phase = "loading" | "updating" | "ready";
 
 // The entry's draft on the site host, framed.
-export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare }: PreviewFrameProps) {
+export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare, phone = false }: PreviewFrameProps) {
   const { site } = useShell();
   const { link, failed, retry, renewIfDue } = usePanelLink(site.id, type, entryId);
   const openInTab = useOpenInTab(type, entryId);
@@ -166,7 +168,7 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
     else el.setAttribute("src", url);
   }, [savedAt, url, renewIfDue]);
 
-  const width = DEVICE_WIDTH[device];
+  const width = phone ? box.width || DEVICE_WIDTH.mobile : DEVICE_WIDTH[device];
   const scale = box.width > 0 ? Math.min(1, box.width / width) : 1;
   const status = phase === "loading" ? t("preview.loading") : phase === "updating" ? t("preview.updating") : "";
 
@@ -175,24 +177,26 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
 
   return (
     <div className={styles.preview}>
-      <div className={styles.bar}>
-        <DeviceToggle value={device} onChange={setDevice} />
-        <span className={styles.url}>{shown}</span>
-        <span className={styles.caption}>{t("preview.draft")}</span>
-        {full && marks !== 0 && <span className={styles.caption}>{t("preview.clickHint")}</span>}
-        {onShare && (
-          <Button size="sm" variant="ghost" className={styles.shareButton} icon={<Link2 size={16} aria-hidden="true" />} onClick={onShare}>
-            {t("preview.share")}
-          </Button>
-        )}
-        {onShare && <IconButton label={t("preview.openWindow")} icon={<ExternalLink size={16} />} className={styles.barIcon} onClick={() => void openInTab()} />}
-        {full && (
-          <Button size="sm" onClick={onBack}>
-            {t("preview.back")}
-          </Button>
-        )}
-      </div>
-      <div className={styles.area}>
+      {!phone && (
+        <div className={styles.bar}>
+          <DeviceToggle value={device} onChange={setDevice} />
+          <span className={styles.url}>{shown}</span>
+          <span className={styles.caption}>{t("preview.draft")}</span>
+          {full && marks !== 0 && <span className={styles.caption}>{t("preview.clickHint")}</span>}
+          {onShare && (
+            <Button size="sm" variant="ghost" className={styles.shareButton} icon={<Link2 size={16} aria-hidden="true" />} onClick={onShare}>
+              {t("preview.share")}
+            </Button>
+          )}
+          {onShare && <IconButton label={t("preview.openWindow")} icon={<ExternalLink size={16} />} className={styles.barIcon} onClick={() => void openInTab()} />}
+          {full && (
+            <Button size="sm" onClick={onBack}>
+              {t("preview.back")}
+            </Button>
+          )}
+        </div>
+      )}
+      <div className={`${styles.area} ${phone ? styles.areaPhone : ""}`}>
         {marks === 0 && (
           <p role="note" className={styles.note}>
             {t("preview.noSelect")}

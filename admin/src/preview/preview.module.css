@@ -298,3 +298,14 @@
   min-height: 26px;
   height: 26px;
 }
+
+/* A phone: the page from edge to edge under the screen's own header. */
+.areaPhone {
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  .editColumn {
+    padding: var(--openholm-space-20) var(--openholm-space-16) 96px;
+  }
+}

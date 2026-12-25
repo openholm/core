@@ -20,7 +20,7 @@ import { SectionPanel } from "./SectionPanel";
 import { SessionExpiredDialog } from "./SessionExpiredDialog";
 import styles from "./Shell.module.css";
 import { Sheet } from "../ui/Sheet";
-import { useKeyboardInset } from "../ui/useKeyboardInset";
+import { useKeyboardInset, useViewportTop } from "../ui/useKeyboardInset";
 import { usePhone } from "../ui/usePhone";
 import { TopBar } from "./TopBar";
 import { Palette } from "./palette/Palette";
@@ -268,16 +268,19 @@ function Frame({ me }: { me: Me }) {
   }, []);
   const barsShown = !phone || (hiding === 0 && !isEditorPath(location.pathname));
   const keyboard = useKeyboardInset();
+  const viewportTop = useViewportTop();
   const bottomBar = phone && barsShown && keyboard === 0 && sections !== undefined;
   useLayoutEffect(() => {
     const root = document.documentElement.style;
     root.setProperty("--openholm-keyboard", `${phone ? keyboard : 0}px`);
+    root.setProperty("--openholm-viewport-top", `${phone ? viewportTop : 0}px`);
     root.setProperty("--openholm-bottom-bar", bottomBar ? "calc(62px + env(safe-area-inset-bottom, 0px))" : "0px");
     return () => {
       root.removeProperty("--openholm-keyboard");
+      root.removeProperty("--openholm-viewport-top");
       root.removeProperty("--openholm-bottom-bar");
     };
-  }, [phone, keyboard, bottomBar]);
+  }, [phone, keyboard, viewportTop, bottomBar]);
   const language = manifest.data && locales && locales.length > 1 && <LanguageMenu lang={lang} locales={locales} defaultLocale={defaultLocale} onPick={setLang} />;
   const phoneFrame = useMemo(
     () => ({ phone, hide, openSections: () => setSheet(active ?? null), language: phone ? language : null }),

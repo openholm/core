@@ -13,9 +13,25 @@ export function ModeSwitch({ value, onChange }: { value: Mode; onChange: (m: Mod
   return <Segmented label={t("preview.modes")} className={styles.modes} value={value} onChange={(v) => onChange(v as Mode)} options={MODES.map((m) => ({ value: m, label: t(`preview.mode.${m}`) }))} />;
 }
 
-// Edit / Split / Preview, the block selected in the canvas, and clicks coming from the preview.
-export function usePreviewMode(canvas: RefObject<CanvasHandle | null>) {
-  const [mode, setMode] = useState<Mode>("edit");
+// The preview on a phone is a layer over the text: whether it shows, and how to show and leave it.
+export interface PhonePreview {
+  shown: boolean;
+  open: () => void;
+  close: () => void;
+}
+
+// Edit / Split / Preview, the block selected in the canvas, and clicks coming from the preview. A phone has no Split: a click
+// in the preview there leads back to Edit.
+export function usePreviewMode(canvas: RefObject<CanvasHandle | null>, phone?: PhonePreview) {
+  const [chosen, setChosen] = useState<Mode>("edit");
+  const mode: Mode = phone ? (phone.shown ? "preview" : "edit") : chosen;
+  const setMode = (next: Mode) => {
+    if (!phone) setChosen(next);
+    else if (next === "preview") phone.open();
+    else phone.close();
+  };
+  const setModeRef = useRef(setMode);
+  setModeRef.current = setMode;
   const [selected, setSelectedState] = useState<string | null>(null);
   // The block selected by a click in the preview: the canvas rings it until the selection moves on.
   const [fromPreview, setFromPreview] = useState<string | null>(null);
@@ -33,7 +49,7 @@ export function usePreviewMode(canvas: RefObject<CanvasHandle | null>) {
   useEffect(() => {
     if (mode !== "preview") return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) setMode("edit");
+      if (e.key === "Escape" && !e.defaultPrevented) setModeRef.current("edit");
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -50,14 +66,14 @@ export function usePreviewMode(canvas: RefObject<CanvasHandle | null>) {
     setFromPreview(block);
   }
 
-  // Runs now, or after leaving the full preview for Split.
+  // Runs now, or after leaving the full preview for Split (Edit on a phone).
   function inCanvas(run: () => void) {
     if (mode !== "preview") {
       run();
       return;
     }
     pending.current = run;
-    setMode("split");
+    setMode(phone ? "edit" : "split");
   }
 
   const selectFromPreview = (block: string, field?: string) => inCanvas(() => select(block, field));
@@ -163,30 +179,35 @@ export interface StageProps {
   preview: ReactNode;
   // The media drawer, left of the canvas; not shown in the full preview.
   drawer?: ReactNode;
+  // On a phone the text alone: the panel and the preview are screens over it.
+  phone?: boolean;
 }
 
 // Lays the editor, the preview and the document panel out for the mode.
-export function Stage({ type, mode, editor, panel, preview, drawer }: StageProps) {
+export function Stage({ type, mode, editor, panel, preview, drawer, phone = false }: StageProps) {
   const split = useSplitWidth(type);
   const work = useRef<HTMLDivElement>(null);
   const isSplit = mode === "split";
+  // The canvas keeps its place in the tree, so crossing 720 px never remounts it.
   return (
     <div className={styles.stage}>
       {drawer && mode !== "preview" && <div className={styles.side}>{drawer}</div>}
       <div ref={work} className={styles.work}>
-        <div className={`${styles.editor} ${isSplit ? styles.editorSplit : ""}`} hidden={mode === "preview"} style={isSplit ? { flex: `0 0 ${split.width}%` } : undefined}>
+        <div className={`${styles.editor} ${isSplit ? styles.editorSplit : ""}`} hidden={mode === "preview" && !phone} style={isSplit ? { flex: `0 0 ${split.width}%` } : undefined}>
           <div className={isSplit ? styles.splitColumn : styles.editColumn}>{editor}</div>
         </div>
         {isSplit && <Divider box={work} value={split.width} onChange={split.set} onCommit={split.save} />}
-        {mode !== "edit" && (
+        {mode !== "edit" && !phone && (
           <section className={styles.site} aria-label={t("preview.frame")}>
             {preview}
           </section>
         )}
       </div>
-      <div className={styles.side} hidden={mode === "preview"}>
-        {panel}
-      </div>
+      {!phone && (
+        <div className={styles.side} hidden={mode === "preview"}>
+          {panel}
+        </div>
+      )}
     </div>
   );
 }

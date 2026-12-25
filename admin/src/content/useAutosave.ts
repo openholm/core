@@ -183,10 +183,16 @@ export function useAutosave({ save, delayMs = 1500, auto = true, hasWork }: Auto
       retries.current = 0;
       void drain();
     }
+    // Another app or a locked phone may be the end of the page: a waiting edit goes out now.
+    function onHide() {
+      if (document.visibilityState === "hidden" && timer.current !== null) void flush();
+    }
     document.addEventListener("keydown", onKey);
+    document.addEventListener("visibilitychange", onHide);
     window.addEventListener("online", onOnline);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("online", onOnline);
       clearTimer();
       clearRetry();

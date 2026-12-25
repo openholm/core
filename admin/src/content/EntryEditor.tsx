@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ApiError } from "../api/errors";
@@ -31,6 +32,11 @@ import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
 import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
 import { adoptIds, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
+import type { EditorHeaderProps } from "./EditorHeader";
+import { LayerScreen } from "./phone/LayerScreen";
+import { PhoneBack, PhoneHeader } from "./phone/PhoneHeader";
+import { useLayer } from "./phone/useLayer";
+import { usePhone } from "../ui/usePhone";
 import type { CanvasGlobals } from "./globals";
 import type { DocUse } from "./globals";
 import { GLOBAL_TYPE, useCreateGlobal, useGlobalUses, useGlobals } from "./globals";
@@ -57,18 +63,46 @@ import { ScheduleFailed, ScheduledNote } from "./ScheduleNotes";
 import type { ScheduleSubmit } from "./ScheduleSheet";
 import { ScheduleSheet } from "./ScheduleSheet";
 
+// A document that is not there (yet) on a phone: the frame's bars are hidden, so it brings its own way back.
+function Bare({ type, children }: { type: string; children: ReactNode }) {
+  const phone = usePhone();
+  const { manifest } = useShell();
+  const collection = manifest.collections[type];
+  if (!phone) return children;
+  return (
+    <>
+      <div className={styles.bare}>
+        <PhoneBack to={collection ? listPathOf(type, collection) : "/"} />
+      </div>
+      {children}
+    </>
+  );
+}
+
 // Screen of /c/:type/:id and /c/:type/new.
 export function EntryEditor() {
   const { type, id } = useParams();
   const { manifest } = useShell();
   const collection = type ? manifest.collections[type] : undefined;
-  if (!type || !collection) return <NotFound />;
+  if (!type || !collection) {
+    return (
+      <Bare type={type ?? ""}>
+        <NotFound />
+      </Bare>
+    );
+  }
   return id === undefined ? <NewEntry type={type} /> : <ExistingEntry type={type} id={id} />;
 }
 
 function NewEntry({ type }: { type: string }) {
   const { manifest } = useShell();
-  if (!manifest.collections[type]?.perms.create) return <InlineAlert tone="error">{t("editor.noCreate")}</InlineAlert>;
+  if (!manifest.collections[type]?.perms.create) {
+    return (
+      <Bare type={type}>
+        <InlineAlert tone="error">{t("editor.noCreate")}</InlineAlert>
+      </Bare>
+    );
+  }
   return <EditorBody type={type} />;
 }
 
@@ -98,16 +132,26 @@ function ExistingEntry({ type, id }: { type: string; id: string }) {
 
   if (query.isError && !query.data) {
     const missing = query.error instanceof ApiError && query.error.status === 404;
-    return missing ? (
-      <NotFound />
-    ) : (
-      <InlineAlert tone="error" action={<Button size="sm" onClick={() => void query.refetch()}>{t("common.retry")}</Button>}>
-        {t("shell.loadFailed")}
-      </InlineAlert>
+    return (
+      <Bare type={type}>
+        {missing ? (
+          <NotFound />
+        ) : (
+          <InlineAlert tone="error" action={<Button size="sm" onClick={() => void query.refetch()}>{t("common.retry")}</Button>}>
+            {t("shell.loadFailed")}
+          </InlineAlert>
+        )}
+      </Bare>
     );
   }
   // Cached data from an earlier visit may be stale; an editor must start from what the server has now.
-  if (!query.data || !query.isFetchedAfterMount) return <Loading />;
+  if (!query.data || !query.isFetchedAfterMount) {
+    return (
+      <Bare type={type}>
+        <Loading />
+      </Bare>
+    );
+  }
 
   // The entry as the server has it now, or null when the fetch failed.
   async function latest(): Promise<Entry | null> {
@@ -207,8 +251,16 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // The Schedule sheet, and the Publish menu's note popover (opened by the failed banner's Review and publish…).
   const [scheduling, setScheduling] = useState(false);
   const [noting, setNoting] = useState(false);
-  const view = usePreviewMode(canvas);
-  const panel = usePanel(view.mode);
+  // On a phone the page details and the preview are screens over the text.
+  const phone = usePhone();
+  const layers = useLayer();
+  const layer = layers.layer;
+  const view = usePreviewMode(canvas, phone ? { shown: layer?.kind === "preview", open: () => layers.open({ kind: "preview" }), close: () => layers.close() } : undefined);
+  const panel = usePanel(phone ? "edit" : view.mode);
+  function openChecklist() {
+    panel.show("checklist");
+    if (phone && layer?.kind !== "details") layers.open({ kind: "details" });
+  }
   // A term of a vocabulary: its list is /t/:type; in a tree, the panel shows its Parent and a delete tells where its
   // children go.
   const taxonomy = collection.kind === "taxonomy";
@@ -345,6 +397,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         if (Object.keys(found).length > 0) {
           setServerErrors(found);
           if (isNew) showErrors(found);
+          else if (phone && !quiet) {
+            // The checklist is what tells about them on a phone.
+            commit({ ...baseRef.current, issues: Object.entries(found).map(([pointer, message]) => ({ pointer, message })) });
+            openChecklist();
+          }
           return;
         }
       }
@@ -555,8 +612,24 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     if (Object.keys(found).some(inSeo)) panel.show("seo");
     setScrollTick((n) => n + 1);
   }
+  // Whether a field is one of the page details (the address, SEO, the fields the head does not have).
+  function inDetails(pointer: string): boolean {
+    if (pointer === "/slug" || inSeo(pointer)) return true;
+    const name = pointer.startsWith("/fields/") ? tokens(pointer.slice("/fields".length))?.[0] : undefined;
+    return name !== undefined && isObject(doc.rest?.["properties"]) && Object.hasOwn(doc.rest["properties"], name);
+  }
   function goTo(pointer: string) {
     const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas);
+    if (phone) {
+      if (!inDetails(pointer)) return layers.close(jump);
+      panel.show(inSeo(pointer) ? "seo" : "document");
+      if (inMore(pointer)) setMoreAsk((n) => n + 1);
+      // The field is there once its screen and section are.
+      const later = () => setTimeout(jump, 0);
+      if (layer?.kind === "details") later();
+      else layers.open({ kind: "details" }, later);
+      return;
+    }
     if (!inSeo(pointer)) return jump();
     panel.show("seo");
     if (inMore(pointer)) setMoreAsk((n) => n + 1);
@@ -579,8 +652,10 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       if (focusField(pointer)) return;
       const name = tokens(field)?.[0] ?? "";
       if (name === doc.lead?.name) setShowLead(true);
-      else if (isObject(doc.rest?.["properties"]) && Object.hasOwn(doc.rest["properties"], name)) panelRef.current.show("document");
-      else return;
+      else if (isObject(doc.rest?.["properties"]) && Object.hasOwn(doc.rest["properties"], name)) {
+        panelRef.current.show("document");
+        if (phone) return layers.open({ kind: "details" }, () => void focusField(pointer));
+      } else return;
       setFieldAsk({ pointer });
     });
   }
@@ -644,7 +719,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const zone = validZone(manifest.site.timeZone);
   const pending = base.schedule;
   const pendingActions = [...(pending?.publishAt ? ["publish" as const] : []), ...(pending?.unpublishAt ? ["unpublish" as const] : [])];
-  const publishDisabled = base.issues.length > 0 || (busy !== null && busy !== "publish") || conflicts.conflict !== null || (live && !base.differs && !dirty);
+  // On a phone the panel that explains the problems is out of sight: Publish stays on and shows them.
+  const publishDisabled = (!phone && base.issues.length > 0) || (busy !== null && busy !== "publish") || conflicts.conflict !== null || (live && !base.differs && !dirty);
   // A live page with nothing new schedules only its unpublish.
   const showPublish = !(live && !base.differs && !dirty);
   const existing = base.languages.filter((l) => l.id !== "" && l.status !== "missing");
@@ -654,7 +730,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     return where ? `${where}: ${message}` : message;
   };
   function reviewFailed() {
-    if (base.issues.length > 0) panel.show("checklist");
+    if (base.issues.length > 0) openChecklist();
     else setNoting(true);
   }
   const langs = useLanguages({
@@ -698,8 +774,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       )}
     </>
   );
-  const side = panel.open ? (
+  const side = phone || panel.open ? (
     <DocPanel
+      phone={phone}
       type={type}
       entryId={entry?.id}
       restSchema={doc.rest}
@@ -759,48 +836,87 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const docId = entry?.docId;
   const mediaScope = useMemo(() => ({ locale: mediaLocale, doc: { title: crumbTitle, type: kindLabel, id: docId } }), [mediaLocale, crumbTitle, kindLabel, docId]);
 
+  const preview =
+    !isNew &&
+    hasPreview && (
+      <PreviewFrame
+        type={type}
+        entryId={entry.id}
+        address={address ?? ""}
+        savedAt={autosave.savedAt}
+        highlight={view.selected === null ? null : { block: view.selected, label: labelOfBlock(draft.blocks, view.selected, defs) }}
+        onSelect={view.selectFromPreview}
+        onField={fieldFromPreview}
+        onAction={readOnly || phone ? undefined : onBlockAction}
+        full={view.mode === "preview"}
+        onBack={() => view.setMode("edit")}
+        phone={phone}
+        onShare={canEdit ? () => setSharing(true) : undefined}
+      />
+    );
+  const publishProps: EditorHeaderProps["publish"] =
+    isNew || !perms.publish || outOfScope
+      ? undefined
+      : {
+          label: live ? t("editor.publishChanges") : t("editor.publish"),
+          disabled: publishDisabled,
+          loading: busy === "publish" || busy === "schedule",
+          onPublish: (note) => void askThenPublish(note),
+          onUnpublish: may(live, () => void askThenUnpublish()),
+          scheduled: pending?.publishAt ? scheduleLabel(pending.publishAt, zone) : undefined,
+          onSchedule: may(conflicts.conflict === null, () => setScheduling(true)),
+          onCancelSchedule: may(pendingActions.length > 0, () => void unschedule(pendingActions, t("schedule.cancelled"))),
+          noting,
+          onNotingChange: setNoting,
+        };
+  const actions: EditorHeaderProps["actions"] =
+    isNew
+      ? {}
+      : {
+          onShare: may(canEdit && hasPreview, () => setSharing(true)),
+          onHistory: () => void navigate(`/c/${type}/${entry.id}/history`),
+          onDiscard: may(live && canEdit && (base.differs || dirty), () => void discardChanges()),
+          onDelete: may(perms.delete && (!live || perms.publish) && !slugFixed && !outOfScope, () => void deletePage()),
+        };
+  const saveProps = isNew && !readOnly ? { loading: autosave.state === "saving", onSave: () => void autosave.flush() } : undefined;
+  const indicator = !isNew && <SaveIndicator state={autosave.state} savedAt={autosave.savedAt} onRetry={() => void autosave.flush()} />;
+
   return (
     <MediaScopeContext value={mediaScope}>
     <div ref={root} className={styles.page}>
-      <EditorHeader
-        collection={{ label: collection.label, to: listPath }}
-        title={crumbTitle}
-        status={isNew ? undefined : pending?.publishAt ? "scheduled" : pillOf({ status: base.status, changed: base.differs || dirty })}
-        badge={langs.badge}
-        indicator={!isNew && <SaveIndicator state={autosave.state} savedAt={autosave.savedAt} onRetry={() => void autosave.flush()} />}
-        languages={langs.chips}
-        sideBySide={translation && base.sourceLocale !== "" && entry ? `/c/${type}/${entry.id}/translate` : undefined}
-        mode={isNew || !hasPreview ? undefined : { value: view.mode, onChange: view.setMode }}
-        media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
-        onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
-        publish={
-          isNew || !perms.publish || outOfScope
-            ? undefined
-            : {
-                label: live ? t("editor.publishChanges") : t("editor.publish"),
-                disabled: publishDisabled,
-                loading: busy === "publish" || busy === "schedule",
-                onPublish: (note) => void askThenPublish(note),
-                onUnpublish: may(live, () => void askThenUnpublish()),
-                scheduled: pending?.publishAt ? scheduleLabel(pending.publishAt, zone) : undefined,
-                onSchedule: may(conflicts.conflict === null, () => setScheduling(true)),
-                onCancelSchedule: may(pendingActions.length > 0, () => void unschedule(pendingActions, t("schedule.cancelled"))),
-                noting,
-                onNotingChange: setNoting,
-              }
-        }
-        save={isNew && !readOnly ? { loading: autosave.state === "saving", onSave: () => void autosave.flush() } : undefined}
-        actions={
-          isNew
-            ? {}
-            : {
-                onShare: may(canEdit && hasPreview, () => setSharing(true)),
-                onHistory: () => void navigate(`/c/${type}/${entry.id}/history`),
-                onDiscard: may(live && canEdit && (base.differs || dirty), () => void discardChanges()),
-                onDelete: may(perms.delete && (!live || perms.publish) && !slugFixed && !outOfScope, () => void deletePage()),
-              }
-        }
-      />
+      {phone ? (
+        <PhoneHeader
+          back={listPath}
+          indicator={indicator}
+          languages={langs.chips}
+          onPreview={may(!isNew && hasPreview, () => view.setMode("preview"))}
+          onDetails={() => {
+            panel.show("document");
+            layers.open({ kind: "details" });
+          }}
+          seo={doc.seo !== null}
+          publish={publishProps}
+          onProblems={base.issues.length > 0 ? openChecklist : undefined}
+          save={saveProps}
+          actions={actions}
+        />
+      ) : (
+        <EditorHeader
+          collection={{ label: collection.label, to: listPath }}
+          title={crumbTitle}
+          status={isNew ? undefined : pending?.publishAt ? "scheduled" : pillOf({ status: base.status, changed: base.differs || dirty })}
+          badge={langs.badge}
+          indicator={indicator}
+          languages={langs.chips}
+          sideBySide={translation && base.sourceLocale !== "" && entry ? `/c/${type}/${entry.id}/translate` : undefined}
+          mode={isNew || !hasPreview ? undefined : { value: view.mode, onChange: view.setMode }}
+          media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
+          onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
+          publish={publishProps}
+          save={saveProps}
+          actions={actions}
+        />
+      )}
       {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
       {conflicts.banner}
       {!isNew && perms.publish && pending?.failed && (
@@ -816,26 +932,25 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         mode={view.mode}
         editor={column}
         panel={langs.review ?? side}
-        drawer={drawer.element}
-        preview={
-          !isNew &&
-          hasPreview && (
-            <PreviewFrame
-              type={type}
-              entryId={entry.id}
-              address={address ?? ""}
-              savedAt={autosave.savedAt}
-              highlight={view.selected === null ? null : { block: view.selected, label: labelOfBlock(draft.blocks, view.selected, defs) }}
-              onSelect={view.selectFromPreview}
-              onField={fieldFromPreview}
-              onAction={readOnly ? undefined : onBlockAction}
-              full={view.mode === "preview"}
-              onBack={() => view.setMode("edit")}
-              onShare={canEdit ? () => setSharing(true) : undefined}
-            />
-          )
-        }
+        drawer={phone ? undefined : drawer.element}
+        preview={preview}
+        phone={phone}
       />
+      {layer?.kind === "details" && (
+        <LayerScreen title={t("doc.panel")} status={indicator} onBack={() => layers.close()}>
+          {side}
+        </LayerScreen>
+      )}
+      {layer?.kind === "preview" && preview && (
+        <LayerScreen title={t("preview.mode.preview")} onBack={() => layers.close()}>
+          {preview}
+        </LayerScreen>
+      )}
+      {phone && langs.review && (
+        <LayerScreen title={t("lang.review")} onBack={langs.closeReview}>
+          {langs.review}
+        </LayerScreen>
+      )}
       {!isNew && hasPreview && <ShareDialog open={sharing} onClose={() => setSharing(false)} type={type} entryId={entry.id} title={crumbTitle} />}
       {scheduling && entry && (
         <ScheduleSheet

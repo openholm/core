@@ -1,0 +1,74 @@
+/* The document on a phone. Every rule here is for phone mode only: the components are not drawn above 720 px. */
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-4);
+  min-height: 52px;
+  padding: env(safe-area-inset-top, 0px) var(--openholm-space-4) 0;
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--openholm-color-text);
+}
+
+.back:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.languages {
+  padding: 0 var(--openholm-space-12) var(--openholm-space-8);
+}
+
+.languages button {
+  min-width: 56px;
+  min-height: 44px;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--openholm-color-surface);
+}
+
+.layer:focus {
+  outline: none;
+}
+
+.layerTitle {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--openholm-font-size-16);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layerBody {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

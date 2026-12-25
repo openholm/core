@@ -107,7 +107,9 @@
 /* A phone: the palette is a screen of its own, above the keyboard. */
 @media (max-width: 720px) {
   .scrim {
-    padding: 0 0 var(--openholm-keyboard, 0px);
+    top: var(--openholm-viewport-top, 0px);
+    bottom: var(--openholm-keyboard, 0px);
+    padding: 0;
     background: var(--openholm-color-raised);
   }
 

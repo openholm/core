@@ -102,5 +102,14 @@ export function useNote(client: QueryClient, site: number, m: Message) {
     };
   }, [client, site, id]);
 
+  // Another app or a locked phone may be the end of the page: what was typed goes out now.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [flush]);
+
   return { text, change, flush, status };
 }

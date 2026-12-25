@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, FileText, History, Image as ImageIcon, Languages, Lock, PanelRight, Search, TriangleAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { SchemaForm } from "../forms/SchemaForm";
@@ -46,6 +46,8 @@ export interface DocPanelProps {
   whereOf: (pointer: string) => string | undefined;
   onJump: (pointer: string) => void;
   state: PanelState;
+  // Inside the details screen of a phone, which has the title and the way back.
+  phone?: boolean;
   // The sections between the document fields and History: SEO, Translations, Menu.
   children?: ReactNode;
 }
@@ -117,12 +119,15 @@ export function DocPanel(p: DocPanelProps) {
         ? problemsOf(warnings.length, "doc.checklist.readyOne", "doc.checklist.ready")
         : t("doc.checklist.none");
   const rows = [...(issues ?? []).map((issue) => ({ issue, warn: false })), ...warnings.map((issue) => ({ issue, warn: true }))];
+  const Frame = p.phone ? "div" : "aside";
   return (
-    <aside ref={ref} className={styles.panel} aria-label={t("doc.panel")}>
-      <div className={styles.head}>
-        <span className={styles.headTitle}>{t("doc.document")}</span>
-        <IconButton label={t("doc.collapse")} icon={<PanelRight size={16} />} className={styles.collapse} onClick={() => state.setOpen(false)} />
-      </div>
+    <Frame ref={ref as Ref<HTMLDivElement>} className={p.phone ? undefined : styles.panel} aria-label={p.phone ? undefined : t("doc.panel")}>
+      {!p.phone && (
+        <div className={styles.head}>
+          <span className={styles.headTitle}>{t("doc.document")}</span>
+          <IconButton label={t("doc.collapse")} icon={<PanelRight size={16} />} className={styles.collapse} onClick={() => state.setOpen(false)} />
+        </div>
+      )}
       <div className={styles.doc}>
         {/* Publishing locks the address again. */}
         <Address key={p.liveSlug ?? ""} {...p} />
@@ -168,7 +173,7 @@ export function DocPanel(p: DocPanelProps) {
           )}
         </Section>
       )}
-    </aside>
+    </Frame>
   );
 }
 

@@ -7,6 +7,8 @@ const SETTLE_MS = 350;
 
 let probe: HTMLElement | null = null;
 let inset = 0;
+// How far the keyboard pushed the page up: what stays on screen begins this far into the fixed box.
+let top = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
@@ -16,8 +18,10 @@ function measure() {
   const vv = window.visualViewport;
   const covered = vv && probe && vv.scale <= 1.01 ? Math.round(probe.offsetHeight - vv.height - vv.offsetTop) : 0;
   const next = covered < KEYBOARD_MIN ? 0 : covered;
-  if (next === inset) return;
+  const nextTop = next === 0 ? 0 : Math.round(vv!.offsetTop);
+  if (next === inset && nextTop === top) return;
   inset = next;
+  top = nextTop;
   for (const l of listeners) l();
 }
 
@@ -51,6 +55,7 @@ function subscribe(listener: () => void) {
     probe?.remove();
     probe = null;
     inset = 0;
+    top = 0;
   };
 }
 
@@ -59,6 +64,15 @@ export function useKeyboardInset(): number {
   return useSyncExternalStore(
     subscribe,
     () => inset,
+    () => 0,
+  );
+}
+
+// With the keyboard open, how far the visible part of the screen begins below the top of the fixed box.
+export function useViewportTop(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => top,
     () => 0,
   );
 }

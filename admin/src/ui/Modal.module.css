@@ -86,8 +86,10 @@
 /* A phone: a form dialog is a screen of its own, with its buttons above the keyboard; a confirm stays a dialog. */
 @media (max-width: 720px) {
   .scrim[data-phone="screen"] {
+    top: var(--openholm-viewport-top, 0px);
+    bottom: var(--openholm-keyboard, 0px);
     align-items: stretch;
-    padding: 0 0 var(--openholm-keyboard, 0px);
+    padding: 0;
     background: var(--openholm-color-raised);
   }
 
