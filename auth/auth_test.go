@@ -939,3 +939,30 @@ func TestMigrateSiteOwnerUpgrade(t *testing.T) {
 		t.Errorf("upgraded site owner = %v, new installation %v", got, want)
 	}
 }
+
+// A default role the owner renamed Site owner also makes room: the upgrade must not stop on the unique name.
+func TestMigrateSiteOwnerNameTakenByDefaultRole(t *testing.T) {
+	ctx := context.Background()
+	b, err := db.Open(ctx, db.Options{Path: filepath.Join(t.TempDir(), "openholm.db")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+	if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coreBefore("00024")}}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(b)
+	ed := roleByKey(t, s, "editor")
+	if _, err := s.UpdateRole(ctx, ed.ID, "Site owner", ed.Permissions); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate.Up(ctx, b, []migrate.Set{{Owner: "core", FS: coremig.FS}}); err != nil {
+		t.Fatalf("migrate to latest: %v", err)
+	}
+	if got := roleByKey(t, s, "editor"); got.ID != ed.ID || got.Name != "Site owner (custom)" {
+		t.Errorf("editor = %+v; want the same role named Site owner (custom)", got)
+	}
+	if got := roleByKey(t, s, "site_owner"); got.Name != "Site owner" {
+		t.Errorf("site owner = %+v", got)
+	}
+}

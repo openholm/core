@@ -1,8 +1,8 @@
 -- +goose Up
 -- The Site owner role, to hand a site to a client: everything an admin has but the technical permissions. It gets the
 -- permissions whose defaults name it at the next boot, once per permission (core_role_grants_seen).
--- core_roles.name is unique: a custom role already called Site owner makes room for the default one.
-UPDATE core_roles SET name = name || ' (custom)' WHERE name = 'Site owner' AND key IS NULL;
+-- core_roles.name is unique: a role already called Site owner (a custom one, or a default one renamed) makes room.
+UPDATE core_roles SET name = name || ' (custom)' WHERE name = 'Site owner';
 -- Permissions already offered to each default role; a removed grant is not re-added, and a role added later still
 -- gets the permissions seen before it existed.
 CREATE TABLE core_role_grants_seen (
