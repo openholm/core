@@ -181,7 +181,8 @@ function Terms({ type }: { type: string }) {
   const idOf = (x: TreeTerm) => (x.status === "missing" ? (x.languages.find((l) => l.id !== "")?.id ?? "") : x.id);
   const titleOf = (x: TreeTerm) => x.title || t("list.untitled");
 
-  const create = collection.perms.create ? (
+  // Making a term is not offered on a phone, as for any document.
+  const create = collection.perms.create && !phoneFrame.phone ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>
@@ -222,7 +223,7 @@ function Terms({ type }: { type: string }) {
         <EmptyState
           icon={<Tags size={24} />}
           title={labelText(collection, "empty", "list.empty.title")}
-          description={collection.perms.create ? labelText(collection, "emptyBody", "list.empty.body") : t("list.empty.bodyReadOnly")}
+          description={create ? labelText(collection, "emptyBody", "list.empty.body") : t("list.empty.bodyReadOnly")}
           action={create}
         />
       ) : (

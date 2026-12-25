@@ -67,3 +67,12 @@
   outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
   outline-offset: 2px;
 }
+
+/* A phone draws this bar only over the side-by-side screen. */
+@media (max-width: 720px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: var(--openholm-space-4) var(--openholm-space-8);
+    padding: calc(env(safe-area-inset-top, 0px) + var(--openholm-space-4)) var(--openholm-space-8) var(--openholm-space-4);
+  }
+}

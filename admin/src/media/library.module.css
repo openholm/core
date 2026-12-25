@@ -886,3 +886,53 @@ tr.trOn:focus-within {
     animation: none;
   }
 }
+
+/* A phone: edge to edge, the head and the tools wrap, tiles stand two in a row, and a table scrolls in its own box. */
+@media (max-width: 720px) {
+  .library {
+    min-height: calc(100dvh - var(--openholm-size-header) - var(--openholm-bottom-bar, 0px));
+    margin: calc(-1 * var(--openholm-space-24));
+  }
+
+  .head {
+    flex-wrap: wrap;
+    gap: var(--openholm-space-4) var(--openholm-space-12);
+    padding: var(--openholm-space-8) var(--openholm-space-16);
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .tools:empty {
+    display: none;
+  }
+
+  .filters {
+    flex: 1 1 100%;
+  }
+
+  .search {
+    width: 100%;
+  }
+
+  .group,
+  .skeletons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--openholm-space-12);
+  }
+
+  .table {
+    position: relative;
+    overflow-x: auto;
+    contain: inline-size;
+  }
+
+  .tr {
+    min-width: 860px;
+  }
+
+  .bulk {
+    flex-wrap: wrap;
+  }
+}

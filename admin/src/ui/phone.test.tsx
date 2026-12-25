@@ -232,6 +232,13 @@ describe("table on a phone", () => {
     expect(screen.getByText("Nobody")).toBeTruthy();
   });
 
+  it("shows what stands for no rows also without a named row, in place of the wide table", () => {
+    setPhone(true);
+    render(table({ rows: [], empty: <p>Nobody</p> }));
+    expect(screen.getByText("Nobody")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("keeps its table without a named row, and above 720 px", () => {
     setPhone(true);
     const { rerender } = render(table());

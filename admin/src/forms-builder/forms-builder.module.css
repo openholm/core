@@ -392,3 +392,10 @@
   flex: none;
   color: var(--openholm-color-accent);
 }
+
+@media (max-width: 720px) {
+  .grid2,
+  .grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

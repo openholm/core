@@ -39,6 +39,12 @@ function move<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
+// "3 images · drag to reorder"; on a phone nothing is dragged.
+export function galleryCount(n: number, phone: boolean): string {
+  if (phone) return t(n === 1 ? "media.gallery.countOnePhone" : "media.gallery.countPhone", { n });
+  return t(n === 1 ? "media.gallery.countOne" : "media.gallery.count", { n });
+}
+
 // An ordered list of media values (the gallery block): thumbnails in order with each one's alt state,
 // "1 without alt", "Drop more or choose" (the picker in click order); the picked thumbnail's alt text below.
 // Reorder by dragging a thumbnail, or Alt+Left/Right on it.
@@ -167,7 +173,7 @@ export function MediaGallery(p: MediaGalleryProps) {
     <div className={fieldCss.field} {...zone} onDrop={(e) => onDrop(e, null)}>
       <span className={galleryCss.galleryHead}>
         <span className={fieldCss.fieldLabel}>{p.label}</span>
-        <span className={fieldCss.cardMeta}>{t(items.length === 1 ? "media.gallery.countOne" : "media.gallery.count", { n: items.length })}</span>
+        <span className={fieldCss.cardMeta}>{galleryCount(items.length, land !== null)}</span>
         {without > 0 && (
           <span className={fieldCss.chipWarn}>
             <TriangleAlert size={12} aria-hidden="true" />

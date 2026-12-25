@@ -837,3 +837,20 @@ button.point:focus-visible {
 .sheetNote b {
   color: var(--openholm-color-text);
 }
+
+/* A phone: the whole screen under the top bar; the tools scroll sideways. */
+@media (max-width: 720px) {
+  .drawer {
+    width: 100%;
+    max-width: none;
+    border-left: 0;
+  }
+
+  .head {
+    overflow-x: auto;
+  }
+
+  .head > * {
+    flex: none;
+  }
+}

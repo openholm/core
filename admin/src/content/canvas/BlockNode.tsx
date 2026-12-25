@@ -8,6 +8,7 @@ import type { FieldErrors, Schema } from "../../forms/SchemaForm";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
 import { LandingLine, MediaLine, isMediaValue } from "../../media/MediaField";
+import { galleryCount } from "../../media/MediaGallery";
 import { PhotoLandingContext } from "../../media/landing";
 import { BlockNameContext, PendingUploadContext } from "../../media/scope";
 import { BlockCard } from "../BlockCard";
@@ -71,7 +72,7 @@ function propertiesOf(schema: unknown): Record<string, unknown> {
 
 // The closed card of a media block: "<file> · alt ✓" for one picture, "5 images · 1 without alt" for a gallery; null
 // when the block holds no media.
-export function mediaSummary(def: BlockDef, data: unknown): ReactNode {
+export function mediaSummary(def: BlockDef, data: unknown, phone = false): ReactNode {
   if (!isObject(data)) return null;
   const root = def.schema as Schema;
   const hidden = hiddenNames(root, resolveSchema(root, root) ?? {}, data);
@@ -84,7 +85,7 @@ export function mediaSummary(def: BlockDef, data: unknown): ReactNode {
   const items = list && !hidden.has(list.name) && Array.isArray(data[list.name]) ? (data[list.name] as unknown[]).filter(isMediaValue) : null;
   if (!items || items.length === 0) return null;
   const without = items.filter((v) => (v.alt ?? "").trim() === "").length;
-  const count = t(items.length === 1 ? "media.gallery.countOne" : "media.gallery.count", { n: items.length });
+  const count = galleryCount(items.length, phone);
   return without > 0 ? `${count} · ${t(without === 1 ? "media.gallery.withoutOne" : "media.gallery.without", { n: without })}` : count;
 }
 
@@ -111,8 +112,8 @@ function hasErrors(errors: FieldErrors, index: number): boolean {
 
 // The card's line: a media block (or a type that names no group, as before groups) leads with its file; any other
 // block with a picture says its title and button first, the file only when it has nothing else.
-function summaryOf(def: BlockDef, data: unknown): ReactNode {
-  const media = mediaSummary(def, data);
+function summaryOf(def: BlockDef, data: unknown, phone: boolean): ReactNode {
+  const media = mediaSummary(def, data, phone);
   if (def.group === undefined || def.group === "media") return media ?? cardSummary(def.schema, data);
   return cardSummary(def.schema, data) || media || "";
 }
@@ -198,7 +199,7 @@ export function CardView(props: NodeViewProps) {
         schema={def?.schema as Schema | undefined}
         data={data}
         icon={blockIcon(def?.icon)}
-        summary={uploading !== null ? <LandingLine id={uploading} /> : def ? summaryOf(def, data) : ""}
+        summary={uploading !== null ? <LandingLine id={uploading} /> : def ? summaryOf(def, data, ctx.phone !== null) : ""}
         open={expandable ? ctx.open.has(id as string) : undefined}
         onToggle={() => ctx.toggle(id as string)}
         errors={ctx.errors}

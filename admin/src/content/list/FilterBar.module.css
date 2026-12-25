@@ -218,3 +218,11 @@ button.saveView:hover {
     font-size: var(--openholm-font-size-14);
   }
 }
+
+@media (max-width: 720px) {
+  /* The Filters button holds an icon alone until a filter is on. */
+  .bar > button:empty,
+  .bar > button {
+    gap: var(--openholm-space-4);
+  }
+}

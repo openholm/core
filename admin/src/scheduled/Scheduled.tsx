@@ -140,7 +140,7 @@ export function Scheduled() {
     let index = 0;
     content = (
       <>
-        <div role="table" aria-label={t("scheduled.table")}>
+        <div role="table" aria-label={t("scheduled.table")} className={styles.table}>
           <div role="row" className={`${styles.row} ${styles.head}`}>
             <span role="columnheader">{t("scheduled.col.when")}</span>
             <span role="columnheader">{t("scheduled.col.action")}</span>

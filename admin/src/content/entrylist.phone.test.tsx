@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { manifestOf } from "../test/fixtures";
 import { setPhone } from "../test/phone";
 import { json } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
@@ -74,5 +75,21 @@ describe("document list on a phone", () => {
     renderApp("/c/pages?mode=cards");
     expect(await within(await list()).findByRole("link", { name: /About/ })).toBeTruthy();
     expect(document.querySelector('[class*="cardsArea"]')).toBeNull();
+  });
+});
+
+describe("term list on a phone", () => {
+  it("offers no New button", async () => {
+    signedIn({
+      "GET /sites/1/manifest": () => {
+        const m = manifestOf(1);
+        Object.assign(m.collections, { "taxonomy.tags": { ...m.collections.pages, label: "Tags", kind: "taxonomy" } });
+        return json(m);
+      },
+      "GET /modules/taxonomy/1/vocabularies/tags/tree": () => json({ vocabulary: { name: "tags", tree: false, label: "Tags", create: true, publish: true }, terms: [] }),
+    });
+    renderApp("/t/taxonomy.tags");
+    expect(await screen.findByText("No pages yet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
   });
 });

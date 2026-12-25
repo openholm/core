@@ -90,8 +90,9 @@ export function Table<T>({ label, columns, rows, getKey, rowActions, rowLabel, l
     return items.length > 0 && <Menu label={name ? t("ui.table.rowActionsFor", { name }) : t("ui.table.rowActions")} items={items} />;
   };
 
+  // The empty state would stand in the middle of a table wider than the phone.
+  if (phone && !loading && rows.length === 0 && empty) return empty;
   if (phone && phoneRow) {
-    if (!loading && rows.length === 0) return empty;
     return (
       <ul aria-label={label} aria-busy={loading || undefined} className={`${styles.phoneList} ${flush ? styles.flush : ""}`}>
         {loading

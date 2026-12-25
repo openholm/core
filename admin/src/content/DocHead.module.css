@@ -90,3 +90,15 @@
   font-size: var(--openholm-type-meta-size);
   line-height: var(--openholm-type-meta-lh);
 }
+
+@media (max-width: 720px) {
+  /* Above the 16px every input takes on a phone (base.css). */
+  .title {
+    font-size: 26px !important;
+    line-height: 32px;
+  }
+
+  .lead {
+    font-size: 17px !important;
+  }
+}

@@ -1269,6 +1269,8 @@
   "media.gallery.ask": "{n} images dropped next to each other. Make them one gallery?",
   "media.gallery.keep": "Keep separate",
   "media.gallery.make": "Make a gallery",
+  "media.gallery.countPhone": "{n} images",
+  "media.gallery.countOnePhone": "1 image",
   "media.gallery.count": "{n} images · drag to reorder",
   "media.gallery.countOne": "1 image · drag to reorder",
   "media.gallery.without": "{n} without alt",

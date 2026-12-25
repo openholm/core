@@ -306,3 +306,11 @@
     padding: var(--openholm-space-8) var(--openholm-space-16);
   }
 }
+
+/* The rows of the filter chips, for a thumb. */
+@media (max-width: 720px) {
+  .option {
+    min-height: 44px;
+    font-size: var(--openholm-font-size-15);
+  }
+}

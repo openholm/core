@@ -233,3 +233,19 @@
 .linkButton:hover {
   background: var(--openholm-color-hover);
 }
+
+/* A phone: the screen has no bars of the frame, and the two languages scroll sideways in their box. */
+@media (max-width: 720px) {
+  .page {
+    height: 100dvh;
+  }
+
+  .main {
+    position: relative;
+    overflow-x: auto;
+  }
+
+  .sbs {
+    min-width: 720px;
+  }
+}

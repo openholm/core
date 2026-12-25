@@ -203,6 +203,14 @@ describe("a photo from the phone", () => {
 });
 
 describe("a gallery on a phone", () => {
+  it("does not speak of dragging", async () => {
+    serve([p, gallery]);
+    const block = await openBlock("Gallery");
+    expect(within(block).getByText("2 images")).toBeTruthy();
+    expect(text().textContent).toContain("2 images");
+    expect(document.body.textContent).not.toContain("drag to reorder");
+  });
+
   it("an image is replaced in its place; a new one joins the end", async () => {
     serve([p, gallery]);
     const block = await openBlock("Gallery");

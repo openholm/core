@@ -194,7 +194,11 @@
 /* A table without named rows scrolls inside its own box (row menus are portals, so nothing is clipped). */
 @media (max-width: 720px) {
   .wrap {
+    /* Holds the visually hidden texts inside, which would widen the page. */
+    position: relative;
     overflow-x: auto;
+    /* Its width comes from the screen, never from the table inside. */
+    contain: inline-size;
   }
 
   .wrap .table {
