@@ -255,7 +255,7 @@ function Frame({ me }: { me: Me }) {
     content = <EmptyState icon={<FolderOpen size={24} />} title={t("shell.noSites.title")} description={t("shell.noSites.body")} />;
   } else if (manifest.data && !dropping) {
     content = (
-      <ShellContext value={{ me, site, manifest: manifest.data, setSite, lang, setLang }}>
+      <ShellContext value={{ me, site, manifest: manifest.data, setSite, lang, setLang, locales }}>
         <PanelSlotProvider value={slot.value}>
           <Outlet />
         </PanelSlotProvider>

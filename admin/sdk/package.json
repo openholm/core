@@ -1,0 +1,11 @@
+{
+  "name": "@openholm/admin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The admin SDK of Openholm module extensions: a Vite preset and the types; the runtime is the admin's own",
+  "exports": {
+    "./preset": "./preset.js",
+    "./tsconfig.base.json": "./tsconfig.base.json"
+  }
+}

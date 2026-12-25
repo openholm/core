@@ -1,0 +1,32 @@
+{
+  "//": "The TypeScript settings of a module's admin extension: the admin's own, and the shared packages and the SDK from this core checkout. Extend it by path (../../../core/admin/sdk/tsconfig.base.json) and set include.",
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@openholm/admin-sdk": ["../src/sdk/index.ts"],
+      "@openholm/admin-sdk/test": ["../src/sdk/test.tsx"],
+      "react": ["../node_modules/@types/react"],
+      "react/*": ["../node_modules/@types/react/*"],
+      "react-dom": ["../node_modules/@types/react-dom"],
+      "react-dom/*": ["../node_modules/@types/react-dom/*"],
+      "react-router": ["../node_modules/react-router"],
+      "@tanstack/react-query": ["../node_modules/@tanstack/react-query"],
+      "@testing-library/react": ["../node_modules/@testing-library/react"],
+      "@testing-library/user-event": ["../node_modules/@testing-library/user-event"],
+      "vitest": ["../node_modules/vitest"]
+    }
+  }
+}

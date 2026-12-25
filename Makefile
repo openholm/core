@@ -136,7 +136,7 @@ dist: openapi
 	@docker volume create openholm-pnpm >/dev/null
 	@docker volume create openholm-admin-nm >/dev/null
 	$(DOCKER_NODE) sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm gen && pnpm build && \
-		pnpm licenses list --prod --json | node scripts/licenses.mjs'
+		node scripts/check-shared.mjs && pnpm licenses list --prod --json | node scripts/licenses.mjs'
 
 # make release VERSION=v0.1.1 makes a release of the core: a commit with the built admin beside main, and the tag on it.
 # The commit is made through a git index of its own, so the branch and the usual index stay as they are, and the

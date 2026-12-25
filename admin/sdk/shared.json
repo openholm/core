@@ -1,0 +1,9 @@
+{
+  "react": "react.js",
+  "react/jsx-runtime": "jsx-runtime.js",
+  "react-dom": "react-dom.js",
+  "react-dom/client": "react-dom-client.js",
+  "react-router": "react-router.js",
+  "@tanstack/react-query": "react-query.js",
+  "@openholm/admin-sdk": "sdk.js"
+}

@@ -1,4 +1,3 @@
-// @ts-expect-error The admin has no Node types; only this test reads a file.
 import { readFileSync } from "node:fs";
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";

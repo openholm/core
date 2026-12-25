@@ -14,6 +14,8 @@ export interface ShellValue {
   // The working content language (top bar): lists show it, new documents are made in it.
   lang: string;
   setLang: (lang: string) => void;
+  // The site's languages; absent while unknown (the default one then).
+  locales?: string[];
 }
 
 export const ShellContext = createContext<ShellValue | null>(null);
