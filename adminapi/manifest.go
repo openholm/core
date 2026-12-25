@@ -136,6 +136,8 @@ type ManifestItem struct {
 	Group string         `json:"group,omitempty" doc:"The group of the section's panel the item shows in (content only: types, workflow, footer or one of the section's groups); absent in the other sections"`
 	Icon  string         `json:"icon,omitempty" enum:"file,newspaper,package,folder-tree,tag,user,box" doc:"The item's panel icon; absent: the group's own"`
 	Badge *ManifestBadge `json:"badge,omitempty" doc:"A count that needs attention; absent when there is none"`
+	// Screen names the screen of the module's admin extension drawn at Route.
+	Screen string `json:"screen,omitempty" doc:"A screen of the module's admin extension drawn at the route; absent: a core screen"`
 }
 
 // ManifestBadge is a count shown on a menu item (Media: files missing alt text); its own route opens the item's screen
@@ -273,6 +275,13 @@ type Manifest struct {
 	Collections   map[string]ManifestCollection `json:"collections" nullable:"false"`
 	Strings       map[string]string             `json:"strings" nullable:"false" doc:"The modules' admin strings in the admin language, merged into its dictionary"`
 	Brand         *ManifestBrand                `json:"brand,omitempty" doc:"What this site changes about the admin's look (logo, accent tokens); absent when it changes nothing"`
+	Extensions    map[string]ManifestExtension  `json:"extensions" nullable:"false" doc:"The admin extensions of the modules on for the site, by module name"`
+}
+
+// ManifestExtension is a module's admin bundle: the entry the admin imports and the style sheets it needs.
+type ManifestExtension struct {
+	Entry string   `json:"entry" doc:"URL of the entry ES module"`
+	CSS   []string `json:"css" nullable:"false" doc:"URLs of its style sheets, in order"`
 }
 
 type manifestResp struct{ Body Manifest }
@@ -321,9 +330,24 @@ func registerManifestOps(api huma.API, d Deps) {
 
 		allowed := map[string]bool{}
 		m := Manifest{Permissions: []string{}, Sections: []ManifestSection{}, Collections: map[string]ManifestCollection{},
-			MenuSlots: []ManifestMenuSlot{}, OrphanedMenus: []string{}, Strings: map[string]string{}}
+			MenuSlots: []ManifestMenuSlot{}, OrphanedMenus: []string{}, Strings: map[string]string{},
+			Extensions: map[string]ManifestExtension{}}
 		if d.Strings != nil {
 			maps.Copy(m.Strings, d.Strings())
+		}
+		if d.Extensions != nil {
+			for name, ext := range d.Extensions() {
+				on := true
+				if d.ModuleOn != nil {
+					var err error
+					if on, err = d.ModuleOn(ctx, st.ID, name); err != nil {
+						return nil, fail(ctx, "module switch", err)
+					}
+				}
+				if on {
+					m.Extensions[name] = ext
+				}
+			}
 		}
 		for _, s := range d.menuSlots(st) {
 			m.MenuSlots = append(m.MenuSlots, ManifestMenuSlot{Slot: s.Slot, Label: s.Label})
@@ -627,7 +651,7 @@ func menuFor(items []module.MenuItem, groups []module.PanelGroup, allowed map[st
 			seen = append(seen, it)
 		}
 		for _, it := range seen {
-			ms.Items = append(ms.Items, ManifestItem{ID: it.ID, Label: it.Label, Route: it.Route, Group: menuGroup(it, groups), Icon: it.Icon})
+			ms.Items = append(ms.Items, ManifestItem{ID: it.ID, Label: it.Label, Route: it.Route, Group: menuGroup(it, groups), Icon: it.Icon, Screen: it.Screen})
 		}
 		if s.ID == module.SectionContent {
 			for _, g := range groups {

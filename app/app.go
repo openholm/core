@@ -539,7 +539,10 @@ func (a *App) buildHandler() (h http.Handler, err error) {
 
 	var adm http.Handler
 	if a.cfg.AdminHost != "" {
-		adm = a.adminRouter()
+		var err error
+		if adm, err = a.adminRouter(); err != nil {
+			return nil, err
+		}
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if a.cfg.Dev { // a page served from the render cache never reaches the renderer's check
@@ -565,9 +568,12 @@ func health(w http.ResponseWriter, _ *http.Request) {
 	io.WriteString(w, "ok\n")
 }
 
-// adminRouter serves the admin host: health, the API and the SPA.
-func (a *App) adminRouter() http.Handler {
-	spa := admin.Handler(a.siteOrigins)
+// adminRouter serves the admin host: health, the API, the module admin extensions and the SPA.
+func (a *App) adminRouter() (http.Handler, error) {
+	spa, err := admin.Handler(a.siteOrigins)
+	if err != nil {
+		return nil, err
+	}
 	r := chi.NewRouter()
 	r.Use(middleware.GetHead) // HEAD is served wherever GET is
 	r.Get("/_health", health)
@@ -589,9 +595,10 @@ func (a *App) adminRouter() http.Handler {
 	// MCP clients probe /.well-known/oauth-* after a 401: a plain 404 says there is no OAuth, where the SPA's HTML
 	// would look like a document.
 	r.Handle("/.well-known/*", http.NotFoundHandler())
+	r.Get("/assets/ext/{module}/*", a.serveExtension)
 	r.NotFound(spa.ServeHTTP)
 	r.MethodNotAllowed(spa.ServeHTTP)
-	return r
+	return r, nil
 }
 
 // adminDeps are what the admin API is built with. The throttle of access tokens is shared with /mcp
@@ -624,6 +631,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		Strings:      func() map[string]string { return a.uiStrings },
 		ModuleOps:    a.apiOps,
 		Badges:       a.moduleBadges(),
+		Extensions:   a.extensionURLs,
 		ModuleOf:     a.moduleOf,
 		ModuleOn:     a.moduleOn,
 		Modules:      a.Modules,

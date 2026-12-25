@@ -788,3 +788,70 @@ func TestManifestSiteBrandTrashedLogo(t *testing.T) {
 		t.Errorf("brand with a trashed logo only = %+v", m.Brand)
 	}
 }
+
+// The manifest lists the admin extensions of the modules on for the site, and a menu item's screen.
+func TestManifestExtensions(t *testing.T) {
+	c := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) {
+		d.Menu = func() []module.MenuItem {
+			return []module.MenuItem{
+				{Section: module.SectionSiteGeneral, ID: "redirects", Label: "Redirects", Route: "/x/seo/redirects", Screen: "redirects"},
+				{Section: module.SectionSiteGeneral, ID: "shop", Label: "Shop", Route: "/x/shop", Screen: "home"},
+			}
+		}
+		d.Extensions = func() map[string]ManifestExtension {
+			return map[string]ManifestExtension{
+				"seo":  {Entry: "/assets/ext/seo/assets/index-1.js", CSS: []string{"/assets/ext/seo/assets/index-1.css"}},
+				"shop": {Entry: "/assets/ext/shop/assets/index-2.js", CSS: []string{}},
+			}
+		}
+		d.ModuleOf = func(kind, id string) string {
+			switch {
+			case kind == OwnedMenu && id == "site.general/redirects":
+				return "seo"
+			case kind == OwnedMenu && id == "site.general/shop":
+				return "shop"
+			}
+			return ""
+		}
+		d.ModuleOn = func(_ context.Context, _ int64, m string) (bool, error) { return m != "shop", nil }
+	})
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
+	if rec.Code != 200 {
+		t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+	}
+	var m struct {
+		Sections []struct {
+			Items []struct {
+				ID     string  `json:"id"`
+				Screen *string `json:"screen"`
+			} `json:"items"`
+		} `json:"sections"`
+		Extensions map[string]struct {
+			Entry string   `json:"entry"`
+			CSS   []string `json:"css"`
+		} `json:"extensions"`
+	}
+	decode(t, rec, &m)
+	if len(m.Extensions) != 1 || m.Extensions["seo"].Entry != "/assets/ext/seo/assets/index-1.js" ||
+		len(m.Extensions["seo"].CSS) != 1 {
+		t.Errorf("extensions = %+v, want seo only", m.Extensions)
+	}
+	screens := map[string]string{}
+	for _, s := range m.Sections {
+		for _, it := range s.Items {
+			if it.Screen != nil {
+				screens[it.ID] = *it.Screen
+			}
+		}
+	}
+	if len(screens) != 1 || screens["redirects"] != "redirects" {
+		t.Errorf("screens = %v, want redirects only (shop's module is off; core items have none)", screens)
+	}
+
+	// Without extensions the field is an empty object, not null.
+	c = newCollEnvFull(t, collPerms, nil, nil)
+	rec = c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
+	if !strings.Contains(rec.Body.String(), `"extensions":{}`) {
+		t.Errorf("manifest without extensions: %s", rec.Body)
+	}
+}

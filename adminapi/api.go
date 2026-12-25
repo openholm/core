@@ -104,6 +104,9 @@ type Deps struct {
 	// of the site's admin (nil: everything is on).
 	ModuleOf func(kind, id string) string
 	ModuleOn func(ctx context.Context, siteID int64, module string) (bool, error)
+	// Extensions lists the module admin extensions by module name, every module that serves one (the manifest keeps
+	// those on for the site). Nil: none.
+	Extensions func() map[string]ManifestExtension
 	// Modules lists the build's modules as a site has them; SetModule switches one, refusing a locked one
 	// (*LockedError) and an unknown one (ErrUnknownModule), and announces the change (nil: no modules).
 	Modules   func(ctx context.Context, siteID int64) ([]ModuleOut, error)
