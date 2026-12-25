@@ -128,7 +128,7 @@ that needs one (a start-time check, a hook on the build) belongs in a module the
   site an unavailable block renders nothing (logged once per theme and block type).
 - Admin: in the editor an unavailable block is a locked card "Block from theme {theme} — not available with the
   current theme" whose only action is Delete; the publish checklist lists it as a suggestion and publishing stays
-  possible; the theme switch confirm says how many pages use blocks the new theme lacks.
+  possible; the theme switch confirm names the pages and the blocks the new theme lacks.
 - Optional Go prepare step: `r.PrepareBlock("starter-pricing", f)` where `f(ctx, data) (data, error)`.
 - Content shared by several themes belongs in a module block, not in a theme block: another theme shows nothing for a
   theme's own block, so a page built from them empties on a theme switch. A theme block is for content only this theme

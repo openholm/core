@@ -376,6 +376,17 @@
   color: var(--openholm-color-text-3);
 }
 
+/* A finger on a phone: each page on its own line height, the button apart from the last link. */
+@media (max-width: 720px) {
+  .impactPages li {
+    padding: var(--openholm-space-8) 0;
+  }
+
+  .impactMore {
+    min-height: 44px;
+  }
+}
+
 /* Theme texts: search and filter above one card per key; rows as the per-language fields of the settings forms. */
 .textsTools {
   display: flex;
