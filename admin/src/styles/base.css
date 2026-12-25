@@ -66,6 +66,8 @@ main {
     --openholm-size-control-sm: 44px;
     --openholm-size-control-md: 44px;
     --openholm-size-control-lg: 44px;
+    /* The margin of every screen, and what the full-bleed ones undo. */
+    --openholm-space-24: 16px;
   }
 
   body {
@@ -76,9 +78,5 @@ main {
   textarea,
   select {
     font-size: 16px !important;
-  }
-
-  main {
-    padding: var(--openholm-space-16);
   }
 }

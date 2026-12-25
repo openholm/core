@@ -103,3 +103,34 @@
   color: var(--openholm-color-text-3);
   font-size: 14px;
 }
+
+/* A phone: the palette is a screen of its own, above the keyboard. */
+@media (max-width: 720px) {
+  .scrim {
+    padding: 0 0 var(--openholm-keyboard, 0px);
+    background: var(--openholm-color-raised);
+  }
+
+  .palette {
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    padding-top: env(safe-area-inset-top);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .field {
+    padding: var(--openholm-space-4) var(--openholm-space-4) var(--openholm-space-4) var(--openholm-space-16);
+  }
+
+  .option {
+    min-height: 48px;
+    font-size: var(--openholm-font-size-16);
+  }
+
+  .kbd {
+    display: none;
+  }
+}

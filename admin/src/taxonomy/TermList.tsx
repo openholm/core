@@ -6,6 +6,7 @@ import { ApiError } from "../api/errors";
 import { t } from "../i18n/t";
 import { NotFound } from "../shell/Placeholders";
 import { useShell } from "../shell/context";
+import { PhoneTitle, usePhoneFrame } from "../shell/phoneFrame";
 import { Button, EmptyState, InlineAlert, Skeleton, StatusPill, useToast } from "../ui";
 import table from "../ui/Table.module.css";
 import { Dot, Legend, shapeOf, shapeWord } from "../content/coverage";
@@ -103,6 +104,7 @@ function useSettled(value: string, wait: number): string {
 
 function Terms({ type }: { type: string }) {
   const { site, manifest, lang } = useShell();
+  const phoneFrame = usePhoneFrame();
   const collection = manifest.collections[type]!;
   const vocab = vocabOf(type);
   const locale = lang;
@@ -193,7 +195,10 @@ function Terms({ type }: { type: string }) {
     <div className={list.page}>
       {/* The List frame of the content lists: heading and count, search row, flush table, footer. */}
       <header className={list.header}>
-        <h1 className={list.heading}>{label}</h1>
+        <h1 className={list.heading}>
+          <PhoneTitle>{label}</PhoneTitle>
+        </h1>
+        {phoneFrame.language}
         {all.data && !isEmpty && <span className={list.count}>{t("list.count", { n: total, locale })}</span>}
         <span className={list.grow} />
         {!isEmpty && create}

@@ -71,3 +71,10 @@
 .spacer {
   flex: 1;
 }
+
+/* A phone has the bottom bar instead (this one shows only while the person's data loads). */
+@media (max-width: 720px) {
+  .rail {
+    display: none;
+  }
+}

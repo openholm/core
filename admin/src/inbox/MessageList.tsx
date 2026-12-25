@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 import { useEffect, useState } from "react";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
+import { PhoneTitle } from "../shell/phoneFrame";
 import { Button, EmptyState, Menu } from "../ui";
 import type { CsvSep, Folder, MessageRow } from "./api";
 import styles from "./inbox.module.css";
@@ -69,7 +70,9 @@ export function MessageList(p: MessageListProps) {
   return (
     <section className={styles.list} aria-label={t("inbox.list.label")}>
       <header className={styles.listHead}>
-        <h2 className={styles.listTitle}>{t(`inbox.folder.${p.folder}`)}</h2>
+        <h2 className={styles.listTitle}>
+          <PhoneTitle>{t(`inbox.folder.${p.folder}`)}</PhoneTitle>
+        </h2>
         {p.folder === "inbox" && p.unread > 0 && <span className={styles.listSub}>{t("inbox.list.unread", { n: p.unread })}</span>}
         {p.folder === "spam" && p.total !== undefined && p.total > 0 && (
           <span className={styles.listSub}>{t("inbox.list.spamShown", { total: p.total, shown: p.rows.length })}</span>

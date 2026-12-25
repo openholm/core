@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
+import { PhoneTitle } from "../shell/phoneFrame";
 import { Button, InlineAlert } from "../ui";
 import type { ListParams, MediaItem, Refusal } from "./api";
 import { ACCEPT, formatSize, splitFiles, useMediaPages } from "./api";
@@ -206,7 +207,9 @@ export function Library() {
   return (
     <section className={styles.library} aria-label={t("media.lib.label")} {...drag}>
       <header className={styles.head}>
-        <h1 className={styles.title}>{t("media.lib.title")}</h1>
+        <h1 className={styles.title}>
+          <PhoneTitle>{t("media.lib.title")}</PhoneTitle>
+        </h1>
         <span className={styles.count}>{countLine(filters, stats.data, known)}</span>
         <span className={styles.grow} />
         {canManage && (

@@ -18,8 +18,12 @@ interface Props {
   entry: RailEntry;
   siteName: string;
   // The element screens draw into (PanelContent).
-  slotRef: (el: HTMLElement | null) => void;
+  slotRef?: (el: HTMLElement | null) => void;
   overlay: boolean;
+  // Drawn inside the section sheet of a phone: no frame of its own, no Back, no way to make a document. The one item of a
+  // section shows too, unless the screen fills the slot.
+  phone?: boolean;
+  filled?: boolean;
   // The site and the working language (the saved views' counts).
   site?: number;
   lang?: string;
@@ -27,7 +31,7 @@ interface Props {
 
 // The section panel (232px) of the rail entry that is active: Content with its groups, settings mode, or
 // what the screen puts into the slot (Inbox). Nothing here is hard-coded: the items and groups come from the manifest.
-export function SectionPanel({ manifest, entry, siteName, slotRef, overlay, site, lang = "" }: Props) {
+export function SectionPanel({ manifest, entry, siteName, slotRef, overlay, phone = false, filled = false, site, lang = "" }: Props) {
   const settingsMode = entry.id === SETTINGS;
   const label = settingsMode ? t("nav.settings") : entry.label;
 
@@ -48,21 +52,22 @@ export function SectionPanel({ manifest, entry, siteName, slotRef, overlay, site
     target?.focus();
   }, [settingsMode]);
 
+  const Frame = phone ? "div" : "aside";
   return (
-    <aside aria-label={t("nav.panel", { section: label })} className={`${styles.panel} ${overlay ? styles.overlay : ""}`}>
+    <Frame aria-label={phone ? undefined : t("nav.panel", { section: label })} className={phone ? styles.phonePanel : `${styles.panel} ${overlay ? styles.overlay : ""}`}>
       {settingsMode ? (
-        <SettingsNav navRef={navRef} sections={manifest.sections} siteName={siteName} />
+        <SettingsNav navRef={navRef} sections={manifest.sections} siteName={siteName} back={!phone} />
       ) : entry.id === "content" ? (
-        <ContentNav navRef={navRef} manifest={manifest} entry={entry} site={site} lang={lang} />
+        <ContentNav navRef={navRef} manifest={manifest} entry={entry} site={site} lang={lang} create={!phone} />
       ) : (
-        entry.items.length > 1 && (
+        (entry.items.length > 1 || (phone && !filled)) && (
           <nav ref={navRef} aria-label={entry.label} className={styles.nav}>
             <ItemList items={entry.items} />
           </nav>
         )
       )}
       <div ref={slotRef} className={styles.slot} />
-    </aside>
+    </Frame>
   );
 }
 
@@ -72,12 +77,15 @@ function ContentNav({
   entry,
   site,
   lang,
+  create,
 }: {
   navRef: React.RefObject<HTMLElement | null>;
   manifest: Manifest;
   entry: RailEntry;
   site?: number;
   lang: string;
+  // "+" in the head: makes a document.
+  create: boolean;
 }) {
   const navigate = useNavigate();
   // "+": the types the person may create, in the menu's order; a vocabulary's terms are made on its own list.
@@ -99,7 +107,7 @@ function ContentNav({
     <nav ref={navRef} aria-label={entry.label} className={styles.nav}>
       <div className={styles.panelHead}>
         <span className={styles.panelTitle}>{entry.label}</span>
-        {creatable.length > 0 && <Menu label={t("nav.newDocument")} trigger={<Plus size={16} aria-hidden="true" />} items={creatable} align="end" />}
+        {create && creatable.length > 0 && <Menu label={t("nav.newDocument")} trigger={<Plus size={16} aria-hidden="true" />} items={creatable} align="end" />}
       </div>
       {types.length > 0 && <Group title={t("nav.group.types")} items={types} icon={doc} />}
       {declared.map((g) => {
@@ -127,14 +135,14 @@ function Group({ title, items, icon }: { title: string; items: Item[]; icon: Rea
 }
 
 // Settings mode (dc88912): Back, the site's sections and the workspace's.
-function SettingsNav({ navRef, sections, siteName }: { navRef: React.RefObject<HTMLElement | null>; sections: Sections; siteName: string }) {
+function SettingsNav({ navRef, sections, siteName, back }: { navRef: React.RefObject<HTMLElement | null>; sections: Sections; siteName: string; back: boolean }) {
   const filled = sections.filter((s) => s.items.length > 0);
   const main = filled.filter((s) => s.area === "main");
   const site = filled.filter((s) => s.area === "site");
   const workspace = filled.filter((s) => s.area === "workspace");
   return (
     <nav ref={navRef} aria-label={t("nav.settings")} className={styles.nav}>
-      {main.length > 0 && (
+      {back && main.length > 0 && (
         <Link to={lastMainPath() ?? "/"} className={styles.item} data-sidebar-back="">
           <ArrowLeft size={16} aria-hidden="true" className={styles.entryIcon} />
           {t("nav.back")}

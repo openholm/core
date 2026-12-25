@@ -1,9 +1,11 @@
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { t } from "../../i18n/t";
+import { IconButton } from "../../ui";
+import { usePhone } from "../../ui/usePhone";
 import type { Manifest, Me, MeSite } from "../context";
 import { keysFor } from "../shortcuts";
 import { useTheme } from "../theme";
@@ -27,6 +29,7 @@ interface Props {
 // search across sites is not built yet.
 export function Palette({ onClose, me, site, manifest, lang, locales, setLang }: Props) {
   const uid = useId();
+  const phone = usePhone();
   const navigate = useNavigate();
   const [, setTheme] = useTheme();
   const [text, setText] = useState("");
@@ -88,6 +91,7 @@ export function Palette({ onClose, me, site, manifest, lang, locales, setLang }:
             }}
             onKeyDown={onKey}
           />
+          {phone && <IconButton label={t("ui.close")} icon={<X size={20} />} onClick={onClose} />}
         </div>
         <div id={`${uid}-list`} role="listbox" aria-label={t("palette.label")} className={styles.list}>
           {groups.map((g) => (

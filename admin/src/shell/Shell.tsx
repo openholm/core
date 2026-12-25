@@ -1,5 +1,5 @@
 import { FolderOpen } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { UNAUTHORIZED_EVENT } from "../api/client";
 import { AuthLayout } from "../auth/AuthLayout";
@@ -12,11 +12,16 @@ import { t } from "../i18n/t";
 import { Button, EmptyState, InlineAlert, Skeleton, ToastProvider, useToast } from "../ui";
 import { rememberMainPath } from "./lastMainPath";
 import { PanelSlotProvider, usePanelSlotState } from "./panelSlot";
+import { BottomBar } from "./BottomBar";
+import { PhoneFrameProvider } from "./phoneFrame";
 import { activeRail, railSections, SETTINGS } from "./railModel";
 import { Rail, RailLoading } from "./Rail";
 import { SectionPanel } from "./SectionPanel";
 import { SessionExpiredDialog } from "./SessionExpiredDialog";
 import styles from "./Shell.module.css";
+import { Sheet } from "../ui/Sheet";
+import { useKeyboardInset } from "../ui/useKeyboardInset";
+import { usePhone } from "../ui/usePhone";
 import { TopBar } from "./TopBar";
 import { Palette } from "./palette/Palette";
 import { Bell } from "./Bell";
@@ -217,8 +222,9 @@ function Frame({ me }: { me: Me }) {
   const active = sections ? activeRail(location.pathname, sections) : undefined;
   const railEntry = entries.find((e) => e.id === active);
   // Content and settings always have a panel; another section only with more than one item or a screen filling it.
+  const phone = usePhone();
   const panelShown =
-    !fold.folded && railEntry !== undefined && (railEntry.id === "content" || railEntry.id === SETTINGS || railEntry.items.length > 1 || slot.filled);
+    !phone && !fold.folded && railEntry !== undefined && (railEntry.id === "content" || railEntry.id === SETTINGS || railEntry.items.length > 1 || slot.filled);
 
   // Remember where the person was so Back in settings mode can return there; never a settings path.
   useEffect(() => {
@@ -248,7 +254,36 @@ function Frame({ me }: { me: Me }) {
 
   // The document tabs bar: only on document screens, once the screen itself shows.
   const tabs = useDocTabs({ userId: me.id, siteId: site?.id, manifest: manifest.data });
-  const tabsShown = outletShown && isEditorPath(location.pathname) && tabs.screen !== null;
+  const tabsShown = !phone && outletShown && isEditorPath(location.pathname) && tabs.screen !== null;
+
+  // A phone: the sections open as a sheet, by the rail entry's id; any navigation closes it.
+  const [sheet, setSheet] = useState<string | null>(null);
+  const sheetEntry = phone ? entries.find((e) => e.id === sheet) : undefined;
+  useEffect(() => setSheet(null), [location.key]);
+  // Screens that take the whole phone (an open message) hide the bars; a document always does.
+  const [hiding, setHiding] = useState(0);
+  const hide = useCallback(() => {
+    setHiding((n) => n + 1);
+    return () => setHiding((n) => n - 1);
+  }, []);
+  const barsShown = !phone || (hiding === 0 && !isEditorPath(location.pathname));
+  const keyboard = useKeyboardInset();
+  const bottomBar = phone && barsShown && keyboard === 0 && sections !== undefined;
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty("--openholm-keyboard", `${phone ? keyboard : 0}px`);
+    root.setProperty("--openholm-bottom-bar", bottomBar ? "calc(62px + env(safe-area-inset-bottom, 0px))" : "0px");
+    return () => {
+      root.removeProperty("--openholm-keyboard");
+      root.removeProperty("--openholm-bottom-bar");
+    };
+  }, [phone, keyboard, bottomBar]);
+  const language = manifest.data && locales && locales.length > 1 && <LanguageMenu lang={lang} locales={locales} defaultLocale={defaultLocale} onPick={setLang} />;
+  const phoneFrame = useMemo(
+    () => ({ phone, hide, openSections: () => setSheet(active ?? null), language: phone ? language : null }),
+    // The switcher is made of these.
+    [phone, hide, active, lang, locales?.join(" "), defaultLocale, setLang],
+  );
 
   let content;
   if (!site) {
@@ -257,7 +292,9 @@ function Frame({ me }: { me: Me }) {
     content = (
       <ShellContext value={{ me, site, manifest: manifest.data, setSite, lang, setLang, locales }}>
         <PanelSlotProvider value={slot.value}>
-          <Outlet />
+          <PhoneFrameProvider value={phoneFrame}>
+            <Outlet />
+          </PhoneFrameProvider>
         </PanelSlotProvider>
       </ShellContext>
     );
@@ -273,16 +310,19 @@ function Frame({ me }: { me: Me }) {
 
   return (
     <div className={styles.frame}>
-      <TopBar
-        me={me}
-        site={site}
-        siteBrand={siteBrand}
-        onSearch={site && manifest.data ? openPalette : undefined}
-        language={manifest.data && locales && <LanguageMenu lang={lang} locales={locales} defaultLocale={defaultLocale} onPick={setLang} />}
-        bell={site && manifest.data && <Bell site={site.id} inboxUnread={inboxUnread} scheduledFailed={scheduledFailed} />}
-      />
+      {barsShown && (
+        <TopBar
+          me={me}
+          site={site}
+          siteBrand={siteBrand}
+          onSearch={site && manifest.data ? openPalette : undefined}
+          phone={phone}
+          language={phone ? undefined : language}
+          bell={site && manifest.data && <Bell site={site.id} inboxUnread={inboxUnread} scheduledFailed={scheduledFailed} />}
+        />
+      )}
       <div className={styles.body}>
-        {sections ? <Rail entries={entries} active={active} counts={{ messages: inboxUnread }} onActiveClick={fold.narrow || (fold.folded && !isEditorPath(location.pathname)) ? fold.toggle : undefined} /> : <RailLoading />}
+        {phone ? null : sections ? <Rail entries={entries} active={active} counts={{ messages: inboxUnread }} onActiveClick={fold.narrow || (fold.folded && !isEditorPath(location.pathname)) ? fold.toggle : undefined} /> : <RailLoading />}
         {panelShown && railEntry && manifest.data && (
           <SectionPanel manifest={manifest.data} entry={railEntry} siteName={siteName ?? ""} slotRef={slot.setEl} overlay={fold.overlay} site={site?.id} lang={lang} />
         )}
@@ -304,6 +344,25 @@ function Frame({ me }: { me: Me }) {
           <TabUnsavedContext value={tabs.setUnsaved}>{content}</TabUnsavedContext>
         </main>
       </div>
+      {bottomBar && <BottomBar entries={entries} active={active} counts={{ messages: inboxUnread }} onSections={setSheet} />}
+      {sheetEntry && manifest.data && (
+        <Sheet label={t("nav.panel", { section: sheetEntry.settings ? t("nav.settings") : sheetEntry.label })} onClose={() => setSheet(null)}>
+          {/* The item of the screen already open navigates nowhere new, but closes the sheet all the same. */}
+          <div onClick={(e) => (e.target as Element).closest("a") && setSheet(null)}>
+            <SectionPanel
+              manifest={manifest.data}
+              entry={sheetEntry}
+              siteName={siteName ?? ""}
+              slotRef={sheetEntry.id === active ? slot.setEl : undefined}
+              overlay={false}
+              phone
+              filled={sheetEntry.id === active && slot.filled}
+              site={site?.id}
+              lang={lang}
+            />
+          </div>
+        </Sheet>
+      )}
       {palette && site && manifest.data && (
         <Palette onClose={closePalette} me={me} site={site} manifest={manifest.data} lang={lang} locales={locales ?? [defaultLocale]} setLang={setLang} />
       )}

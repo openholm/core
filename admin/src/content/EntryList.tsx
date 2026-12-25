@@ -7,6 +7,7 @@ import { ApiError } from "../api/errors";
 import { t } from "../i18n/t";
 import { NotFound } from "../shell/Placeholders";
 import { useShell } from "../shell/context";
+import { PhoneTitle, usePhoneFrame } from "../shell/phoneFrame";
 import { Avatar, Button, EmptyState, InlineAlert, StatusPill, Table, useConfirm, useToast } from "../ui";
 import type { MenuItem, TableColumn } from "../ui";
 import { canPublishAll, canUnpublishAll, outcomeToast, publishAll, unpublishAll } from "./allLanguages";
@@ -61,6 +62,7 @@ export function EntryList() {
 
 function List({ type }: { type: string }) {
   const { me, site, manifest, lang } = useShell();
+  const phoneFrame = usePhoneFrame();
   const collection = manifest.collections[type]!;
   const { perms } = collection;
   const navigate = useNavigate();
@@ -585,7 +587,10 @@ function List({ type }: { type: string }) {
   return (
     <div className={styles.page} onKeyDown={onKeyDown}>
       <header className={styles.header}>
-        <h1 className={styles.heading}>{pluralText(collection)}</h1>
+        <h1 className={styles.heading}>
+          <PhoneTitle>{pluralText(collection)}</PhoneTitle>
+        </h1>
+        {phoneFrame.language}
         {entries.data && <span className={styles.count}>{t("list.count", { n: shown.filter((e) => !missing(e)).length, locale: lang })}</span>}
         <span className={styles.grow} />
         {!isEmpty && <ViewToggle mode={params.mode} onChange={state.setMode} />}

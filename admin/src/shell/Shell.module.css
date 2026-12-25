@@ -257,3 +257,38 @@
   font-size: var(--openholm-font-size-12);
   font-variant-numeric: tabular-nums;
 }
+
+/* The section panel's content inside a sheet (a phone). */
+.phonePanel {
+  display: flex;
+  flex-direction: column;
+}
+
+.phonePanel .item {
+  min-height: 48px;
+  gap: var(--openholm-space-12);
+  font-size: var(--openholm-font-size-16);
+}
+
+.phonePanel .panelTitle {
+  font-size: var(--openholm-font-size-16);
+}
+
+.phonePanel .badge {
+  min-width: 44px;
+  height: 44px;
+  right: 0;
+  font-size: var(--openholm-font-size-14);
+}
+
+@media (max-width: 720px) {
+  .frame {
+    min-height: 100dvh;
+    padding-bottom: var(--openholm-bottom-bar, 0px);
+  }
+
+  .topbar {
+    height: calc(var(--openholm-size-header) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}

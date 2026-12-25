@@ -315,3 +315,59 @@
   font-size: 13px;
   text-decoration: none;
 }
+
+/* A phone: the site on the left, three icons on the right; popovers take the width of the screen. */
+@media (max-width: 720px) {
+  .bar {
+    height: calc(var(--openholm-size-header) + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) var(--openholm-space-4) 0 var(--openholm-space-8);
+  }
+
+  .left {
+    min-width: 0;
+  }
+
+  .right {
+    gap: 0;
+  }
+
+  .siteName,
+  .siteButton {
+    height: 44px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .iconButton {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dot {
+    top: 11px;
+    right: 12px;
+  }
+
+  .ctlButton {
+    height: 44px;
+  }
+
+  .pop {
+    position: fixed;
+    top: calc(var(--openholm-size-header) + env(safe-area-inset-top, 0px) + 4px);
+    right: var(--openholm-space-8);
+    left: var(--openholm-space-8);
+    width: auto !important;
+    max-height: calc(100dvh - 140px);
+  }
+
+  .find,
+  .option {
+    min-height: 44px;
+  }
+
+  .option {
+    font-size: var(--openholm-font-size-16);
+  }
+}

@@ -294,3 +294,15 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+@media (max-width: 720px) {
+  .page {
+    min-height: calc(100dvh - var(--openholm-size-header) - var(--openholm-bottom-bar, 0px));
+  }
+
+  .header {
+    flex-wrap: wrap;
+    gap: var(--openholm-space-4) var(--openholm-space-12);
+    padding: var(--openholm-space-8) var(--openholm-space-16);
+  }
+}
