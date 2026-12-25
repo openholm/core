@@ -147,6 +147,21 @@ const { api } = renderExtension(<Redirects />, {
 A route answers its JSON, a function of the request body, `undefined` (204) or a `FakeProblem`; `api.calls` and
 `api.bodies` record what was sent. Use the test kit's `screen`, `fireEvent`, `within`, `waitFor` and `userEvent`.
 
+## Phones
+
+Up to 720 px wide the admin takes its phone form, and an extension's screen comes along. By themselves:
+
+- a `Menu` opens as a sheet from the bottom;
+- a `Modal` fills the screen, its footer above the keyboard; `phone="dialog"` keeps a short one a small centred dialog,
+  as `ConfirmDialog` is;
+- a `Repeater` puts an item's buttons under it and asks before it deletes one;
+- a `Table` scrolls sideways inside its box, or draws rows when it says how one reads: `phoneRow={(r) => ({ title, status,
+  line, to })}`, with `onSelect` in place of `to` for a row that opens something here;
+- controls are at least 44 px high and inputs use 16 px text.
+
+The rest is the screen's own: one column, nothing wider than the screen, and nothing that only a hover or a drag can
+do. Put such rules in `@media (max-width: 720px)`, and look at the screen at 390 px.
+
 ## Dev
 
 In `make dev` (`OPENHOLM_DEV=1`) the core reads an extension's files and manifest from the module's source dir on

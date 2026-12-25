@@ -853,4 +853,11 @@ button.point:focus-visible {
   .head > * {
     flex: none;
   }
+
+  /* Close stays in sight. */
+  .head > :last-child {
+    position: sticky;
+    right: 0;
+    background: var(--openholm-color-raised);
+  }
 }
