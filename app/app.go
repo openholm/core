@@ -352,6 +352,9 @@ func (a *App) init(mods []module.Module, themes []module.Theme) error {
 	if err := a.loadThemes(themes, defaults); err != nil {
 		return err
 	}
+	if err := a.checkWidgetNames(); err != nil {
+		return err
+	}
 	if len(a.themes()) == 0 {
 		slog.Warn("no themes in the build")
 	}

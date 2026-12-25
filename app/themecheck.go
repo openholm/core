@@ -139,6 +139,7 @@ func (a *App) checkTheme(id string) []finding {
 	c.patterns()
 	c.supports()
 	c.fields()
+	c.widgets()
 	c.goImports()
 	c.rawMarkup()
 	if c.th.Dir == c.part.SourceDir() {

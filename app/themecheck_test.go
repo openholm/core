@@ -602,3 +602,34 @@ func TestCheckBlockVisibleWhen(t *testing.T) {
 		t.Errorf("findings:\n%s", got)
 	}
 }
+
+// A theme may name a module widget in its blocks and settings when it requires that module and the module serves an
+// admin extension.
+func TestThemeCheckWidgets(t *testing.T) {
+	th := goTheme(t, "wid", map[string]string{
+		"theme.json": `{
+  "id": "wid",
+  "name": "Wid",
+  "version": "1.0.0",
+  "requires": {"modules": {"organization": "^0.1", "plain": "^0.1"}},
+  "settings": {"type": "object", "properties": {"note": {"type": "string", "x-openholm-widget": "plain.x"}}}
+}`,
+		"blocks/hours.schema.json": `{"label":"Hours","schema":{"type":"object","properties":{` +
+			`"week":{"type":"array","x-openholm-widget":"organization.hours"},` +
+			`"pin":{"type":"object","x-openholm-widget":"geo.map"},` +
+			`"logo":{"type":"string","x-openholm-widget":"media"}}}}`,
+		"blocks/hours.html": `{{define "block/hours"}}<p>{{.week}}{{.pin}}{{.logo}}</p>{{end}}`,
+	}, nil)
+	org := extMod{"organization", sdkReq, func(r module.Registrar) { r.AdminExtension(viteDist(), "src/index.tsx") }}
+	a := checkApp(t, org, funcsMod{name: "plain"}, th)
+	var got []string
+	for _, l := range checkLines(t, a, "wid") {
+		if strings.Contains(l, "widget") {
+			got = append(got, l)
+		}
+	}
+	sameLines(t, got, []string{
+		`blocks/hours.schema.json:1: widget "geo.map" needs module "geo" in "requires"`,
+		`theme.json:6: widget "plain.x": module "plain" serves no admin extension`,
+	})
+}
