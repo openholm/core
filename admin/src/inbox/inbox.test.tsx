@@ -761,7 +761,8 @@ describe("inbox", () => {
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete message" }));
     await waitFor(() => expect(api.count("DELETE /modules/forms/1/messages/:id")).toBe(1));
     await waitFor(() => expect(screen.queryByRole("option", { name: /Mary Koval/ })).toBeNull());
-    expect(screen.getByText("Choose a message")).toBeTruthy();
+    // As after Spam: the closing of the message may come a render after the list.
+    expect(await screen.findByText("Choose a message")).toBeTruthy();
     expect(s.inbox.map((r) => r.id)).toEqual([2, 3]);
   });
 
