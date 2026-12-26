@@ -2000,21 +2000,40 @@ describe("working content language", () => {
     await waitFor(() => expect(asked).toEqual(["en"]));
   });
 
-  it("new page uses the working language", async () => {
+  it("a new page starts in the default language, whatever language is picked, and says so", async () => {
     localStorage.setItem("openholm.lang.1", "uk");
     const asked: (string | null)[] = [];
     signedIn({
       "GET /sites": locales,
       "POST /sites/1/collections/pages/entries": (req) => {
         asked.push(new URL(req.url).searchParams.get("locale"));
-        return json(entryOf({ id: "e9", locale: "uk" }), 201);
+        return json(entryOf({ id: "e9" }), 201);
       },
-      "GET /sites/1/collections/pages/entries/e9": () => json(entryOf({ id: "e9", locale: "uk" })),
+      "GET /sites/1/collections/pages/entries/e9": () => json(entryOf({ id: "e9" })),
     });
     renderApp("/c/pages/new");
-    fireEvent.change(await titleField(), { target: { value: "Про мене" } });
+    expect(await screen.findByText(/starts in en/)).toBeTruthy();
+    fireEvent.change(await titleField(), { target: { value: "About" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(asked).toEqual(["uk"]));
+    await waitFor(() => expect(asked).toEqual(["en"]));
+  });
+
+  // The server takes a new document in the default language only.
+  it("a role for other languages only is offered no New", async () => {
+    const m = manifestOf(1);
+    const routes: Routes = {
+      "GET /sites": locales,
+      "GET /sites/1/manifest": () => json({ ...m, site: { ...m.site, editLocales: ["uk"] } }),
+      [LIST]: () => json([entryOf()]),
+    };
+    signedIn(routes);
+    const list = renderApp("/c/pages");
+    expect(await screen.findByRole("link", { name: "About" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+    list.unmount();
+    signedIn(routes);
+    renderApp("/c/pages/new");
+    expect((await screen.findByRole("alert")).textContent).toContain("You cannot create pages here.");
   });
 });
 

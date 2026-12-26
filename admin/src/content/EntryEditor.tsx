@@ -43,6 +43,7 @@ import phoneStyles from "./phone/phone.module.css";
 import { PhoneBack, PhoneHeader } from "./phone/PhoneHeader";
 import { useLayer } from "./phone/useLayer";
 import { usePhone } from "../ui/usePhone";
+import { mayCreate } from "./mayCreate";
 import type { CanvasGlobals } from "./globals";
 import type { DocUse } from "./globals";
 import { GLOBAL_TYPE, useCreateGlobal, useGlobalUses, useGlobals } from "./globals";
@@ -102,7 +103,8 @@ export function EntryEditor() {
 
 function NewEntry({ type }: { type: string }) {
   const { manifest } = useShell();
-  if (!manifest.collections[type]?.perms.create) {
+  const collection = manifest.collections[type];
+  if (!collection || !mayCreate(collection, manifest.site)) {
     return (
       <Bare type={type}>
         <InlineAlert tone="error">{t("editor.noCreate")}</InlineAlert>
@@ -356,9 +358,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const defaultLocale = manifest.site.defaultLocale;
   const translation = !isNew && base.locale !== "" && base.locale !== defaultLocale;
   const sharedKeys = useMemo(() => sharedFields(collection.fields), [collection.fields]);
-  // A new document is made in the working language (top bar), except of a type with shared fields: the content module
-  // keeps those on the default-language row only, so such a document starts there (owner, 2026-12-13).
-  const createLocale = isNew && sharedKeys.length > 0 ? defaultLocale : lang;
+  // A new document starts in the site's default language, whatever the working language is: the content module takes no
+  // other; the rest are added to it as translations.
+  const createLocale = isNew ? defaultLocale : lang;
   const unshared = translation ? sharedKeys : [];
   const defaultRow = base.languages.find((l) => l.locale === defaultLocale && l.id !== "");
   const shared = translation && sharedKeys.length > 0 ? { locale: defaultLocale, href: defaultRow ? `/c/${type}/${defaultRow.id}` : undefined } : undefined;
@@ -1012,7 +1014,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         {langs.banner}
         {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
         {isNew && createLocale !== lang && (
-          <InlineAlert tone="info">{t("editor.newInDefault", { locale: createLocale, lang, items: pluralText(collection).toLowerCase() })}</InlineAlert>
+          <InlineAlert tone="info">{t("editor.newInDefault", { locale: createLocale, lang })}</InlineAlert>
         )}
         <Stage
           type={type}

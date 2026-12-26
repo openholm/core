@@ -16,6 +16,7 @@ import { itemVars, labelText, pluralText } from "../content/labels";
 import { pillOf } from "../content/useEntry";
 import type { MoveBody, TreeTerm } from "./api";
 import { moveError, useMoveTerm, useVocabularyTree, vocabOf } from "./api";
+import { mayCreate } from "../content/mayCreate";
 import styles from "./TermList.module.css";
 
 // The search runs once typing rests.
@@ -182,7 +183,7 @@ function Terms({ type }: { type: string }) {
   const titleOf = (x: TreeTerm) => x.title || t("list.untitled");
 
   // Making a term is not offered on a phone, as for any document.
-  const create = collection.perms.create && !phoneFrame.phone ? (
+  const create = mayCreate(collection, manifest.site) && !phoneFrame.phone ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>

@@ -4,6 +4,7 @@ import { t } from "../../i18n/t";
 import type { Manifest, Me, MeSite } from "../context";
 import type { Theme } from "../theme";
 import { THEMES } from "../theme";
+import { mayCreate } from "../../content/mayCreate";
 
 export interface Command {
   id: string;
@@ -31,7 +32,7 @@ export function commandsFor(c: CommandContext): Command[] {
   for (const item of content?.items ?? []) {
     const type = item.route.startsWith("/c/") ? item.route.slice(3) : "";
     const col = c.manifest.collections[type];
-    if (col?.perms.create && col.kind !== "taxonomy") {
+    if (col && mayCreate(col, c.manifest.site) && col.kind !== "taxonomy") {
       out.push({ id: `new-${type}`, label: labelText(col, "new", "list.new"), run: () => void c.navigate(`/c/${type}/new`) });
     }
   }

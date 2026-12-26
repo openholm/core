@@ -293,7 +293,7 @@
   "delete.liftOne": "Its {item} moves one level up.",
   "editor.crumb.content": "Content",
   "editor.newTitle": "New entry",
-  "editor.newInDefault": "This one starts in {locale}: {items} keep some fields for every language there. Add {lang} once it is saved.",
+  "editor.newInDefault": "This one starts in {locale}, the site's default language. Add {lang} once it is saved.",
   "editor.saved": "Saved {time}",
   "editor.saving": "Saving…",
   "editor.offline": "Offline — changes kept",

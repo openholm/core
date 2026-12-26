@@ -11,6 +11,7 @@ import type { Manifest } from "./context";
 import { itemIcon } from "./itemIcons";
 import { editedUnder, SETTINGS } from "./railModel";
 import type { Item, RailEntry, Sections } from "./railModel";
+import { mayCreate } from "../content/mayCreate";
 import styles from "./Shell.module.css";
 
 interface Props {
@@ -92,7 +93,7 @@ function ContentNav({
   const creatable = entry.items.flatMap((it) => {
     const type = it.route.startsWith("/c/") ? it.route.slice(3) : "";
     const c = manifest.collections[type];
-    return c && c.perms.create && c.kind !== "taxonomy" ? [{ id: type, label: labelText(c, "new", "list.new"), onSelect: () => void navigate(`/c/${type}/new`) }] : [];
+    return c && mayCreate(c, manifest.site) && c.kind !== "taxonomy" ? [{ id: type, label: labelText(c, "new", "list.new"), onSelect: () => void navigate(`/c/${type}/new`) }] : [];
   });
   // Types by module: a module's group sits between Types and Workflow. An item naming a group the manifest
   // does not list shows in Types.

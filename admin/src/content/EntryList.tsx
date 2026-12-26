@@ -46,6 +46,7 @@ import { useViews } from "./list/views";
 import { useListState } from "./list/useListState";
 import type { Entry } from "./useEntry";
 import { entryQuery, pillOf, useEntries, useEntryCalls } from "./useEntry";
+import { mayCreate } from "./mayCreate";
 
 // The shape of a media file id (pid) a card's cover may name.
 const FILE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -555,7 +556,7 @@ function List({ type }: { type: string }) {
   };
 
   // Making a document is not offered on a phone.
-  const create = perms.create && !phoneFrame.phone ? (
+  const create = mayCreate(collection, manifest.site) && !phoneFrame.phone ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>
