@@ -6,6 +6,13 @@ import type { Entry } from "./useEntry";
 
 // How soon to look again whether a running save or publish has ended.
 const BUSY = 200;
+// A read that failed on the way (the network, a 5xx) is tried again after 1, 2 and 4 s.
+const RETRY = 1000;
+const RETRIES = 3;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// A refusal (403) is an answer: asking again changes nothing.
+const isRefusal = (err: unknown) => err instanceof ApiError && err.status < 500;
 
 // The changes that carry the version the entry has after them. A move to the trash leaves the version as it was.
 const VERSIONED = new Set(["content.saved", "content.published", "content.unpublished"]);
@@ -46,9 +53,10 @@ export function useFollowEntry(o: Follow) {
     async function run() {
       if (running) return;
       running = true;
+      let failed = 0;
       while (alive && waiting.length > 0) {
         if (latest.current.busy()) {
-          await new Promise((r) => setTimeout(r, BUSY));
+          await sleep(BUSY);
           continue;
         }
         // Looked at only now: a running save learns its version from its answer, which may come after the signal.
@@ -56,8 +64,15 @@ export function useFollowEntry(o: Follow) {
         waiting = [];
         if (todo.length === 0) break;
         const started = latest.current.operations();
-        const answer = await latest.current.read(id!).catch((err: unknown) => (err instanceof ApiError && err.status === 404 ? "gone" : null));
+        const answer = await latest.current.read(id!).catch((err: unknown) => (!isRefusal(err) ? "failed" : (err as ApiError).status === 404 ? "gone" : null));
         if (!alive) return;
+        if (answer === "failed") {
+          if (failed === RETRIES) break;
+          waiting.push(...todo);
+          await sleep(RETRY * 2 ** failed++);
+          continue;
+        }
+        failed = 0;
         if (latest.current.busy() || latest.current.operations() !== started) waiting.push(...todo);
         else if (answer === "gone") latest.current.gone();
         else if (answer) latest.current.fresh(answer);

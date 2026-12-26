@@ -386,7 +386,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const autosave = useAutosave({
     save: persist,
     auto: !isNew,
-    hasWork: () => !readOnly && (isNew || snapshotOf(draftRef.current) !== baseRef.current.snapshot),
+    hasWork: () => mayWrite() && (isNew || snapshotOf(draftRef.current) !== baseRef.current.snapshot),
   });
   // A stale upload placeholder left out of the start draft is a change to save, though nothing was typed.
   useEffect(() => {
@@ -403,7 +403,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     version: () => baseRef.current.version,
     same: sameDraft,
     take,
-    edited: () => !readOnly && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
+    edited: () => canEdit && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
     autosave,
     conflicts,
     reload,
@@ -425,6 +425,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const outOfScope = !isNew && editLocales.length > 0 && base.locale !== "" && !editLocales.includes(base.locale);
   const canEdit = !outOfScope && (isNew ? perms.create : perms.edit || (perms.editOwn && entry.createdBy === me.id));
   const readOnly = !canEdit || outside.gone;
+  function mayWrite(): boolean {
+    return canEdit && !outside.isGone();
+  }
   const translation = !isNew && entryLocale !== "" && entryLocale !== defaultLocale;
   // A new document starts in the site's default language, whatever the working language is: the content module takes no
   // other; the rest are added to it as translations.
@@ -482,8 +485,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   function fail(err: unknown, quiet = false) {
     if (err instanceof ApiError) {
       if (err.status === 409 && err.code === "conflict" && !isNew) {
-        conflicts.set({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
-        autosave.stop();
+        outside.conflict({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
         return;
       }
       if (err.status === 422) {
@@ -537,7 +539,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
 
   // One save of the newest draft with the newest version. The autosave hook calls it one at a time.
   async function persist() {
-    if (readOnly) return;
+    if (!mayWrite()) return;
     await operation.current?.catch(() => undefined);
     const sent = draftRef.current;
     if (!isNew && snapshotOf(sent) === baseRef.current.snapshot) return;
@@ -639,6 +641,14 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // The answer of a publish or unpublish: the draft itself is unchanged.
   const applied = (changed: Entry) => commit({ ...stateOf(changed, me.id, unshared), snapshot: baseRef.current.snapshot });
 
+  // The answer of a schedule set or dropped. Those calls take no version, so the entry in it may hold someone else's
+  // draft: then only the schedule is taken, and the draft is told of as one that was read.
+  function scheduled(answer: Entry) {
+    if (sameDraft(answer)) return applied(answer);
+    commit({ ...baseRef.current, schedule: stateOf(answer, me.id, unshared).schedule });
+    outside.fresh(answer);
+  }
+
   const publish = (note: string | undefined) =>
     run("publish", async () => {
       // Published elsewhere meanwhile: there is nothing left to do.
@@ -667,7 +677,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       try {
         const res = await calls.schedule(entry!.id, req);
         const own = res.entries.find((e) => e.id === entry!.id) ?? res.entries[0];
-        if (own) applied(own);
+        if (own) scheduled(own);
         setScheduling(false);
         const when = req.publishAt ?? req.unpublishAt;
         const done = when ? t(req.publishAt ? "schedule.done" : "schedule.doneUnpublish", { when: scheduleLabel(when, zone) }) : "";
@@ -688,7 +698,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // Cancel schedule drops everything pending; Dismiss drops the failed run's row.
   const unschedule = (actions: ("publish" | "unpublish")[], message?: string) =>
     run("schedule", async () => {
-      for (const action of actions) applied(await calls.unschedule(entry!.id, action));
+      for (const action of actions) scheduled(await calls.unschedule(entry!.id, action));
       if (message) toast.push({ message, tone: "success" });
     });
 
@@ -1135,7 +1145,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           />
         )}
         {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
-        {conflicts.banner}
+        {!outside.gone && conflicts.banner}
         {outside.banner}
         {!isNew && perms.publish && pending?.failed && (
           <ScheduleFailed failed={pending.failed} zone={zone} busy={busy === "schedule"} onReview={reviewFailed} onDismiss={() => void unschedule([pending.failed!.action])} />

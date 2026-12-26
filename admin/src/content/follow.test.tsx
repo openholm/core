@@ -42,6 +42,12 @@ function server(first: E = {}, second: E = {}, routes: Record<string, Handler> =
     [PUT1]: put("e1"),
     [`GET ${BASE}/e2`]: get("e2"),
     [`PUT ${BASE}/e2`]: put("e2"),
+    // Like the real one it takes no version and answers with the entry as it is now, whoever wrote it.
+    [`DELETE ${BASE}/e1/schedule`]: () => {
+      db["e1"] = { ...db["e1"]!, schedule: noSchedule };
+      return json(db["e1"]);
+    },
+    [`POST ${BASE}/e1/unpublish`]: () => problem(409, "conflict", { updatedByName: "Sam Rivera" }),
     ...routes,
   });
   return {
@@ -51,6 +57,10 @@ function server(first: E = {}, second: E = {}, routes: Record<string, Handler> =
     change(id: string, name: string, over: E) {
       db[id] = { ...db[id]!, updatedByName: "Sam Rivera", updatedAt: "2026-11-02T12:04:00Z", ...over, version: `v${++n}` };
       FakeEventSource.last.send({ name, type: "pages", doc: "d1", entry: id, version: `v${n}` });
+    },
+    restore(id: string, e: E) {
+      db[id] = { ...e, version: `v${++n}` };
+      FakeEventSource.last.send({ name: "content.saved", type: "pages", doc: "d1", entry: id, version: `v${n}` });
     },
     trash(id: string) {
       FakeEventSource.last.send({ name: "content.trashed", type: "pages", doc: "d1", entry: id, version: db[id]!["version"] });
@@ -247,6 +257,109 @@ describe("an open page follows what happens elsewhere", () => {
     expect(await screen.findByText("uk is outdated")).toBeTruthy();
   });
 
+  const scheduled = { schedule: { ...noSchedule, publishAt: "2026-11-02T12:00:00Z" } };
+  async function cancelSchedule() {
+    fireEvent.click(screen.getByRole("button", { name: "More publish options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Cancel schedule" }));
+    await waitFor(() => expect(screen.queryByText("Scheduled")).toBeNull());
+  }
+
+  it("cancelling a schedule under the notice does not take their draft for mine", async () => {
+    const s = server(scheduled);
+    await open();
+    s.change("e1", "content.saved", { fields: { title: "Theirs" } });
+    await screen.findByText(/changed this page/);
+    await cancelSchedule();
+    FakeEventSource.last.send({ name: "schedules.changed", type: "pages", entry: "e1" });
+    await settle();
+    expect(screen.getByText(/changed this page/)).toBeTruthy();
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    saveNow();
+    await settle();
+    expect(screen.getByRole("button", { name: "Keep mine" })).toBeTruthy();
+    expect(s.api.count(PUT1)).toBe(0);
+  });
+
+  it("cancelling a schedule before the signal of their save came tells of it", async () => {
+    const s = server(scheduled);
+    await open();
+    s.db["e1"] = { ...s.db["e1"]!, fields: { title: "Theirs" }, version: "v77", updatedByName: "Sam Rivera" };
+    await cancelSchedule();
+    expect(await screen.findByText(/^Sam Rivera changed this page at/)).toBeTruthy();
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    saveNow();
+    await settle();
+    expect(s.api.count(PUT1)).toBe(0);
+  });
+
+  it("back from the trash: what was typed is saved", async () => {
+    const s = server();
+    await open();
+    const was = s.db["e1"]!;
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    s.trash("e1");
+    await screen.findByText(/moved to the trash/);
+    s.restore("e1", was);
+    await waitFor(() => expect(screen.queryByText(/moved to the trash/)).toBeNull());
+    await waitFor(() => expect((s.db["e1"]!["fields"] as E)["title"]).toBe("Mine"));
+    expect((await title()).value).toBe("Mine");
+  });
+
+  it("back from the trash with another text: a conflict, not a quiet Reload", async () => {
+    const s = server();
+    await open();
+    const was = s.db["e1"]!;
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    s.trash("e1");
+    await screen.findByText(/moved to the trash/);
+    s.restore("e1", { ...was, fields: { title: "Theirs" } });
+    expect(await screen.findByRole("button", { name: "Keep mine" })).toBeTruthy();
+    await settle();
+    expect(s.api.count(PUT1)).toBe(0);
+  });
+
+  it("back from the trash under a conflict: Keep mine still saves", async () => {
+    const s = server();
+    await open();
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    s.change("e1", "content.saved", { fields: { title: "Theirs" } });
+    await screen.findByRole("button", { name: "Keep mine" });
+    const was = s.db["e1"]!;
+    s.trash("e1");
+    await screen.findByText(/moved to the trash/);
+    expect(screen.queryByRole("button", { name: "Keep mine" })).toBeNull();
+    s.restore("e1", was);
+    fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect((s.db["e1"]!["fields"] as E)["title"]).toBe("Mine"));
+  });
+
+  it("a refused Unpublish under the notice leaves one banner, and Keep mine settles it", async () => {
+    const s = server(live);
+    await open();
+    s.change("e1", "content.saved", { fields: { title: "Theirs" }, changed: true });
+    await screen.findByText(/changed this page/);
+    fireEvent.click(screen.getByRole("button", { name: "More publish options" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Unpublish/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep mine" }));
+    await waitFor(() => expect(screen.queryByText(/changed this page/)).toBeNull());
+    fireEvent.change(await title(), { target: { value: "Mine" } });
+    saveNow();
+    await settle();
+    expect(screen.queryByText(/changed this page/)).toBeNull();
+    expect((s.db["e1"]!["fields"] as E)["title"]).toBe("Mine");
+  });
+
+  it("a read that failed on the way is tried again", async () => {
+    let broken = 0;
+    const s = server();
+    await open();
+    const plain = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: Request) => (input.url.endsWith("/entries/e1") && broken++ < 2 ? problem(502, "bad_gateway") : plain(input)));
+    s.change("e1", "content.published", live);
+    await waitFor(() => expect(screen.getByText("Published")).toBeTruthy(), { timeout: 6000 });
+    expect(broken).toBe(3);
+  }, 10_000);
+
   it("a page not created yet reads nothing", async () => {
     const s = server();
     await open("/c/pages/new");
@@ -282,6 +395,17 @@ describe("side by side follows too", () => {
     expect(field.value).toBe("Про нас");
     fireEvent.change(field, { target: { value: "Моє" } });
     expect(await screen.findByRole("button", { name: "Keep mine" })).toBeTruthy();
+  });
+
+  it("back from the trash: what was typed is saved", async () => {
+    const s = server();
+    const field = await openSide();
+    const was = s.db["e2"]!;
+    fireEvent.change(field, { target: { value: "Моє" } });
+    s.trash("e2");
+    await screen.findByText(/moved to the trash/);
+    s.restore("e2", was);
+    await waitFor(() => expect((s.db["e2"]!["fields"] as E)["title"]).toBe("Моє"));
   });
 
   it("the translation went to the trash", async () => {

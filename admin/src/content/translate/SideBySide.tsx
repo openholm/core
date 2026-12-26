@@ -146,7 +146,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const autosave = useAutosave({
     save: persist,
     auto: canEdit,
-    hasWork: () => canEdit && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
+    hasWork: () => mayWrite() && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
   });
   const waiting = autosave.state === "pending" || autosave.state === "saving";
   // What a publish, a save or a move to the trash elsewhere does to this screen.
@@ -162,6 +162,9 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
     reload,
   });
   const readOnly = !canEdit || outside.gone;
+  function mayWrite(): boolean {
+    return canEdit && !outside.isGone();
+  }
   const dirty = snapshotOf(draft) !== base.snapshot;
   // A page in the trash saves nothing more: only what was typed is worth asking about.
   const unsaved = outside.gone ? dirty : autosave.unsaved;
@@ -184,8 +187,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   function fail(err: unknown, quiet = false) {
     if (err instanceof ApiError) {
       if (err.status === 409 && err.code === "conflict") {
-        conflicts.set({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
-        autosave.stop();
+        outside.conflict({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
         return;
       }
       if (err.status === 422) {
@@ -228,7 +230,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
 
   // One save of the newest draft with the newest version: the whole target entry with the edited values in it.
   async function persist() {
-    if (readOnly) return;
+    if (!mayWrite()) return;
     await operation.current?.catch(() => undefined);
     const sent = draftRef.current;
     if (snapshotOf(sent) === baseRef.current.snapshot) return;
@@ -414,7 +416,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
           />
         )}
       </header>
-      {conflicts.banner}
+      {!outside.gone && conflicts.banner}
       {outside.banner}
       {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
       <main className={styles.main}>{body}</main>

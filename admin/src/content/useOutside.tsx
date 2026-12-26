@@ -38,10 +38,35 @@ export function useOutside({ entry, read, version, same, take, edited, autosave,
   const work = useRef({ running: 0, started: 0 });
   const [reloading, setReloading] = useState(false);
 
+  // Someone else's draft against what is typed: the banner with both ways out takes the notice's place.
   function conflict(info: ConflictInfo) {
     setNotice(null);
     conflicts.set(info);
     autosave.stop();
+  }
+
+  // The entry as the server has it now, from a read or from the answer of a call that did not check the version.
+  function fresh(e: Entry) {
+    const back = goneRef.current;
+    if (back) {
+      goneRef.current = false;
+      setGone(false);
+    }
+    // The banner is up and the saves are stopped: its two buttons decide.
+    if (conflicts.conflict) return;
+    if (!same(e)) {
+      const info = { name: e.updatedByName || undefined, at: e.updatedAt };
+      if (edited()) return conflict(info);
+      setNotice(info);
+    } else {
+      setNotice(null);
+      take(e);
+    }
+    if (back) {
+      // Out of the trash: the saves go on, with what was typed meanwhile.
+      autosave.resume();
+      void autosave.flush();
+    }
   }
 
   useFollowEntry({
@@ -50,24 +75,7 @@ export function useOutside({ entry, read, version, same, take, edited, autosave,
     version,
     busy: () => work.current.running > 0,
     operations: () => work.current.started,
-    fresh: (e) => {
-      if (conflicts.conflict) return;
-      if (goneRef.current) {
-        // Back from the trash.
-        goneRef.current = false;
-        setGone(false);
-        autosave.resume();
-        void autosave.flush();
-      }
-      if (same(e)) {
-        setNotice(null);
-        take(e);
-        return;
-      }
-      const info = { name: e.updatedByName || undefined, at: e.updatedAt };
-      if (edited()) conflict(info);
-      else setNotice(info);
-    },
+    fresh,
     gone: () => {
       goneRef.current = true;
       setGone(true);
@@ -87,6 +95,10 @@ export function useOutside({ entry, read, version, same, take, edited, autosave,
 
   return {
     gone,
+    // The same, right now: a save that starts before the next render must not go by the last one.
+    isGone: () => goneRef.current,
+    conflict,
+    fresh,
     // The draft on the server is not the one on screen: nothing may be sent.
     changed: notice !== null,
     // An edit under the notice: from here on it is a conflict. True when it was one.
