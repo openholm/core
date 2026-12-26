@@ -314,3 +314,10 @@
     font-size: var(--openholm-font-size-15);
   }
 }
+
+/* The line under the list has the numbers; beside the title New needs the room. */
+@media (max-width: 720px) {
+  .header .count {
+    display: none;
+  }
+}

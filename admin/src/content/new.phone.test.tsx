@@ -149,6 +149,47 @@ describe("a new document on a phone", () => {
     expect((await within(el).findByRole("alert")).textContent).toContain("Pick a kind first");
   });
 
+  it("no failed save is told when a field is to blame, now or after it was filled in", async () => {
+    serve();
+    renderApp("/c/pages/new");
+    const el = await newScreen();
+    await create(el);
+    expect(title(el).getAttribute("aria-invalid")).toBe("true");
+    expect(within(el).queryByText(/Couldn't save/)).toBeNull();
+    await user.type(title(el), "Offer");
+    expect(within(el).queryByText(/Couldn't save/)).toBeNull();
+  });
+
+  it("a save the server failed is told, with Retry", async () => {
+    let fail = true;
+    const api = serve(undefined, { [POST]: () => (fail ? problem(500, "internal") : json(entryOf({ id: "e9" }), 201)) });
+    renderApp("/c/pages/new");
+    const el = await newScreen();
+    await user.type(title(el), "Offer");
+    await create(el);
+    const retry = await within(el).findByRole("button", { name: /Retry/ });
+    fail = false;
+    await user.click(retry);
+    await waitFor(() => expect(api.count(POST)).toBe(2));
+  });
+
+  it("the starter cannot be changed while the document is being created", async () => {
+    let answer = () => {};
+    serve(withStarters, {
+      [POST]: async () => {
+        await new Promise<void>((r) => (answer = r));
+        return json(entryOf({ id: "e9" }), 201);
+      },
+    });
+    renderApp("/c/pages/new");
+    const el = await newScreen();
+    await user.type(title(el), "Offer");
+    await create(el);
+    await waitFor(() => expect((within(el).getByRole("radio", { name: "Contacts" }) as HTMLInputElement).matches(":disabled")).toBe(true));
+    act(() => answer());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("two quick taps on Create send one request", async () => {
     const api = serve();
     const { router } = renderApp("/c/pages/new");

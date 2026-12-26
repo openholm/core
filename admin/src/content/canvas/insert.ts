@@ -2,8 +2,8 @@ import type { Node as PMNode, Schema as PMSchema } from "@tiptap/pm/model";
 import { newValueFor } from "../../forms/fields";
 import type { Schema } from "../../forms/SchemaForm";
 import type { BlockDef, PatternDef } from "../draft";
-import { posOf } from "./blockMenu";
 import { headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
+import { endOfBlocks, isBlankNode, posOf } from "./position";
 import type { SlashItem } from "./SlashMenu";
 import { starterNodes } from "./Starters";
 
@@ -14,16 +14,9 @@ export type Place = { at: "end" } | { at: "before" | "after" | "caret"; index: n
 // What is added: a block type, a theme pattern (as copies) or a global block (as one reference).
 export type Pick = { kind: "block"; item: SlashItem } | { kind: "pattern"; id: string } | { kind: "global"; doc: string };
 
-// An empty paragraph nothing points to: a new block may take its place.
-export const isBlankNode = (node: PMNode) => node.type.name === "paragraph" && node.content.size === 0 && typeof node.attrs["anchor"] !== "string";
-
 // Where new nodes go; from < to: the empty paragraphs there give way. An index out of range means the end.
 export function rangeOf(doc: PMNode, place: Place): { from: number; to: number } {
-  if (place.at === "end" || place.index < 0 || place.index >= doc.childCount) {
-    let first = doc.childCount;
-    while (first > 0 && isBlankNode(doc.child(first - 1))) first--;
-    return { from: posOf(doc, first), to: doc.content.size };
-  }
+  if (place.at === "end" || place.index < 0 || place.index >= doc.childCount) return { from: endOfBlocks(doc), to: doc.content.size };
   const at = posOf(doc, place.index);
   const end = at + doc.child(place.index).nodeSize;
   if (place.at === "before") return { from: at, to: at };

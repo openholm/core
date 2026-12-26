@@ -182,11 +182,14 @@ function Terms({ type }: { type: string }) {
   const idOf = (x: TreeTerm) => (x.status === "missing" ? (x.languages.find((l) => l.id !== "")?.id ?? "") : x.id);
   const titleOf = (x: TreeTerm) => x.title || t("list.untitled");
 
-  const create = mayCreate(collection, manifest.site) ? (
-    <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
-      {labelText(collection, "new", "list.new")}
-    </Button>
-  ) : undefined;
+  // short: beside the title of a phone, where the whole label has no room.
+  const createButton = (short: boolean) =>
+    mayCreate(collection, manifest.site) ? (
+      <Button variant="primary" icon={<FilePlus size={16} />} aria-label={short ? labelText(collection, "new", "list.new") : undefined} onClick={() => void navigate(`/c/${type}/new`)}>
+        {short ? t("editor.phone.new") : labelText(collection, "new", "list.new")}
+      </Button>
+    ) : undefined;
+  const create = createButton(false);
 
   const isEmpty = all.data?.terms.length === 0;
   const forbidden = all.error instanceof ApiError && all.error.status === 403;
@@ -202,7 +205,7 @@ function Terms({ type }: { type: string }) {
         {phoneFrame.language}
         {all.data && !isEmpty && <span className={list.count}>{t("list.count", { n: total, locale })}</span>}
         <span className={list.grow} />
-        {!isEmpty && create}
+        {!isEmpty && createButton(phoneFrame.phone)}
       </header>
       {all.isError ? (
         <div className={list.alert}>

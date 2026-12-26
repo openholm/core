@@ -16,14 +16,14 @@ import type { BlockDef, PatternDef, StarterDef, UnavailableDef, UnsupportedDef }
 import type { CanvasGlobals } from "../globals";
 import { blockId, blockIndexOf, blockType } from "../draft";
 import type { Removed } from "./blockMenu";
-import { blockMenuItems, deleteBlock, duplicateBlock, moveBlock, posOf, putBackBlock, takeBlock } from "./blockMenu";
+import { blockMenuItems, deleteBlock, duplicateBlock, moveBlock, putBackBlock, takeBlock } from "./blockMenu";
 import { CanvasContext, hasForm } from "./BlockNode";
 import type { CanvasCtx } from "./BlockNode";
 import { blocksToDoc, docToBlocks, headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
 import { DocrefPicker } from "./DocrefPicker";
 import { FileLinkPicker } from "./FileLinkPicker";
 import type { Pick, Place } from "./insert";
-import { isBlankNode, nodesOf, rangeOf } from "./insert";
+import { nodesOf, rangeOf } from "./insert";
 import { ADOPT_IDS } from "./keepCards";
 import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
@@ -34,6 +34,7 @@ import { SlashMenu, globalTypeOf, patternRows, patternRowsOf, pickOfRow, slashIt
 import { EmptyHint, starterNodes } from "./Starters";
 import type { PatternRow, SlashItem, SlashTab } from "./SlashMenu";
 import { clampLeft, lineBox, toolbarTop } from "./place";
+import { isBlankNode, posOf } from "./position";
 import { Toolbar } from "./Toolbar";
 import styles from "./canvas.module.css";
 

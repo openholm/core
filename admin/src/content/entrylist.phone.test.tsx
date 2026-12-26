@@ -41,7 +41,8 @@ describe("document list on a phone", () => {
     await within(await list()).findByRole("link", { name: /About/ });
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Actions for|Cards|Table/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "New page" })).toBeTruthy();
+    // Short, so it stands beside the title.
+    expect(screen.getByRole("button", { name: "New page" }).textContent).toBe("New");
     expect(screen.queryByRole("table")).toBeNull();
     expect(document.querySelector("footer")!.textContent).not.toContain("Outdated");
   });

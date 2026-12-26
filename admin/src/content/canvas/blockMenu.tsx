@@ -5,13 +5,7 @@ import { ArrowDown, ArrowUp, Box, Copy, Trash2 } from "lucide-react";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
 import { REMOVE_CARD } from "./keepCards";
-
-// Position of the top-level block at index.
-export function posOf(doc: PMNode, index: number): number {
-  let pos = 0;
-  for (let i = 0; i < index && i < doc.childCount; i++) pos += doc.child(i).nodeSize;
-  return pos;
-}
+import { endOfBlocks, isBlankNode, posOf } from "./position";
 
 // ---- Block actions (the block menu, the card's ⋯, the preview's tag; a phone's Blocks screen, which leaves the focus,
 // and with it the keyboard, alone) ----
@@ -71,16 +65,15 @@ export function putBackBlock(ed: Editor, { node, after }: Removed) {
   const { state, view } = ed;
   const { doc } = state;
   const id: unknown = node.attrs["id"];
-  let at = after === null ? 0 : doc.content.size;
+  let at = after === null ? 0 : endOfBlocks(doc);
   let there = false;
   doc.forEach((n, pos) => {
     if (typeof id === "string" && n.attrs["id"] === id) there = true;
     if (after !== null && after !== "" && n.attrs["id"] === after) at = pos + n.nodeSize;
   });
   if (there) return;
-  const only = doc.childCount === 1 ? doc.child(0) : null;
   // The empty paragraph that stands in for a document without blocks.
-  const blank = only !== null && only.type.name === "paragraph" && only.content.size === 0 && only.attrs["anchor"] === null;
+  const blank = doc.childCount === 1 && isBlankNode(doc.child(0));
   view.dispatch(blank ? state.tr.replaceWith(0, doc.content.size, node) : state.tr.insert(at, node));
 }
 

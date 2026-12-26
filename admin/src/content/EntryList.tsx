@@ -555,11 +555,14 @@ function List({ type }: { type: string }) {
     state.set({ sort: next as typeof params.sort });
   };
 
-  const create = mayCreate(collection, manifest.site) ? (
-    <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
-      {labelText(collection, "new", "list.new")}
-    </Button>
-  ) : undefined;
+  // short: beside the title of a phone, where the whole label has no room.
+  const createButton = (short: boolean) =>
+    mayCreate(collection, manifest.site) ? (
+      <Button variant="primary" icon={<FilePlus size={16} />} aria-label={short ? labelText(collection, "new", "list.new") : undefined} onClick={() => void navigate(`/c/${type}/new`)}>
+        {short ? t("editor.phone.new") : labelText(collection, "new", "list.new")}
+      </Button>
+    ) : undefined;
+  const create = createButton(false);
 
   // The empty state carries its own "New …" button.
   const isEmpty = entries.data?.length === 0;
@@ -595,7 +598,7 @@ function List({ type }: { type: string }) {
         {entries.data && <span className={styles.count}>{t("list.count", { n: shown.filter((e) => !missing(e)).length, locale: lang })}</span>}
         <span className={styles.grow} />
         {!isEmpty && !phoneFrame.phone && <ViewToggle mode={params.mode} onChange={state.setMode} />}
-        {!isEmpty && create}
+        {!isEmpty && createButton(phoneFrame.phone)}
       </header>
       {!isEmpty && (
         <div className={styles.filterRow}>

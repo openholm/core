@@ -427,6 +427,7 @@
   "editor.undo": "Undo",
   "editor.phone.blocks": "Blocks",
   "editor.phone.add": "Add block",
+  "editor.phone.new": "New",
   "editor.phone.startFrom": "Start from",
   "editor.phone.emptyDocument": "Empty page",
   "editor.phone.create": "Create",

@@ -83,7 +83,7 @@ export function NewDocument(p: NewDocumentProps) {
           )}
         </Field>
         {p.starters.length > 0 && (
-          <fieldset className={styles.choices}>
+          <fieldset className={styles.choices} disabled={p.creating}>
             <legend>{t("editor.phone.startFrom")}</legend>
             {choice(null, t("editor.phone.emptyDocument"))}
             {p.starters.map((s) => choice(s.id, tOr(s.label, s.label)))}

@@ -183,6 +183,12 @@ function ExistingEntry({ type, id }: { type: string; id: string }) {
   return <EditorBody key={`${id}:${generation}`} type={type} entry={query.data} reload={reload} latest={latest} />;
 }
 
+// A save that was not sent: the draft has problems, which are shown at their fields.
+class InvalidDraft extends Error {}
+
+// The draft is to blame, not the connection or the server.
+const isRefusal = (err: unknown) => err instanceof InvalidDraft || (err instanceof ApiError && err.status === 422);
+
 type Busy = "publish" | "unpublish" | "schedule" | "discard" | "delete" | "languages" | null;
 
 interface EditorBodyProps {
@@ -499,7 +505,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     setClientErrors(found);
     if (Object.keys(found).length > 0) {
       if (isNew) showErrors(found);
-      throw new Error("invalid draft");
+      throw new InvalidDraft();
     }
     try {
       if (isNew) {
@@ -1104,7 +1110,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         <NewDocument
           heading={labelText(collection, "new", "editor.newTitle")}
           onBack={() => void navigate(listPath, { replace: true })}
-          status={autosave.state === "offline" || autosave.state === "failed" ? <SaveIndicator state={autosave.state} savedAt={null} onRetry={() => void autosave.flush()} /> : undefined}
+          // A field to blame is told at the field: only a save that did not get through is told here.
+          status={autosave.state === "offline" || (autosave.state === "failed" && !isRefusal(autosave.error)) ? <SaveIndicator state={autosave.state} savedAt={null} onRetry={() => void autosave.flush()} /> : undefined}
           notice={createLocale !== lang ? t("editor.newInDefault", { locale: createLocale, lang }) : undefined}
           problems={Object.entries(errors).flatMap(([pointer, message]) => (pointer === "/slug" || pointer === titlePointer ? [] : [message]))}
           title={typeof titleValue === "string" ? titleValue : ""}

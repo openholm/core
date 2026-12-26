@@ -58,6 +58,15 @@ describe("block actions on a phone", () => {
     expect(ids()).toBe("abc");
   });
 
+  it("putBack to the end stays before the empty paragraph kept for the caret", () => {
+    make([p("b000000001", "b"), p("a000000001", "a"), hero, p("e000000001", "")]);
+    const card = takeBlock(editor, 2)!;
+    takeBlock(editor, 1);
+    putBackBlock(editor, card);
+    expect(ids()).toBe("bc");
+    expect(editor.state.doc.lastChild!.textContent).toBe("");
+  });
+
   it("putBack does nothing when a block with that id is there again", () => {
     make();
     const taken = takeBlock(editor, 1)!;
