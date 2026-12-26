@@ -26,7 +26,7 @@ import { TermParentPanel } from "../taxonomy/TermParentPanel";
 import { Button, IconButton, InlineAlert, Skeleton, useConfirm, useToast } from "../ui";
 import { hasForm } from "./canvas/BlockNode";
 import { Canvas } from "./canvas/Canvas";
-import { isTextBlock } from "./canvas/convert";
+import { docToBlocks, isTextBlock } from "./canvas/convert";
 import type { CanvasHandle, TextState } from "./canvas/Canvas";
 import { dropStalePlaceholders } from "./canvas/pendingUploads";
 import { useMovedToTrash } from "../trash/api";
@@ -39,9 +39,11 @@ import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
 import type { Pick, Place } from "./canvas/insert";
 import { patternRowsOf, slashItems } from "./canvas/SlashMenu";
+import { starterNodes } from "./canvas/Starters";
 import { AddBlock } from "./phone/AddBlock";
 import { BlockDock } from "./phone/BlockDock";
 import { focusAfterInsert } from "./phone/focusAfterInsert";
+import { NewDocument } from "./phone/NewDocument";
 import { blockRows } from "./phone/blockRows";
 import { BlocksScreen } from "./phone/BlocksScreen";
 import { FormatButtons } from "./phone/FormatButtons";
@@ -276,6 +278,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const [blockHost, setBlockHost] = useState<HTMLElement | null>(null);
   const [text, setText] = useState<TextState | null>(null);
   const [undoable, setUndoable] = useState(false);
+  // A new document on a phone: the starter picked for it. Its blocks go only into the request that creates it.
+  const [starter, setStarter] = useState<string | null>(null);
   // The toasts that offer to bring a deleted block back: they go with the editor.
   const deleted = useRef<number[]>([]);
   const dismissToast = useRef(toast.dismiss);
@@ -405,9 +409,17 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const shared = translation && sharedKeys.length > 0 ? { locale: defaultLocale, href: defaultRow ? `/c/${type}/${defaultRow.id}` : undefined } : undefined;
   const drawer = useMediaDrawer((files) => canvas.current?.insertMedia(files), !readOnly);
 
-  // Only the address blocks an existing page's save: anything else the server stores and reports as issues.
+  // Only the address blocks an existing page's save: anything else the server stores and reports as issues. A new page
+  // needs all of it on a desktop, and on a phone its title too.
+  const titlePointer = `/fields/${collection.titleField}`;
   const blocking = (found: FieldErrors): FieldErrors => {
-    if (isNew) return found;
+    if (isNew && !phone) return found;
+    if (isNew) {
+      const title = draftRef.current.fields[collection.titleField];
+      const empty = typeof title !== "string" || title.trim() === "";
+      const kept = Object.entries(found).filter(([pointer]) => pointer === "/slug" || pointer === titlePointer);
+      return { ...(empty ? { [titlePointer]: t("forms.error.required") } : {}), ...Object.fromEntries(kept) };
+    }
     const slug = found["/slug"];
     return slug === undefined ? {} : { "/slug": slug };
   };
@@ -491,16 +503,19 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     }
     try {
       if (isNew) {
+        const chosen = phone ? starters.find((s) => s.id === starter) : undefined;
+        const start = chosen ? docToBlocks({ type: "doc", content: starterNodes(chosen, defs) }) : [];
+        const payload = (d: Draft) => payloadOf(d.blocks.length === 0 ? { ...d, blocks: start } : d, hasBlocks);
         let made = created.current;
         const first = made === null;
         if (made === null) {
-          const entry = await calls.create(payloadOf(sent, hasBlocks), createLocale);
+          const entry = await calls.create(payload(sent), createLocale);
           made = created.current = { id: entry.id, version: entry.version, sent };
         }
         // What was typed while the page was being created goes to it before its editor opens.
         const next = draftRef.current;
         if (next !== made.sent) {
-          const saved = await calls.update(made.id, payloadOf(next, hasBlocks), made.version);
+          const saved = await calls.update(made.id, payload(next), made.version);
           made = created.current = { id: made.id, version: saved.version, sent: next };
         } else if (!first) {
           return;
@@ -736,7 +751,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // Scroll to the first marked field once the errors are on screen, or to the list when no field shows one.
   useEffect(() => {
     if (scrollTick === 0) return;
-    const field = root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // On a phone the screen on top holds the field.
+    const field = root.current?.querySelector<HTMLElement>('[role="dialog"] [aria-invalid="true"]') ?? root.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     const target = field ?? listed.current;
     target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
     field?.focus({ preventScroll: true });
@@ -945,10 +961,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     },
   });
   // The block screens of a phone; a read-only document has none.
-  const listsBlocks = phone && hasBlocks && !readOnly;
+  const listsBlocks = phone && hasBlocks && !readOnly && !isNew;
+  const starting = phone && isNew;
   const blocksShown = listsBlocks && layer?.kind === "blocks";
   const adding = listsBlocks && layer?.kind === "add" ? layer.place : null;
-  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || blocksShown || adding !== null || Boolean(langs.review));
+  const covered = phone && (starting || openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || blocksShown || adding !== null || Boolean(langs.review));
   const rows = useMemo(() => (blocksShown ? blockRows(draft.blocks, defs, locked, canvasGlobals) : []), [blocksShown, draft.blocks, defs, locked, canvasGlobals]);
   const photoOnItsWay = phone && landing.busy;
   const tellPhoto = () => void toast.push({ message: t("media.landing.wait"), tone: "info" });
@@ -1083,6 +1100,29 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         />
         {listsBlocks && <BlockDock onAdd={() => layers.open({ kind: "add", place: { at: "end" } })} onBlocks={() => layers.open({ kind: "blocks" })} />}
       </div>
+      {starting && (
+        <NewDocument
+          heading={labelText(collection, "new", "editor.newTitle")}
+          onBack={() => void navigate(listPath, { replace: true })}
+          status={autosave.state === "offline" || autosave.state === "failed" ? <SaveIndicator state={autosave.state} savedAt={null} onRetry={() => void autosave.flush()} /> : undefined}
+          notice={createLocale !== lang ? t("editor.newInDefault", { locale: createLocale, lang }) : undefined}
+          problems={Object.entries(errors).flatMap(([pointer, message]) => (pointer === "/slug" || pointer === titlePointer ? [] : [message]))}
+          title={typeof titleValue === "string" ? titleValue : ""}
+          titlePointer={titlePointer}
+          titleError={errors[titlePointer]}
+          onTitle={(title) => setFields({ ...draft.fields, [collection.titleField]: title })}
+          slug={draft.slug}
+          slugPrefix={addressHead(addressSrc) ?? "/"}
+          slugError={errors["/slug"]}
+          onSlug={setSlug}
+          // Text typed at a wider screen is the start already.
+          starters={hasBlocks && draft.blocks.length === 0 ? starters : []}
+          starter={starter}
+          onStarter={setStarter}
+          creating={autosave.state === "saving"}
+          onCreate={() => void autosave.flush()}
+        />
+      )}
       {adding && (
         <AddBlock items={slashItems(defs)} rows={patternRowsOf(defs, patterns, canvasGlobals?.list)} site={site.id} onPick={(pick) => addPicked(pick, adding)} onBack={() => layers.close()} />
       )}

@@ -182,8 +182,7 @@ function Terms({ type }: { type: string }) {
   const idOf = (x: TreeTerm) => (x.status === "missing" ? (x.languages.find((l) => l.id !== "")?.id ?? "") : x.id);
   const titleOf = (x: TreeTerm) => x.title || t("list.untitled");
 
-  // Making a term is not offered on a phone, as for any document.
-  const create = mayCreate(collection, manifest.site) && !phoneFrame.phone ? (
+  const create = mayCreate(collection, manifest.site) ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>

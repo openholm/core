@@ -35,22 +35,23 @@ describe("document list on a phone", () => {
     expect(row.textContent).toContain("Missing");
   });
 
-  it("no selection boxes, view toggle, legend, row menus or New button", async () => {
+  it("no selection boxes, view toggle, legend or row menus; New is offered", async () => {
     signedIn();
     renderApp("/c/pages");
     await within(await list()).findByRole("link", { name: /About/ });
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Actions for|New page|Cards|Table/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Actions for|Cards|Table/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "New page" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     expect(document.querySelector("footer")!.textContent).not.toContain("Outdated");
   });
 
-  it("an empty list offers no New button", async () => {
+  it("an empty list offers New", async () => {
     signedIn({}, []);
     renderApp("/c/pages");
     expect(await screen.findByText("No pages yet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
-    expect(screen.queryByText("Create the first page and it will show up here.")).toBeNull();
+    expect(screen.getByRole("button", { name: "New page" })).toBeTruthy();
+    expect(screen.getByText("Create the first page and it will show up here.")).toBeTruthy();
   });
 
   it("search stays, the filters open behind one button that counts them", async () => {
@@ -79,7 +80,7 @@ describe("document list on a phone", () => {
 });
 
 describe("term list on a phone", () => {
-  it("offers no New button", async () => {
+  it("offers New", async () => {
     signedIn({
       "GET /sites/1/manifest": () => {
         const m = manifestOf(1);
@@ -90,6 +91,6 @@ describe("term list on a phone", () => {
     });
     renderApp("/t/taxonomy.tags");
     expect(await screen.findByText("No pages yet")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "New page" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New page" })).toBeTruthy();
   });
 });

@@ -555,8 +555,7 @@ function List({ type }: { type: string }) {
     state.set({ sort: next as typeof params.sort });
   };
 
-  // Making a document is not offered on a phone.
-  const create = mayCreate(collection, manifest.site) && !phoneFrame.phone ? (
+  const create = mayCreate(collection, manifest.site) ? (
     <Button variant="primary" icon={<FilePlus size={16} />} onClick={() => void navigate(`/c/${type}/new`)}>
       {labelText(collection, "new", "list.new")}
     </Button>
