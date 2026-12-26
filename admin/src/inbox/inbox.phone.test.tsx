@@ -36,7 +36,7 @@ function serve() {
     "GET /me": () => json(meOf()),
     "GET /sites/1/manifest": () => json(m),
     "GET /sites/1/counts": () => json({ inboxUnread: 2, scheduledFailed: 0 }),
-    "GET /modules/forms/1/folders": () => json({ all: { inbox: 3, unread: 2, spam: 1 }, forms: [{ id: 1, name: "Contact", inbox: 3, unread: 2, spam: 1 }], blocked: 0 }),
+    "GET /modules/forms/1/folders": () => json({ all: { inbox: 3, unread: 2, archive: 0, spam: 1 }, forms: [{ id: 1, name: "Contact", inbox: 3, unread: 2, archive: 0, spam: 1 }], blocked: 0 }),
     "GET /modules/forms/1/messages": (req) => {
       const folder = new URL(req.url).searchParams.get("folder") === "spam" ? "spam" : "inbox";
       return json({ messages: ids.filter((id) => senders[id]!.folder === folder).map(row), next: "" });
@@ -121,14 +121,14 @@ describe("inbox on a phone", () => {
     expect(screen.queryByRole("link", { name: "Call" })).toBeNull();
   });
 
-  it("⋯ holds Mark unread, Spam and Delete; Spam goes back to the list once", async () => {
+  it("⋯ holds Mark unread, Archive, Spam and Delete; Spam goes back to the list once", async () => {
     const api = serve();
     const { router } = renderApp("/c/pages");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("link", { name: /Inbox/ }));
     await openMary(user);
     await user.click(screen.getByRole("button", { name: "More actions" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Mark unread", "Spam", "Delete…"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Mark unread", "Archive", "Spam", "Delete…"]);
     await user.click(screen.getByRole("menuitem", { name: "Spam" }));
     await waitFor(() => expect(listbox()).toBeTruthy());
     expect(api.bodies["PATCH /modules/forms/1/messages/1"]).toEqual([{ folder: "spam" }]);

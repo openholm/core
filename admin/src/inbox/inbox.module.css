@@ -319,11 +319,12 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   flex: none;
   gap: var(--openholm-space-6);
   min-height: 52px;
-  padding: 0 var(--openholm-space-16) 0 var(--openholm-space-24);
+  padding: var(--openholm-space-8) var(--openholm-space-16) var(--openholm-space-8) var(--openholm-space-24);
   border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
 }
 

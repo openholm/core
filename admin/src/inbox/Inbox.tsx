@@ -16,6 +16,9 @@ import styles from "./inbox.module.css";
 import { Message } from "./Message";
 import { MessageList } from "./MessageList";
 
+// The folder an address names; the Inbox when it names none.
+const folderOf = (v: string | null): Folder => (v === "spam" || v === "archive" ? v : "inbox");
+
 // /inbox: the messages of the site's forms, triaged like mail. The folder, the form and
 // the open message live in the address, so a reload or a shared link lands in the same place.
 export function Inbox() {
@@ -24,7 +27,7 @@ export function Inbox() {
   const toast = useToast();
   const { confirm, dialog } = useConfirm();
   const [params, setParams] = useSearchParams();
-  const selection: Selection = { folder: params.get("folder") === "spam" ? "spam" : "inbox", form: Number(params.get("form")) || 0 };
+  const selection: Selection = { folder: folderOf(params.get("folder")), form: Number(params.get("form")) || 0 };
   const open = Number(params.get("m")) || 0;
   // The message open now, for callbacks that outlive the render that made them (Undo).
   const openRef = useRef(open);
@@ -51,7 +54,7 @@ export function Inbox() {
   const rows = list.data?.pages.flatMap((p) => p.messages) ?? [];
 
   const counts = selection.form === 0 ? folders.data?.all : folders.data?.forms.find((f) => f.id === selection.form);
-  const total = counts === undefined ? undefined : selection.folder === "inbox" ? counts.inbox : counts.spam;
+  const total = counts === undefined ? undefined : counts[selection.folder];
 
   const setOpen = useCallback(
     (id: number) =>
@@ -84,7 +87,7 @@ export function Inbox() {
 
   function select(next: Selection) {
     const p = new URLSearchParams();
-    if (next.folder === "spam") p.set("folder", "spam");
+    if (next.folder !== "inbox") p.set("folder", next.folder);
     if (next.form !== 0) p.set("form", String(next.form));
     setParams(p);
   }
@@ -113,8 +116,9 @@ export function Inbox() {
     }
   }
 
-  // Spam and Not spam: the message leaves the list, and the toast offers the way back.
-  async function move(id: number, sender: string, folder: Folder, undo = true) {
+  // Archive, Spam and the ways back to the Inbox: the message leaves the list, and the toast offers to return it to the
+  // folder it was in (from).
+  async function move(id: number, sender: string, folder: Folder, from?: Folder) {
     try {
       client.setQueryData(messageKey(site.id, id), await calls.patch(id, { folder }));
     } catch {
@@ -123,13 +127,13 @@ export function Inbox() {
     }
     refreshInbox(client, site.id);
     if (openRef.current === id) closeRef.current();
-    if (undo) {
+    if (from) {
       const toastId = toast.push({
-        message: t(folder === "spam" ? "inbox.toast.spam" : "inbox.toast.inbox", { sender }),
+        message: t(`inbox.toast.${folder}`, { sender }),
         tone: "info",
         action: { label: t("inbox.toast.undo"), onClick: () => {
             toast.dismiss(toastId);
-            void move(id, sender, folder === "spam" ? "inbox" : "spam", false);
+            void move(id, sender, from);
           },
         },
       });
@@ -250,7 +254,7 @@ export function Inbox() {
           site={site}
           id={open}
           onSetRead={(m, read) => void setRead(m.id, read)}
-          onMove={(m, folder) => void move(m.id, m.sender, folder)}
+          onMove={(m, folder) => void move(m.id, m.sender, folder, m.folder)}
           onDelete={(m) => void remove(m)}
           onRetryDelivery={(m, channel) => void retry(m, channel)}
           onGone={() => closeRef.current()}

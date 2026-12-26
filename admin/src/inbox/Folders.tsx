@@ -1,4 +1,4 @@
-import { FileText, Inbox, Layers, OctagonX } from "lucide-react";
+import { Archive, FileText, Inbox, Layers, OctagonX } from "lucide-react";
 import type { ReactNode } from "react";
 import { t } from "../i18n/t";
 import type { Folder, Folders as FolderData } from "./api";
@@ -17,18 +17,21 @@ interface FoldersProps {
   host: string;
 }
 
-// The Inbox's part of the section panel: STATUSES — Inbox (unread) and Spam (all) of the picked
-// form or of all; FORMS — All forms, then each form with its new (unread) messages. A form filters the picked status.
-// Archive and Trash are not built and not shown.
+const icons = { inbox: Inbox, spam: OctagonX, archive: Archive };
+
+// The Inbox's part of the section panel: STATUSES — Inbox (unread), Spam (all) and Archive (no number: nothing there
+// waits) of the picked form or of all; FORMS — All forms, then each form with its new (unread) messages. A form filters
+// the picked status. Trash is not built and not shown.
 export function Folders({ data, selection, onSelect, host }: FoldersProps) {
   const counts = selection.form === 0 ? data?.all : data?.forms.find((f) => f.id === selection.form);
   const status = (folder: Folder) => {
-    const n = counts === undefined ? 0 : folder === "inbox" ? counts.unread : counts.spam;
+    const n = counts === undefined || folder === "archive" ? 0 : folder === "inbox" ? counts.unread : counts.spam;
+    const Icon = icons[folder];
     return (
       <Line
         key={folder}
         on={selection.folder === folder}
-        icon={folder === "inbox" ? <Inbox size={16} aria-hidden="true" /> : <OctagonX size={16} aria-hidden="true" />}
+        icon={<Icon size={16} aria-hidden="true" />}
         name={t(`inbox.folder.${folder}`)}
         n={n}
         onClick={() => onSelect({ folder, form: selection.form })}
@@ -42,6 +45,7 @@ export function Folders({ data, selection, onSelect, host }: FoldersProps) {
         <ul className={styles.folderList}>
           {status("inbox")}
           {status("spam")}
+          {status("archive")}
         </ul>
       </section>
       <section className={styles.group}>

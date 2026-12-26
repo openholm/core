@@ -91,8 +91,8 @@ export function MessageList(p: MessageListProps) {
           <PhoneTitle>{t(`inbox.folder.${p.folder}`)}</PhoneTitle>
         </h2>
         {p.folder === "inbox" && p.unread > 0 && <span className={styles.listSub}>{t("inbox.list.unread", { n: p.unread })}</span>}
-        {p.folder === "spam" && p.total !== undefined && p.total > 0 && (
-          <span className={styles.listSub}>{t("inbox.list.spamShown", { total: p.total, shown: p.rows.length })}</span>
+        {p.folder !== "inbox" && p.total !== undefined && p.total > 0 && (
+          <span className={styles.listSub}>{t("inbox.list.shown", { total: p.total, shown: p.rows.length })}</span>
         )}
         <span className={styles.spacer} />
         {!phone && p.folder === "inbox" && <span className={styles.listSort}>{t("inbox.list.newest")}</span>}
@@ -135,8 +135,8 @@ export function MessageList(p: MessageListProps) {
       ) : p.empty ? (
         <EmptyState
           icon={<CircleSlash size={24} />}
-          title={p.folder === "spam" ? t("inbox.empty.spamTitle") : t("inbox.empty.title")}
-          description={p.folder === "spam" ? t("inbox.empty.spamBody") : t("inbox.empty.body", { host: p.host })}
+          title={p.folder === "inbox" ? t("inbox.empty.title") : t(`inbox.empty.${p.folder}Title`)}
+          description={p.folder === "inbox" ? t("inbox.empty.body", { host: p.host }) : t(`inbox.empty.${p.folder}Body`)}
           action={p.emptyAction && <Button onClick={p.emptyAction.onClick}>{p.emptyAction.label}</Button>}
         />
       ) : (

@@ -398,7 +398,7 @@ describe("form editor", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/It is on 1 published page: its form block will show nothing/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete form" }));
-    expect(await screen.findByText("3 messages — delete them first")).toBeTruthy();
+    expect(await screen.findByText("3 messages in Inbox and Archive — delete them first")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe("/inbox?form=1");
     expect(screen.getByRole("heading", { name: "Fields" })).toBeTruthy();
   });
@@ -408,7 +408,7 @@ describe("form editor", () => {
     renderApp("/forms/1");
     fireEvent.click(await screen.findByRole("button", { name: "Delete…" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete form" }));
-    expect(await screen.findByText("3 messages — delete them first")).toBeTruthy();
+    expect(await screen.findByText("3 messages in Inbox and Archive — delete them first")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open Inbox" })).toBeNull();
   });
 

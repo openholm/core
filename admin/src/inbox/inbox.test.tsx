@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { manifestOf, meOf, sectionIn } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
 import { renderApp } from "../test/renderApp";
-import type { Delivery, Folders, Message, MessageRow } from "./api";
+import type { Delivery, Folder, Folders, Message, MessageRow } from "./api";
 import { NOTE_SAVE_DELAY } from "./useNote";
 
 // An Inbox over a small in-memory server: two forms, a few messages, the unread badge of the manifest.
@@ -50,6 +50,7 @@ function full(r: MessageRow, over: Partial<Message> = {}): Message {
 
 interface State {
   inbox: MessageRow[];
+  archive: MessageRow[];
   spam: MessageRow[];
   details: Record<number, Message>;
   blocked: number;
@@ -63,7 +64,7 @@ function startState(): State {
   const c = row({ id: 3, sender: "Olha Melnyk", email: "", read: true, createdAt: "2026-11-01T09:00:00Z", snippet: "" });
   const s1 = row({ id: 11, sender: "Best SEO Agency", email: "seo@example.com", spamReason: "Mostly links — 6 links in 40 words", snippet: "", createdAt: "2026-11-01T07:00:00Z" });
   const s2 = row({ id: 12, sender: "Crypto Team", email: "", spamReason: "A hidden field was filled — robots fill every field", createdAt: "2026-11-01T06:00:00Z" });
-  const state: State = { inbox: [a, b, c], spam: [s1, s2], details: {}, blocked: 0, pageSize: 50 };
+  const state: State = { inbox: [a, b, c], archive: [], spam: [s1, s2], details: {}, blocked: 0, pageSize: 50 };
   for (const r of [a, b, c]) state.details[r.id] = full(r, { read: r.read });
   for (const r of [s1, s2]) state.details[r.id] = full(r, { folder: "spam", spamReason: r.spamReason });
   return state;
@@ -72,7 +73,7 @@ function startState(): State {
 function foldersOf(s: State): Folders {
   const of = (form: number) => {
     const pick = (l: MessageRow[]) => l.filter((r) => form === 0 || r.formId === form);
-    return { inbox: pick(s.inbox).length, unread: pick(s.inbox).filter((r) => !r.read).length, spam: pick(s.spam).length };
+    return { inbox: pick(s.inbox).length, unread: pick(s.inbox).filter((r) => !r.read).length, archive: pick(s.archive).length, spam: pick(s.spam).length };
   };
   return {
     all: of(0),
@@ -99,7 +100,7 @@ function setup(s: State = startState(), items: string[] = ["inbox"]) {
     return { ...m, strings: { ...m.strings, "forms.badge.inbox": "Unread messages" } };
   };
   const find = (id: number) => {
-    for (const list of [s.inbox, s.spam]) {
+    for (const list of [s.inbox, s.archive, s.spam]) {
       const r = list.find((x) => x.id === id);
       if (r) return { r, list };
     }
@@ -113,7 +114,7 @@ function setup(s: State = startState(), items: string[] = ["inbox"]) {
     "GET /sites/1/counts": () => json({ inboxUnread: s.inbox.filter((r) => !r.read).length, scheduledFailed: 0 }),
     "GET /modules/forms/1/messages": (req) => {
       const q = new URL(req.url).searchParams;
-      const all = (q.get("folder") === "spam" ? s.spam : s.inbox).filter((r) => !q.get("form") || r.formId === Number(q.get("form")));
+      const all = s[(q.get("folder") ?? "inbox") as Folder].filter((r) => !q.get("form") || r.formId === Number(q.get("form")));
       const from = q.get("cursor") ? Number(q.get("cursor")) : 0;
       const page = all.slice(from, from + s.pageSize);
       return json({ messages: page, next: from + s.pageSize < all.length ? String(from + s.pageSize) : "" });
@@ -164,7 +165,7 @@ function withMessages(s: State, extra: Record<string, (req: Request) => Response
         return noContent();
       }
       if (req.method === "PATCH") {
-        const body = (await req.json()) as { read?: boolean; folder?: "inbox" | "spam"; note?: string };
+        const body = (await req.json()) as { read?: boolean; folder?: Folder; note?: string };
         if (body.read !== undefined) hit.r.read = detail.read = body.read;
         if (body.note !== undefined) {
           detail.note = body.note;
@@ -172,7 +173,7 @@ function withMessages(s: State, extra: Record<string, (req: Request) => Response
         }
         if (body.folder && body.folder !== detail.folder) {
           hit.list.splice(hit.list.indexOf(hit.r), 1);
-          (body.folder === "spam" ? s.spam : s.inbox).unshift(hit.r);
+          s[body.folder].unshift(hit.r);
           detail.folder = body.folder;
         }
         return json(detail);
@@ -190,7 +191,7 @@ afterEach(() => {
 });
 
 describe("inbox", () => {
-  test("statuses and forms in the panel; no Archive or Trash", async () => {
+  test("statuses and forms in the panel; no Trash", async () => {
     withMessages(startState());
     renderApp("/inbox");
     expect(await screen.findByRole("heading", { level: 1, name: "Inbox" })).toBeTruthy();
@@ -199,10 +200,10 @@ describe("inbox", () => {
     const statuses = within(within(nav).getByRole("heading", { name: "Statuses" }).closest("section")!);
     const forms = within(within(nav).getByRole("heading", { name: "Forms" }).closest("section")!);
     // Inbox shows unread, Spam shows all (of every form while All forms is picked); each form shows its new ones.
-    await waitFor(() => expect(statuses.getAllByRole("button").map((b) => b.textContent)).toEqual(["Inbox2", "Spam2"]));
+    await waitFor(() => expect(statuses.getAllByRole("button").map((b) => b.textContent)).toEqual(["Inbox2", "Spam2", "Archive"]));
     expect(forms.getAllByRole("button").map((b) => b.textContent)).toEqual(["All forms", "Contact1", "Quote1"]);
     expect(forms.getByRole("button", { name: "All forms" }).getAttribute("aria-current")).toBe("page");
-    expect(nav.textContent).not.toMatch(/Archive|Trash/);
+    expect(nav.textContent).not.toMatch(/Trash/);
     expect(within(nav).getByText("Messages from the forms on site.test. Notifications by e-mail and Telegram are set per form.")).toBeTruthy();
   });
 
@@ -309,6 +310,45 @@ describe("inbox", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mark read" }));
     await waitFor(() => expect(api.bodies["PATCH /modules/forms/1/messages/:id"]).toEqual([{ read: false }, { read: true }]));
     expect(await screen.findByRole("button", { name: "Mark unread" })).toBeTruthy();
+  });
+
+  test("Archive moves the message; the Archive gives it back to the Inbox, and Undo returns it", async () => {
+    const s = startState();
+    const { api } = withMessages(s);
+    renderApp("/inbox?m=1");
+    fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Archive" }));
+    expect(await screen.findByText("Archived · Mary Koval")).toBeTruthy();
+    expect(s.archive.map((r) => r.id)).toEqual([1]);
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Mary Koval/ })).toBeNull());
+
+    const nav = screen.getByRole("navigation", { name: "Folders" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Archive" }));
+    const list = await screen.findByRole("listbox", { name: "Archive" });
+    expect(await screen.findByText("1 · 1 shown, newest first")).toBeTruthy();
+    fireEvent.click(within(list).getByRole("option", { name: /Mary Koval/ }));
+    const bar = await screen.findByRole("toolbar");
+    expect(within(bar).queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Reply" })).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("button", { name: "Move to Inbox" }));
+    const toast = await screen.findByText("Moved to Inbox · Mary Koval");
+    expect(await screen.findByText("Nothing archived")).toBeTruthy();
+
+    fireEvent.click(within(toast.closest("[role=status]") as HTMLElement).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(api.bodies["PATCH /modules/forms/1/messages/:id"]).toEqual([{ folder: "archive" }, { folder: "inbox" }, { folder: "archive" }]));
+    expect(s.archive.map((r) => r.id)).toEqual([1]);
+  });
+
+  test("Undo of Spam from the Archive returns the message to the Archive", async () => {
+    const s = startState();
+    s.archive = [s.inbox.shift()!];
+    s.details[1]!.folder = "archive";
+    withMessages(s);
+    renderApp("/inbox?folder=archive&m=1");
+    fireEvent.click(within(await screen.findByRole("toolbar")).getByRole("button", { name: "Spam" }));
+    const toast = await screen.findByText("Moved to Spam · Mary Koval");
+    fireEvent.click(within(toast.closest("[role=status]") as HTMLElement).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(s.archive.map((r) => r.id)).toEqual([1]));
+    expect(s.inbox.map((r) => r.id)).not.toContain(1);
   });
 
   test("Spam moves the message and Undo brings it back", async () => {

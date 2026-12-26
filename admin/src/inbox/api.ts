@@ -5,7 +5,7 @@ import { callJSON } from "../api/client";
 // Hand-typed client of the forms module's Inbox API: module operations are not in the core's generated
 // types. Keep it in step with openholm.com/modules/forms/inbox.go and api.go (messageRow, folderCounts, messageView, ...).
 
-export type Folder = "inbox" | "spam";
+export type Folder = "inbox" | "archive" | "spam";
 export type Channel = "email" | "telegram";
 export type DeliveryStatus = "queued" | "sent" | "failed" | "skipped";
 
@@ -37,6 +37,7 @@ export interface FolderCounts {
   inbox: number;
   // Inbox messages not opened yet.
   unread: number;
+  archive: number;
   spam: number;
 }
 

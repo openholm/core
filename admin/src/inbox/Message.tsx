@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ban, Mail, MailOpen, Phone, Reply, Trash2, Undo2 } from "lucide-react";
+import { Archive, ArrowLeft, Ban, Inbox, Mail, MailOpen, Phone, Reply, Trash2, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ApiError } from "../api/errors";
 import { formatDateTime, formatTime } from "../content/format";
 import { t } from "../i18n/t";
 import { Avatar, Button, IconButton, InlineAlert, Menu, Skeleton, TextArea } from "../ui";
-import type { Channel, Delivery, Message as MessageData } from "./api";
+import type { Channel, Delivery, Folder, Message as MessageData } from "./api";
 import { NOTE_MAX, useMessage } from "./api";
 import { mailHref, phoneOf, telHref } from "./contact";
 import styles from "./inbox.module.css";
@@ -17,7 +17,7 @@ interface MessageProps {
   id: number;
   // Marks the message read or unread.
   onSetRead: (m: MessageData, read: boolean) => void;
-  onMove: (m: MessageData, folder: "inbox" | "spam") => void;
+  onMove: (m: MessageData, folder: Folder) => void;
   onDelete: (m: MessageData) => void;
   onRetryDelivery: (m: MessageData, channel: Channel) => void;
   // The message is gone (deleted elsewhere): the pane clears.
@@ -114,6 +114,9 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery, onBack 
   const [mailOpened, setMailOpened] = useState(false);
   const [back, setBack] = useState(false);
   const spam = m.folder === "spam";
+  // The other of the Inbox and the Archive, for a message in one of them.
+  const shelf: { to: Folder; label: string; Icon: typeof Inbox } =
+    m.folder === "archive" ? { to: "inbox", label: t("inbox.msg.toInbox"), Icon: Inbox } : { to: "archive", label: t("inbox.msg.archive"), Icon: Archive };
 
   useEffect(() => {
     if (!mailOpened) return;
@@ -182,6 +185,7 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery, onBack 
                       m.read
                         ? { id: "unread", label: t("inbox.msg.markUnread"), icon: <Mail size={18} />, onSelect: () => onSetRead(m, false) }
                         : { id: "read", label: t("inbox.msg.markRead"), icon: <MailOpen size={18} />, onSelect: () => onSetRead(m, true) },
+                      { id: "shelf", label: shelf.label, icon: <shelf.Icon size={18} />, onSelect: () => onMove(m, shelf.to) },
                       { id: "spam", label: t("inbox.msg.spam"), icon: <Ban size={18} />, onSelect: () => onMove(m, "spam") },
                     ]),
                 { id: "delete", label: t("inbox.msg.delete"), icon: <Trash2 size={18} />, danger: true, onSelect: () => onDelete(m) },
@@ -209,6 +213,11 @@ function Loaded({ site, m, onSetRead, onMove, onDelete, onRetryDelivery, onBack 
             ) : (
               <IconButton label={t("inbox.msg.markRead")} title={t("inbox.msg.markRead")} icon={<Mail size={16} />} onClick={() => onSetRead(m, true)} />
             ))}
+          {!spam && (
+            <Button variant="ghost" icon={<shelf.Icon size={16} />} onClick={() => onMove(m, shelf.to)}>
+              {shelf.label}
+            </Button>
+          )}
           {spam ? (
             <Button variant="ghost" icon={<Undo2 size={16} />} onClick={() => onMove(m, "inbox")}>
               {t("inbox.msg.notSpam")}
