@@ -89,6 +89,8 @@ export function useEntryCalls(site: number, type: string) {
     async read(id: string): Promise<Entry> {
       return unwrap(await api.GET("/sites/{site}/collections/{type}/entries/{id}", { params: { path: path(id) } }));
     },
+    // Takes an entry that was read into the caches, as a write's answer.
+    keep: changed,
     async publish(id: string, version: string, note?: string): Promise<Entry> {
       const body = note ? { version, note } : { version };
       const res = await api.POST("/sites/{site}/collections/{type}/entries/{id}/publish", { params: { path: path(id) }, body });

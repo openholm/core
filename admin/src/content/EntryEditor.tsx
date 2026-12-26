@@ -69,6 +69,7 @@ import { UnshownErrors, whereOf } from "./UnshownErrors";
 import { useAutosave } from "./useAutosave";
 import { onFreshVersion, serverDraft, unsharedOf, withSharedOf } from "./openEntry";
 import { useConflict } from "./useConflict";
+import { useOutside } from "./useOutside";
 import { useLanguages } from "./useLanguages";
 import { usePanel } from "./usePanel";
 import { itemVars, labelText, listPathOf, pluralText } from "./labels";
@@ -395,9 +396,23 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // A new page is not saved by itself, so its edits count from the first keystroke. A save that is only waiting
   // goes out on leaving instead of asking.
   const waiting = !isNew && (autosave.state === "pending" || autosave.state === "saving");
-  const guard = useLeaveGuard(isNew ? dirty : autosave.unsaved, () => (waiting ? saveAll() : null));
+  // What a publish, a save or a move to the trash elsewhere does to this screen.
+  const outside = useOutside({
+    entry,
+    read: calls.read,
+    version: () => baseRef.current.version,
+    same: sameDraft,
+    take,
+    edited: () => !readOnly && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
+    autosave,
+    conflicts,
+    reload,
+  });
+  // A page in the trash saves nothing more: only what was typed is worth asking about.
+  const unsaved = isNew || outside.gone ? dirty : autosave.unsaved;
+  const guard = useLeaveGuard(unsaved, () => (waiting ? saveAll() : null));
   // The document's tab shows ● while this work is not saved (or its save failed).
-  useTabUnsaved(isNew ? dirty : autosave.unsaved);
+  useTabUnsaved(unsaved);
   const errors: FieldErrors = { ...clientErrors, ...serverErrors };
   // Every error no field shows (text blocks, locked blocks, properties no form renders) is listed above the canvas.
   const unshown = unshownPointers(errors, draft, collection.fields, defs);
@@ -409,7 +424,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const editLocales = manifest.site.editLocales ?? [];
   const outOfScope = !isNew && editLocales.length > 0 && base.locale !== "" && !editLocales.includes(base.locale);
   const canEdit = !outOfScope && (isNew ? perms.create : perms.edit || (perms.editOwn && entry.createdBy === me.id));
-  const readOnly = !canEdit;
+  const readOnly = !canEdit || outside.gone;
   const translation = !isNew && entryLocale !== "" && entryLocale !== defaultLocale;
   // A new document starts in the site's default language, whatever the working language is: the content module takes no
   // other; the rest are added to it as translations.
@@ -443,7 +458,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     setServerErrors((e) => pruneErrors(e, before, next));
     if (attempted) setClientErrors(blocking(validateDraft(next, collection.fields, defs, slugFixed, homeType)));
     // Taking the server's block ids is not an edit.
-    if (!isNew && snapshotOf(next) !== baseRef.current.snapshot) autosave.touch();
+    if (!isNew && snapshotOf(next) !== baseRef.current.snapshot && !outside.editedOver()) autosave.touch();
   }
 
   function setFields(value: unknown) {
@@ -509,11 +524,14 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
 
   // The server's entry with the draft this editor knows: its version and state, and nothing of what is typed.
   function take(fresh: Entry) {
+    calls.keep(fresh);
     adoptShared(fresh);
     applied(fresh);
     if (snapshotOf(draftRef.current) === baseRef.current.snapshot) setServerErrors(issueErrors(fresh));
   }
-  const sameDraft = (fresh: Entry) => serverDraft(fresh, unshared) === baseRef.current.server;
+  function sameDraft(fresh: Entry): boolean {
+    return serverDraft(fresh, unshared) === baseRef.current.server;
+  }
   // For the calls that send the version: a publish elsewhere is no conflict (onFreshVersion).
   const fresher = { version: () => baseRef.current.version, read: () => calls.read(entry!.id), same: sameDraft, take };
 
@@ -556,7 +574,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         return;
       }
       const altsBefore = altSignature(JSON.parse(baseRef.current.snapshot));
-      const saved = await onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher);
+      const saved = await outside.during(() => onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher));
       // A filled alt (or another file) moves the library's Missing alt numbers and the menu's badge.
       if (altSignature(payloadOf(sent)) !== altsBefore) void refreshLibrary(client, site.id);
       // Block ids the server gave are kept, so the next save sends the same blocks.
@@ -600,7 +618,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       } else {
         await autosave.settle();
       }
-      const pending = call();
+      const pending = outside.during(call);
       operation.current = pending;
       try {
         await pending;
@@ -845,7 +863,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const pending = base.schedule;
   const pendingActions = [...(pending?.publishAt ? ["publish" as const] : []), ...(pending?.unpublishAt ? ["unpublish" as const] : [])];
   // On a phone the panel that explains the problems is out of sight: Publish stays on and shows them.
-  const publishDisabled = (!phone && base.issues.length > 0) || (busy !== null && busy !== "publish") || conflicts.conflict !== null || (live && !base.differs && !dirty);
+  const publishDisabled = (!phone && base.issues.length > 0) || (busy !== null && busy !== "publish") || conflicts.conflict !== null || outside.changed || (live && !base.differs && !dirty);
   // A live page with nothing new schedules only its unpublish.
   const showPublish = !(live && !base.differs && !dirty);
   const existing = base.languages.filter((l) => l.id !== "" && l.status !== "missing");
@@ -1015,7 +1033,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     else go();
   }
   const publishProps: EditorHeaderProps["publish"] =
-    isNew || !perms.publish || outOfScope
+    isNew || !perms.publish || outOfScope || outside.gone
       ? undefined
       : {
           label: live ? t("editor.publishChanges") : t("editor.publish"),
@@ -1025,13 +1043,13 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           onPublish: (note) => void askThenPublish(note),
           onUnpublish: may(live, () => void askThenUnpublish()),
           scheduled: pending?.publishAt ? scheduleLabel(pending.publishAt, zone) : undefined,
-          onSchedule: may(conflicts.conflict === null, () => setScheduling(true)),
+          onSchedule: may(conflicts.conflict === null && !outside.changed, () => setScheduling(true)),
           onCancelSchedule: may(pendingActions.length > 0, () => void unschedule(pendingActions, t("schedule.cancelled"))),
           noting,
           onNotingChange: setNoting,
         };
   const actions: EditorHeaderProps["actions"] =
-    isNew
+    isNew || outside.gone
       ? {}
       : {
           onShare: may(canEdit && hasPreview, () => setSharing(true)),
@@ -1118,6 +1136,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         )}
         {!isNew && pending && <ScheduledNote schedule={pending} zone={zone} />}
         {conflicts.banner}
+        {outside.banner}
         {!isNew && perms.publish && pending?.failed && (
           <ScheduleFailed failed={pending.failed} zone={zone} busy={busy === "schedule"} onReview={reviewFailed} onDismiss={() => void unschedule([pending.failed!.action])} />
         )}

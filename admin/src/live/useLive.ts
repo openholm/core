@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Signal } from "./connection";
 import { connect, RESYNC } from "./connection";
 import { refreshFor } from "./refresh";
@@ -72,17 +72,13 @@ export function useLiveRefresh(site: number | undefined): Live {
     return () => clearInterval(timer);
   }, [site, connected]);
 
-  return useMemo(
-    () => ({
-      connected,
-      follow: (entry, on) => {
-        const follower = { entry, on };
-        followers.current.add(follower);
-        return () => void followers.current.delete(follower);
-      },
-    }),
-    [connected],
-  );
+  // The same function for good: a break of the stream does not make the followers start over.
+  const follow = useCallback<Live["follow"]>((entry, on) => {
+    const follower = { entry, on };
+    followers.current.add(follower);
+    return () => void followers.current.delete(follower);
+  }, []);
+  return useMemo(() => ({ connected, follow }), [connected, follow]);
 }
 
 function concerns(s: Signal, entry: FollowedEntry): boolean {

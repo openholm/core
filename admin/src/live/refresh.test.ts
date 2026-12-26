@@ -12,6 +12,7 @@ const keys: readonly (readonly unknown[])[] = [
   ["entry", 1, "pages", "e2"],
   ["entry", 1, "blog.post", "p1"],
   ["taxonomy-tree", 1, "category", "en"],
+  ["history", 1, "pages", "e1"],
   ["globals", 1, "en"],
   ["schedules", 1],
   ["manifest", 1],
@@ -45,7 +46,7 @@ describe("refreshFor", () => {
     expect(read([{ name: "content.saved", type: "pages", entry: "e1" }], ["e1"])).toEqual(["entries/1/pages", "entries/1/pages/uk", "entry/1/pages/e2", "taxonomy-tree/1/category/en"]);
   });
   it.each(["content.published", "content.unpublished", "content.trashed", "content.deleted"])("%s: the manifest too", (name) => {
-    expect(read([{ name, type: "pages" }])).toEqual([...pages, "taxonomy-tree/1/category/en", "manifest/1"]);
+    expect(read([{ name, type: "pages" }])).toEqual([...pages, "taxonomy-tree/1/category/en", "history/1/pages/e1", "manifest/1"]);
   });
   it("a global block: the list of blocks to place", () => {
     expect(read([{ name: "content.published", type: "globals.block" }])).toEqual(["taxonomy-tree/1/category/en", "globals/1/en", "manifest/1"]);
@@ -61,7 +62,7 @@ describe("refreshFor", () => {
   });
   it("resync: all of it, the site's alone", () => {
     expect(read([{ name: "resync" }], ["e2"])).toEqual(
-      ["entries/1/pages", "entries/1/pages/uk", "entries/1/blog.post", "entry/1/pages/e1", "entry/1/blog.post/p1", "taxonomy-tree/1/category/en", "globals/1/en", "schedules/1", "manifest/1", "counts/1", "inbox-list/1/inbox/0", "inbox-folders/1", "jobs", "jobs/core.backup/runs", "release"],
+      ["entries/1/pages", "entries/1/pages/uk", "entries/1/blog.post", "entry/1/pages/e1", "entry/1/blog.post/p1", "taxonomy-tree/1/category/en", "history/1/pages/e1", "globals/1/en", "schedules/1", "manifest/1", "counts/1", "inbox-list/1/inbox/0", "inbox-folders/1", "jobs", "jobs/core.backup/runs", "release"],
     );
   });
   it("a name it does not know", () => {

@@ -12,7 +12,8 @@ export interface ConflictBannerProps {
   hint?: string;
   busy: boolean;
   onReload: () => void;
-  onKeepMine: () => void;
+  // Missing when there is nothing of mine to keep: only Reload is offered.
+  onKeepMine?: () => void;
 }
 
 // Autosave has stopped; the edits stay in the tab until the author picks a side.
@@ -28,14 +29,16 @@ export function ConflictBanner({ name, at, message: own, hint, busy, onReload, o
           <Button size="sm" disabled={busy} onClick={onReload}>
             {t("editor.conflict.reload")}
           </Button>
-          <Button size="sm" variant="primary" disabled={busy} onClick={onKeepMine}>
-            {t("editor.conflict.keep")}
-          </Button>
+          {onKeepMine && (
+            <Button size="sm" variant="primary" disabled={busy} onClick={onKeepMine}>
+              {t("editor.conflict.keep")}
+            </Button>
+          )}
         </div>
       }
     >
       <p className={styles.message}>{message}</p>
-      <p className={styles.hint}>{hint ?? t("editor.conflict.hint")}</p>
+      {onKeepMine && <p className={styles.hint}>{hint ?? t("editor.conflict.hint")}</p>}
     </InlineAlert>
   );
 }

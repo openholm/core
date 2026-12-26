@@ -317,6 +317,7 @@
   "editor.conflict.hint": "Reload drops your edits here. Keep mine saves them over the new version; their text stays in the history.",
   "editor.conflict.reload": "Reload",
   "editor.conflict.keep": "Keep mine",
+  "editor.outside.trashed": "This page was moved to the trash. Its text stays here until you leave.",
   "editor.unpublish": "Unpublish",
   "editor.published": "{Item} published.",
   "editor.unpublished": "{Item} unpublished.",

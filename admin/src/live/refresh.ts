@@ -20,6 +20,7 @@ export function refreshFor(client: QueryClient, site: number, signals: Signal[],
     if (s.name.startsWith("content.")) {
       types.add(s.type);
       add("taxonomy-tree", site);
+      if (COUNTED.has(s.name)) add("history", site, ...(s.type === undefined ? [] : [s.type]));
       if (s.type === undefined || s.type === GLOBAL_TYPE) add("globals", site);
       if (COUNTED.has(s.name)) add("manifest", site);
     } else if (s.name === "schedules.changed") {
@@ -31,7 +32,7 @@ export function refreshFor(client: QueryClient, site: number, signals: Signal[],
       add("jobs");
     } else if (s.name === RESYNC) {
       types.add(undefined);
-      for (const key of ["taxonomy-tree", "globals", "schedules", "manifest", "counts"]) add(key, site);
+      for (const key of ["taxonomy-tree", "history", "globals", "schedules", "manifest", "counts"]) add(key, site);
       add("jobs");
       add("release");
       inbox = true;

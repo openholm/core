@@ -29,6 +29,7 @@ import { SaveIndicator } from "../SaveIndicator";
 import { useAutosave } from "../useAutosave";
 import { onFreshVersion, serverDraft, unsharedOf, withSharedOf } from "../openEntry";
 import { useConflict } from "../useConflict";
+import { useOutside } from "../useOutside";
 import type { Entry } from "../useEntry";
 import { entryQuery, pillOf, useEntry, useEntryCalls } from "../useEntry";
 import type { Row, Side } from "./rows";
@@ -135,7 +136,6 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const editLocales = manifest.site.editLocales ?? [];
   const outOfScope = editLocales.length > 0 && !editLocales.includes(entry.locale);
   const canEdit = !outOfScope && (perms.edit || (perms.editOwn && entry.createdBy === me.id));
-  const readOnly = !canEdit;
 
   const conflicts = useConflict(reload, latest, (fresh) => {
     // My draft stays; the version and the saved draft to compare with are theirs, so the save sends mine.
@@ -145,14 +145,29 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   });
   const autosave = useAutosave({
     save: persist,
-    auto: !readOnly,
-    hasWork: () => !readOnly && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
+    auto: canEdit,
+    hasWork: () => canEdit && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
   });
   const waiting = autosave.state === "pending" || autosave.state === "saving";
-  const guard = useLeaveGuard(autosave.unsaved, () => (waiting ? autosave.flush() : null));
-  // The document's tab shows ● while this work is not saved (or its save failed).
-  useTabUnsaved(autosave.unsaved);
+  // What a publish, a save or a move to the trash elsewhere does to this screen.
+  const outside = useOutside({
+    entry,
+    read: calls.read,
+    version: () => baseRef.current.version,
+    same: sameDraft,
+    take,
+    edited: () => canEdit && snapshotOf(draftRef.current) !== baseRef.current.snapshot,
+    autosave,
+    conflicts,
+    reload,
+  });
+  const readOnly = !canEdit || outside.gone;
   const dirty = snapshotOf(draft) !== base.snapshot;
+  // A page in the trash saves nothing more: only what was typed is worth asking about.
+  const unsaved = outside.gone ? dirty : autosave.unsaved;
+  const guard = useLeaveGuard(unsaved, () => (waiting ? autosave.flush() : null));
+  // The document's tab shows ● while this work is not saved (or its save failed).
+  useTabUnsaved(unsaved);
 
   function edit(key: string, value: unknown) {
     const next = setAt(draftRef.current, key, value);
@@ -162,7 +177,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
       const { [key]: _gone, ...rest } = e;
       return rest;
     });
-    if (snapshotOf(next) !== baseRef.current.snapshot) autosave.touch();
+    if (snapshotOf(next) !== baseRef.current.snapshot && !outside.editedOver()) autosave.touch();
   }
 
   // The answer of a failed call on screen; a 409 conflict stops the saves until the banner is answered.
@@ -201,10 +216,13 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
 
   // The server's entry with the draft this screen knows: its version and state, and nothing of what is typed.
   function take(fresh: Entry) {
+    calls.keep(fresh);
     adoptShared(fresh);
     commit({ ...stateOf(fresh, me.id, unshared), snapshot: baseRef.current.snapshot });
   }
-  const sameDraft = (fresh: Entry) => serverDraft(fresh, unshared) === baseRef.current.server;
+  function sameDraft(fresh: Entry): boolean {
+    return serverDraft(fresh, unshared) === baseRef.current.server;
+  }
   // For the calls that send the version: a publish elsewhere is no conflict (onFreshVersion).
   const fresher = { version: () => baseRef.current.version, read: () => calls.read(entry.id), same: sameDraft, take };
 
@@ -215,7 +233,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
     const sent = draftRef.current;
     if (snapshotOf(sent) === baseRef.current.snapshot) return;
     try {
-      const saved = await onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher);
+      const saved = await outside.during(() => onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher));
       const untouched = draftRef.current === sent;
       const kept = withSharedOf({ ...sent, blocks: adoptIds(sent.blocks, saved.blocks) }, draftOf(saved).fields, unshared);
       adoptShared(saved);
@@ -239,7 +257,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
         toast.push({ message: t("editor.notDone"), tone: "error" });
         return;
       }
-      const pending = call();
+      const pending = outside.during(call);
       operation.current = pending;
       try {
         await pending;
@@ -299,7 +317,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const direction = from > 0 ? t("translate.direction", { src: sourceLocale, n: from, tgt }) : t("translate.directionDraft", { src: sourceLocale, tgt });
   const isLive = base.status === "published";
   const issuesBlock = base.issues.length > 0;
-  const publishDisabled = issuesBlock || busy !== null || conflicts.conflict !== null || (isLive && !base.differs && !dirty);
+  const publishDisabled = issuesBlock || busy !== null || conflicts.conflict !== null || outside.changed || (isLive && !base.differs && !dirty);
   const errors: FieldErrors = { ...Object.fromEntries(base.issues.map((i) => [i.pointer, i.message])), ...saveErrors };
   const editorHref = `/c/${type}/${entry.id}`;
 
@@ -387,7 +405,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
         {base.outdated && <Warning>{t("lang.outdated")}</Warning>}
         <SaveIndicator state={autosave.state} savedAt={autosave.savedAt} onRetry={() => void autosave.flush()} />
         <span className={head.spacer} />
-        {perms.publish && !outOfScope && (
+        {perms.publish && !outOfScope && !outside.gone && (
           <PublishMenu
             label={isLive ? t("editor.publishChanges") : t("editor.publish")}
             disabled={publishDisabled}
@@ -397,6 +415,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
         )}
       </header>
       {conflicts.banner}
+      {outside.banner}
       {!canEdit && <InlineAlert tone="info">{t(outOfScope ? "editor.readOnlyLocale" : "editor.readOnly")}</InlineAlert>}
       <main className={styles.main}>{body}</main>
       {guard.dialog}
