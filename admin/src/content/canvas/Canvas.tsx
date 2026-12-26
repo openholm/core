@@ -204,6 +204,11 @@ function slashParagraph(ed: Editor, at: number) {
   view.focus();
 }
 
+// What follows is an undo step of its own, however soon after the last change.
+function ownStep(ed: Editor) {
+  ed.view.dispatch(closeHistory(ed.state.tr));
+}
+
 // Text of one block is selected, and it may carry marks.
 function textSelected(ed: Editor): boolean {
   const sel = ed.state.selection;
@@ -427,14 +432,24 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         if (dom instanceof HTMLElement) dom.scrollIntoView?.({ block: "center" });
       },
       move(index, by) {
-        if (editor && !readOnly) moveBlock(editor, index, index + by, false);
+        if (!editor || readOnly) return;
+        ownStep(editor);
+        moveBlock(editor, index, index + by, false);
       },
       duplicate(index) {
-        if (editor && !readOnly && index >= 0 && index < editor.state.doc.childCount) duplicateBlock(editor, index);
+        if (!editor || readOnly || index < 0 || index >= editor.state.doc.childCount) return;
+        ownStep(editor);
+        duplicateBlock(editor, index);
       },
-      take: (index) => (editor && !readOnly ? takeBlock(editor, index) : null),
+      take(index) {
+        if (!editor || readOnly) return null;
+        ownStep(editor);
+        return takeBlock(editor, index);
+      },
       putBack(removed) {
-        if (editor && !readOnly) putBackBlock(editor, removed);
+        if (!editor || readOnly) return;
+        ownStep(editor);
+        putBackBlock(editor, removed);
       },
       format(mark) {
         if (!editor || readOnly) return;

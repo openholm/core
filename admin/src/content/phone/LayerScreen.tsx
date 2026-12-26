@@ -7,7 +7,7 @@ import styles from "./phone.module.css";
 
 export interface LayerScreenProps {
   title: string;
-  // The save state, on the right.
+  // The save state or the screen's own buttons, on the right.
   status?: ReactNode;
   onBack: () => void;
   children: ReactNode;

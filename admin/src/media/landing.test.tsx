@@ -109,6 +109,27 @@ describe("a photo from the phone", () => {
     await waitFor(() => expect(JSON.stringify(api.bodies)).toContain('"new"'), { timeout: 3000 });
   });
 
+  it("lands in a card that was moved in Blocks meanwhile, and stays in Media when the card was deleted", async () => {
+    serve([p, picture]);
+    await replacePhoto(await openBlock("Picture"));
+    await back();
+    await user.click(screen.getByRole("button", { name: "Blocks" }));
+    const list = await screen.findByRole("dialog", { name: "Blocks" });
+    await user.click(within(list).getByRole("button", { name: "Move Picture up" }));
+    await xhr().answer(201, mediaItem("new"));
+    expect(dataOf(picture.id)["photo"]).toEqual({ id: "new", alt: "Alt of new" });
+    await back();
+    await user.click(within(text()).getByText("Picture", { selector: "span" }));
+    await replacePhoto(await screen.findByRole("dialog", { name: "Picture" }));
+    await back();
+    await user.click(screen.getByRole("button", { name: "Blocks" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Blocks" })).getByRole("button", { name: "Actions for Picture" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await xhr().answer(201, mediaItem("two"));
+    expect(text().textContent).toBe("Hello");
+    expect(await screen.findByText(/is in Media/)).toBeTruthy();
+  });
+
   it("a duplicate uses the file already there, without a question", async () => {
     serve([p, picture]);
     await replacePhoto(await openBlock("Picture"));

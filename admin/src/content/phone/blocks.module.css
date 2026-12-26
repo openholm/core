@@ -1,0 +1,88 @@
+/* The block screens of a phone: drawn in phone mode only. */
+.dock {
+  flex: none;
+  display: flex;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-8) var(--openholm-space-12) calc(var(--openholm-space-8) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
+.dock button {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding-right: var(--openholm-space-4);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+}
+
+/* The arrows and ⋯. */
+.row span[data-by] button,
+.row > :last-child button {
+  min-width: 42px;
+  min-height: 44px;
+}
+
+.show {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--openholm-space-8) var(--openholm-space-4) var(--openholm-space-8) var(--openholm-space-16);
+  border: 0;
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  text-align: left;
+}
+
+.show:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.name {
+  font-size: var(--openholm-font-size-15);
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.line {
+  overflow: hidden;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-small-size);
+  line-height: var(--openholm-type-small-lh);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  padding: var(--openholm-space-48) var(--openholm-space-16);
+  color: var(--openholm-color-text-2);
+}
+
+.none p {
+  margin: 0;
+}
+
+.none button {
+  min-height: 44px;
+}

@@ -37,6 +37,9 @@ import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, Unsupport
 import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
+import { BlockDock } from "./phone/BlockDock";
+import { blockRows } from "./phone/blockRows";
+import { BlocksScreen } from "./phone/BlocksScreen";
 import { FormatButtons } from "./phone/FormatButtons";
 import { LayerScreen } from "./phone/LayerScreen";
 import phoneStyles from "./phone/phone.module.css";
@@ -268,6 +271,12 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // The open block's screen: its form is drawn into this element by the card in the text.
   const [blockHost, setBlockHost] = useState<HTMLElement | null>(null);
   const [text, setText] = useState<TextState | null>(null);
+  const [undoable, setUndoable] = useState(false);
+  // The toasts that offer to bring a deleted block back: they go with the editor.
+  const deleted = useRef<number[]>([]);
+  const dismissToast = useRef(toast.dismiss);
+  dismissToast.current = toast.dismiss;
+  useEffect(() => () => deleted.current.forEach((id) => dismissToast.current(id)), []);
   const openBlock = layer?.kind === "block" && draft.blocks.some((b) => blockId(b) === layer.id) ? layer : null;
   const canvasPhone = phone
     ? {
@@ -276,11 +285,29 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         onOpen: (id: string, field?: string) => layers.open({ kind: "block", id, ...(field !== undefined ? { field } : {}) }),
         host: blockHost,
         onText: setText,
+        onUndoable: setUndoable,
       }
     : undefined;
   function openChecklist() {
     panel.show("checklist");
     if (phone && layer?.kind !== "details") layers.open({ kind: "details" });
+  }
+  // Deletes a block from the Blocks screen: nothing is asked, the toast brings it back.
+  function deleteFromList(index: number, name: string) {
+    const removed = canvas.current?.take(index);
+    if (!removed) return;
+    const id: number = toast.push({
+      message: t("editor.phone.deleted", { block: name }),
+      timeout: 8000,
+      action: {
+        label: t("editor.undo"),
+        onClick: () => {
+          canvas.current?.putBack(removed);
+          toast.dismiss(id);
+        },
+      },
+    });
+    deleted.current.push(id);
   }
   // A term of a vocabulary: its list is /t/:type; in a tree, the panel shows its Parent and a delete tells where its
   // children go.
@@ -905,7 +932,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       return true;
     },
   });
-  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || Boolean(langs.review));
+  // The block screens of a phone; a read-only document has none.
+  const listsBlocks = phone && hasBlocks && !readOnly;
+  const blocksShown = listsBlocks && layer?.kind === "blocks";
+  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || blocksShown || Boolean(langs.review));
+  const rows = useMemo(() => (blocksShown ? blockRows(draft.blocks, defs, locked, canvasGlobals) : []), [blocksShown, draft.blocks, defs, locked, canvasGlobals]);
   const photoOnItsWay = phone && landing.busy;
   const tellPhoto = () => void toast.push({ message: t("media.landing.wait"), tone: "info" });
   // A tap on Publish on a phone: a photo still uploading is waited for; known problems are asked about again once what
@@ -1025,7 +1056,21 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           preview={preview}
           phone={phone}
         />
+        {listsBlocks && <BlockDock onAdd={() => layers.open({ kind: "add", place: { at: "end" } })} onBlocks={() => layers.open({ kind: "blocks" })} />}
       </div>
+      {blocksShown && (
+        <BlocksScreen
+          rows={rows}
+          canUndo={undoable}
+          onBack={() => layers.close()}
+          onShow={(index) => layers.closeAll(() => canvas.current?.show(index))}
+          onMove={(index, by) => canvas.current?.move(index, by)}
+          onDuplicate={(index) => canvas.current?.duplicate(index)}
+          onDelete={(index) => deleteFromList(index, rows[index]?.name ?? "")}
+          onAdd={(place) => layers.open({ kind: "add", place }, undefined, true)}
+          onUndo={() => canvas.current?.undo({ focus: false })}
+        />
+      )}
       {openBlock && (
         <LayerScreen title={labelOfBlock(draft.blocks, openBlock.id, defs)} status={indicator} onBack={() => layers.close()}>
           <div ref={setBlockHost} className={phoneStyles.form} />

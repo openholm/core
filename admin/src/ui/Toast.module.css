@@ -72,12 +72,12 @@
   }
 }
 
-/* Above the bottom bar and the keyboard. */
+/* Above the bottom bar, the keyboard and a document's block buttons. */
 @media (max-width: 720px) {
   .region {
     right: 12px;
     left: 12px;
     max-width: none;
-    bottom: calc(max(var(--openholm-bottom-bar, 0px), var(--openholm-keyboard, 0px)) + 12px);
+    bottom: calc(max(var(--openholm-bottom-bar, 0px), var(--openholm-keyboard, 0px), var(--openholm-dock, 0px)) + 12px);
   }
 }

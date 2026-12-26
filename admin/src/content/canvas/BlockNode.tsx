@@ -112,7 +112,7 @@ function hasErrors(errors: FieldErrors, index: number): boolean {
 
 // The card's line: a media block (or a type that names no group, as before groups) leads with its file; any other
 // block with a picture says its title and button first, the file only when it has nothing else.
-function summaryOf(def: BlockDef, data: unknown, phone: boolean): ReactNode {
+export function summaryOf(def: BlockDef, data: unknown, phone: boolean): ReactNode {
   const media = mediaSummary(def, data, phone);
   if (def.group === undefined || def.group === "media") return media ?? cardSummary(def.schema, data);
   return cardSummary(def.schema, data) || media || "";
