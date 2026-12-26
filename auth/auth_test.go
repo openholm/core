@@ -966,3 +966,24 @@ func TestMigrateSiteOwnerNameTakenByDefaultRole(t *testing.T) {
 		t.Errorf("site owner = %+v", got)
 	}
 }
+
+// Peek reads a session and leaves it as it is, however long ago it was used.
+func TestSessionPeek(t *testing.T) {
+	ctx := context.Background()
+	s, b, now := testStore(t)
+	u := mustUser(t, s, "a@b.c", false)
+	tok, _ := s.NewSession(ctx, u.ID, "", "")
+	*now = t0.Add(5 * time.Hour)
+	if got, err := s.SessionPeek(ctx, tok); err != nil || got.ID != u.ID {
+		t.Fatalf("peek = %+v, %v", got, err)
+	}
+	var exp string
+	b.QueryRow("SELECT expires_at FROM core_sessions").Scan(&exp)
+	if want := t0.Add(SessionTTL).Format(timeLayout); exp != want {
+		t.Errorf("expires_at = %s, want %s: a peek does not extend", exp, want)
+	}
+	*now = t0.Add(SessionTTL)
+	if _, err := s.SessionPeek(ctx, tok); !errors.Is(err, ErrNoSession) {
+		t.Errorf("expired: %v", err)
+	}
+}

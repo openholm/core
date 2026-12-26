@@ -36,6 +36,7 @@ import (
 	"openholm.com/core/events"
 	"openholm.com/core/instances"
 	"openholm.com/core/jobs"
+	"openholm.com/core/live"
 	"openholm.com/core/mcpserver"
 	"openholm.com/core/media"
 	"openholm.com/core/media/storage"
@@ -72,6 +73,7 @@ type App struct {
 	fetchURL *http.Client
 	jobs     *jobs.Runner // background jobs; runs only in serve
 	events   *events.Bus
+	live     *live.Hub          // the open admin tabs that follow the changes
 	cache    *rendercache.Cache // rendered public pages and fragments
 	mailer   notify.Mailer      // from the config, built once
 	telegram notify.Telegram
@@ -237,7 +239,7 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	}
 	cfg.AdminHost = site.NormalizeHost(cfg.AdminHost)
 	a := &App{cfg: cfg, db: bdb, sites: site.NewStore(bdb), auth: auth.NewStore(bdb), authz: opts.Authorizer,
-		events: events.New(), cache: rendercache.New(renderCacheBytes),
+		events: events.New(), live: live.New(), cache: rendercache.New(renderCacheBytes),
 		fetchURL: media.NewURLClient(media.PublicAddr, nil), mailer: notify.NewMailer(cfg.SMTP), telegram: notify.NewTelegram(cfg.TelegramToken, nil, ""),
 		presets: map[string]theme.Preset{}, presetBy: map[string]string{}, themeRegs: map[string]*themeRegistrar{}, themeParts: map[string]module.Theme{},
 		uiStrings: map[string]string{}, publicStrings: theme.Strings{}, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, now: time.Now}
@@ -289,6 +291,7 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	a.subscribeIndex()
 	a.subscribeSchedules()
 	a.subscribeCache()
+	a.subscribeLive()
 	a.subscribeTexts()
 	a.subscribeVariants()
 	if err := a.init(ordered, themes); err != nil {
@@ -629,6 +632,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		AddLocale:    a.AddLocale,
 		Themes:       a.themeList,
 		Events:       a.events,
+		Live:         a.live,
 		Strings:      func() map[string]string { return a.uiStrings },
 		ModuleOps:    a.apiOps,
 		Badges:       a.moduleBadges(),

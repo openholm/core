@@ -67,27 +67,12 @@ func (s *Store) Session(ctx context.Context, token string) (User, string, error)
 // so the caller can extend the browser cookie to match.
 func (s *Store) SessionUse(ctx context.Context, token string) (User, string, bool, error) {
 	id := tokenID(token)
-	var lastSeen, expires string
-	var userID int64
-	err := s.db.QueryRowContext(ctx,
-		"SELECT user_id, last_seen_at, expires_at FROM core_sessions WHERE id = ?", id).Scan(&userID, &lastSeen, &expires)
-	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, "", false, ErrNoSession
-	}
-	if err != nil {
-		return User{}, "", false, fmt.Errorf("auth: session: %w", err)
-	}
 	now := s.now().UTC()
-	if !parseTime(expires).After(now) {
-		return User{}, "", false, ErrNoSession
-	}
-	u, err := s.UserByID(ctx, userID)
-	if errors.Is(err, ErrNotFound) || (err == nil && u.DisabledAt != nil) {
-		return User{}, "", false, ErrNoSession
-	}
+	u, lastSeen, err := s.session(ctx, id, now)
 	if err != nil {
 		return User{}, "", false, err
 	}
+	userID := u.ID
 	extended := now.Sub(parseTime(lastSeen)) >= sessionRefresh
 	if extended {
 		n := now.Format(timeLayout)
@@ -102,6 +87,38 @@ func (s *Store) SessionUse(ctx context.Context, token string) (User, string, boo
 		u.LastActiveAt = &t
 	}
 	return u, id, extended, nil
+}
+
+// SessionPeek is the user of a live session, which it leaves as it is: it does not count as a use. ErrNoSession as
+// Session.
+func (s *Store) SessionPeek(ctx context.Context, token string) (User, error) {
+	u, _, err := s.session(ctx, tokenID(token), s.now().UTC())
+	return u, err
+}
+
+// session reads the user of the session id and when it was last used.
+func (s *Store) session(ctx context.Context, id string, now time.Time) (u User, lastSeen string, err error) {
+	var expires string
+	var userID int64
+	err = s.db.QueryRowContext(ctx,
+		"SELECT user_id, last_seen_at, expires_at FROM core_sessions WHERE id = ?", id).Scan(&userID, &lastSeen, &expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, "", ErrNoSession
+	}
+	if err != nil {
+		return User{}, "", fmt.Errorf("auth: session: %w", err)
+	}
+	if !parseTime(expires).After(now) {
+		return User{}, "", ErrNoSession
+	}
+	u, err = s.UserByID(ctx, userID)
+	if errors.Is(err, ErrNotFound) || (err == nil && u.DisabledAt != nil) {
+		return User{}, "", ErrNoSession
+	}
+	if err != nil {
+		return User{}, "", err
+	}
+	return u, lastSeen, nil
 }
 
 // RevokeSession ends the session of a token; an unknown token is not an error.

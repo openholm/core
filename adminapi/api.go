@@ -22,6 +22,7 @@ import (
 
 	"openholm.com/core/auth"
 	"openholm.com/core/events"
+	"openholm.com/core/live"
 	"openholm.com/core/media"
 	"openholm.com/core/menus"
 	"openholm.com/core/module"
@@ -93,6 +94,8 @@ type Deps struct {
 	SetPrimaryHost func(ctx context.Context, siteID int64, host string) error
 	// Events receives what the operations changed, after it committed (nil: nobody listens).
 	Events *events.Bus
+	// Live hands the changes to the streams of the open admin tabs (nil: no streams).
+	Live *live.Hub
 	// Strings are the modules' admin strings (Registrar.Strings); ModuleOps add the modules' operations
 	// after the core's (Registrar.API).
 	Strings   func() map[string]string
@@ -214,6 +217,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	registerMenusOps(api, d)
 	registerManifestOps(api, d)
 	registerCountsOps(api, d)
+	registerLiveOps(api, d)
 	registerViewsOps(api, d)
 	registerSitesOps(api, d)
 	registerHostsOps(api, d)
@@ -798,18 +802,28 @@ func siteMember(ctx huma.Context, d Deps, u auth.User, tok *auth.AccessToken) (s
 	if tok != nil && !tok.Reaches(s.ID) {
 		return site.Site{}, false, http.StatusForbidden
 	}
-	if u.IsOwner {
-		return s, true, 0
-	}
-	roles, err := d.Auth.UserSiteRoles(ctx.Context(), u.ID)
+	member, err := isMember(ctx.Context(), d, u, s.ID)
 	if err != nil {
 		slog.ErrorContext(ctx.Context(), "adminapi: roles", "err", err)
 		return site.Site{}, false, http.StatusInternalServerError
 	}
-	if _, ok := roles[s.ID]; !ok {
+	if !member {
 		return site.Site{}, false, http.StatusForbidden
 	}
 	return s, true, 0
+}
+
+// isMember reports whether u holds a role on the site; an owner always does.
+func isMember(ctx context.Context, d Deps, u auth.User, siteID int64) (bool, error) {
+	if u.IsOwner {
+		return true, nil
+	}
+	roles, err := d.Auth.UserSiteRoles(ctx, u.ID)
+	if err != nil {
+		return false, err
+	}
+	_, ok := roles[siteID]
+	return ok, nil
 }
 
 // anySite reports whether u is an owner or has perm on some site; with tok (nil for a browser session), only the

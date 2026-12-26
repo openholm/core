@@ -469,6 +469,7 @@ func (a *App) serve(ctx context.Context) error {
 	}
 
 	srv := &http.Server{Handler: a.handler, ReadHeaderTimeout: 10 * time.Second}
+	srv.RegisterOnShutdown(a.live.Close) // Shutdown waits for the requests in flight, and a stream has no end
 	errc := make(chan error, 1)
 	go func() { errc <- srv.Serve(ln) }()
 	slog.Info("listening", "addr", ln.Addr().String())

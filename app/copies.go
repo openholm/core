@@ -14,6 +14,7 @@ import (
 	"openholm.com/core/db"
 	"openholm.com/core/events"
 	"openholm.com/core/instances"
+	"openholm.com/core/live"
 	"openholm.com/core/migrate"
 )
 
@@ -202,11 +203,12 @@ func (a *App) applyChanges(ctx context.Context) error {
 }
 
 // dropLocalCaches drops this process's caches of database rows: the site store's, the sites' text overrides and the
-// render cache.
+// render cache. The open admin tabs read again too.
 func (a *App) dropLocalCaches() {
 	a.sites.InvalidateLocal()
 	a.textCache.dropAll()
 	a.cache.DropAll()
+	a.live.Publish(live.Signal{Name: live.Resync})
 }
 
 // followChanges applies the change log every changes.PollEvery and prunes it every changes.PruneEvery until ctx is

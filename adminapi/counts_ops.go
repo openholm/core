@@ -35,31 +35,47 @@ func registerCountsOps(api huma.API, d Deps) {
 	})
 }
 
-// inboxUnread is the count of the module badge of the Inbox item (messages/inbox) when u sees that item on the site:
-// its module is on and u holds its permission. The badge is not asked otherwise.
-func (d Deps) inboxUnread(ctx context.Context, u auth.User, siteID int64) (int, error) {
+// inboxItem is the Inbox item (messages/inbox) of the site's menu when u sees it: its module is on and u holds its
+// permission.
+func (d Deps) inboxItem(ctx context.Context, u auth.User, siteID int64) (it module.MenuItem, ok bool, err error) {
 	items, err := d.menu(ctx, siteID)
 	if err != nil {
-		return 0, err
+		return it, false, err
 	}
 	for _, it := range items {
 		if it.Section != module.SectionMessages || it.ID != "inbox" {
 			continue
 		}
 		if it.Owner && !u.IsOwner {
-			return 0, nil
+			return it, false, nil
 		}
 		if it.Perm != "" {
-			ok, err := userCan(ctx, d, u, siteID, it.Perm)
-			if err != nil || !ok {
-				return 0, err
+			if ok, err := userCan(ctx, d, u, siteID, it.Perm); err != nil || !ok {
+				return it, false, err
 			}
 		}
-		for _, b := range d.Badges {
-			if b.Section == it.Section && b.Item == it.ID {
-				n, _ := b.Count(ctx, siteID, u.ID)
-				return max(n, 0), nil
-			}
+		return it, true, nil
+	}
+	return it, false, nil
+}
+
+// seesInbox reports whether u sees the Inbox of the site.
+func (d Deps) seesInbox(ctx context.Context, u auth.User, siteID int64) (bool, error) {
+	_, ok, err := d.inboxItem(ctx, u, siteID)
+	return ok, err
+}
+
+// inboxUnread is the count of the module badge of the Inbox item when u sees that item on the site. The badge is not
+// asked otherwise.
+func (d Deps) inboxUnread(ctx context.Context, u auth.User, siteID int64) (int, error) {
+	it, ok, err := d.inboxItem(ctx, u, siteID)
+	if err != nil || !ok {
+		return 0, err
+	}
+	for _, b := range d.Badges {
+		if b.Section == it.Section && b.Item == it.ID {
+			n, _ := b.Count(ctx, siteID, u.ID)
+			return max(n, 0), nil
 		}
 	}
 	return 0, nil

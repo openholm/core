@@ -105,6 +105,7 @@ var tokenClasses = map[string]TokenUse{
 	"hosts-add":              TokenSettings,
 	"hosts-remove":           TokenNever,
 	"hosts-primary":          TokenSettings,
+	"live-events":            TokenNever, // the open admin tabs
 	"media-raw":              TokenNever,
 	"media-thumb":            TokenNever,
 	"media-poster":           TokenNever,
