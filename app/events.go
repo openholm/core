@@ -30,8 +30,12 @@ func (a *App) subscribeSchedules() {
 		if e.SiteID == 0 || e.Type == "" || e.Entry == "" {
 			return
 		}
-		if err := adminapi.DropSchedules(ctx, a.schedules, a.jobs, e.SiteID, e.Type, e.Entry, ""); err != nil {
+		n, err := adminapi.DropSchedules(ctx, a.schedules, a.jobs, e.SiteID, e.Type, e.Entry, "")
+		if err != nil {
 			slog.ErrorContext(ctx, "schedules: drop of a removed entry", "site", e.SiteID, "type", e.Type, "entry", e.Entry, "err", err)
+		}
+		if n > 0 {
+			a.events.Publish(ctx, events.Event{Name: events.SchedulesChanged, SiteID: e.SiteID, Type: e.Type, Doc: e.Doc, Entry: e.Entry, Locale: e.Locale})
 		}
 	}
 	for _, name := range []string{events.ContentTrashed, events.ContentDeleted} {

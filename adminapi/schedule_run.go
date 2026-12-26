@@ -305,8 +305,12 @@ func (r *schedRun) refused(c collCall, cur module.Entry, err error, try int) (re
 
 // done removes the row of a run that succeeded, unless it was set again meanwhile.
 func (r *schedRun) done(ctx context.Context) error {
-	if _, err := r.d.Schedules.DeleteRun(ctx, r.row); err != nil {
+	ok, err := r.d.Schedules.DeleteRun(ctx, r.row)
+	if err != nil {
 		return fmt.Errorf("adminapi: scheduled run: %w", err)
+	}
+	if ok {
+		r.d.emitSchedule(ctx, r.row.SiteID, r.row.Type, r.row.EntryID, "", "")
 	}
 	return nil
 }
@@ -317,6 +321,9 @@ func (r *schedRun) fail(ctx context.Context, def module.CollectionDef, e module.
 	ok, err := r.d.Schedules.FailRun(ctx, r.row, msg)
 	if err != nil {
 		return fmt.Errorf("adminapi: scheduled run: %w", err)
+	}
+	if ok {
+		r.d.emitSchedule(ctx, r.row.SiteID, r.row.Type, r.row.EntryID, e.DocID, e.Locale)
 	}
 	if !ok || !r.found || r.user.DisabledAt != nil || r.user.Email == "" {
 		return nil
@@ -343,14 +350,16 @@ func dropRun(ctx context.Context, d Deps, row schedule.Schedule) error {
 	if err != nil {
 		return fmt.Errorf("adminapi: scheduled run: drop: %w", err)
 	}
+	d.emitSchedule(ctx, row.SiteID, row.Type, row.EntryID, "", "")
 	return nil
 }
 
 // DropSchedules removes the schedules of one entry of a type, the given action or both when a is empty, and cancels
-// their waiting runs, in one transaction. The app calls it when an entry goes to the trash or is erased; publishing
-// or unpublishing by hand drops that action's.
-func DropSchedules(ctx context.Context, store *schedule.Store, jobs Scheduler, siteID int64, typ, entryID string, a schedule.Action) error {
-	return store.InTx(ctx, func(ctx context.Context, tx bun.IDB) error {
+// their waiting runs, in one transaction; it returns how many there were. The app calls it when an entry goes to the
+// trash or is erased; publishing or unpublishing by hand drops that action's. The caller announces the change.
+func DropSchedules(ctx context.Context, store *schedule.Store, jobs Scheduler, siteID int64, typ, entryID string, a schedule.Action) (int, error) {
+	n := 0
+	err := store.InTx(ctx, func(ctx context.Context, tx bun.IDB) error {
 		ids, err := store.DeleteEntry(ctx, tx, siteID, typ, entryID, a)
 		if err != nil {
 			return err
@@ -360,18 +369,27 @@ func DropSchedules(ctx context.Context, store *schedule.Store, jobs Scheduler, s
 				return err
 			}
 		}
+		n = len(ids)
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
-// dropSchedule removes the entry's schedule of action a after the person did it by hand. The change is made already,
+// dropSchedule removes the schedule of e of action a after the person did it by hand. The change is made already,
 // so a failure is logged: a row left behind finds nothing to do when it runs.
-func (c collCall) dropSchedule(entryID string, a schedule.Action) {
+func (c collCall) dropSchedule(e module.Entry, a schedule.Action) {
 	if c.d.Schedules == nil || c.d.Scheduler == nil {
 		return
 	}
-	if err := DropSchedules(c.ctx, c.d.Schedules, c.d.Scheduler, c.site.ID, c.def.Type, entryID, a); err != nil {
-		slog.ErrorContext(c.ctx, "adminapi: drop schedule", "entry", entryID, "action", a, "err", err)
+	n, err := DropSchedules(c.ctx, c.d.Schedules, c.d.Scheduler, c.site.ID, c.def.Type, e.ID, a)
+	if err != nil {
+		slog.ErrorContext(c.ctx, "adminapi: drop schedule", "entry", e.ID, "action", a, "err", err)
+	}
+	if n > 0 {
+		c.d.emitSchedule(c.ctx, c.site.ID, c.def.Type, e.ID, e.DocID, e.Locale)
 	}
 }
 

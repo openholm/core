@@ -72,7 +72,7 @@ func TestRunPublishes(t *testing.T) {
 	if rows := s.rows(); len(rows) != 0 {
 		t.Errorf("rows = %+v, want none", rows)
 	}
-	if got := names(s.events.take()); got != events.ContentPublished+":draft-other" {
+	if got := names(s.events.content()); got != events.ContentPublished+":draft-other" {
 		t.Errorf("events = %s", got)
 	}
 	if len(s.mail.mails()) != 0 {
@@ -87,7 +87,7 @@ func TestRunPublishes(t *testing.T) {
 	if rows := s.rows(); len(rows) != 0 {
 		t.Errorf("rows = %+v, want none", rows)
 	}
-	if evs := s.events.take(); len(evs) != 0 {
+	if evs := s.events.content(); len(evs) != 0 {
 		t.Errorf("events of nothing to publish = %s", names(evs))
 	}
 }
@@ -193,7 +193,7 @@ func TestRunIssuesFail(t *testing.T) {
 	if len(rows) != 1 || !rows[0].Failed || rows[0].Error != "one; two; three (+1 more)" || rows[0].FailedAt == nil {
 		t.Fatalf("rows = %+v", rows)
 	}
-	if evs := s.events.take(); len(evs) != 0 {
+	if evs := s.events.content(); len(evs) != 0 {
 		t.Errorf("events = %s", names(evs))
 	}
 	mails := s.mail.mails()
@@ -293,7 +293,7 @@ func TestRunTrashedEntryNoop(t *testing.T) {
 	if rows := s.rows(); len(rows) != 0 {
 		t.Fatalf("rows = %+v, want none", rows)
 	}
-	if evs := s.events.take(); len(evs) != 0 || len(s.mail.mails()) != 0 {
+	if evs := s.events.content(); len(evs) != 0 || len(s.mail.mails()) != 0 {
 		t.Errorf("events %s, mails %d", names(evs), len(s.mail.mails()))
 	}
 }
@@ -350,7 +350,7 @@ func TestRunUnpublish(t *testing.T) {
 	if e := s.stored("pub-other"); e.Status != "draft" || e.Live != nil {
 		t.Fatalf("entry = %+v, want off the site", e)
 	}
-	if got := names(s.events.take()); got != events.ContentUnpublished+":pub-other" {
+	if got := names(s.events.content()); got != events.ContentUnpublished+":pub-other" {
 		t.Errorf("events = %s", got)
 	}
 	idle := s.due("draft-other", schedule.ActionUnpublish, "editor")
@@ -360,7 +360,7 @@ func TestRunUnpublish(t *testing.T) {
 	if rows := s.rows(); len(rows) != 0 {
 		t.Fatalf("rows = %+v, want none", rows)
 	}
-	if evs := s.events.take(); len(evs) != 0 {
+	if evs := s.events.content(); len(evs) != 0 {
 		t.Errorf("events = %s", names(evs))
 	}
 
@@ -628,5 +628,72 @@ func TestFailMailNext(t *testing.T) {
 	}
 	if got := mail("one"); !strings.Contains(got, "It stays in the site's Scheduled list") {
 		t.Errorf("issues mail:\n%s", got)
+	}
+}
+
+// changed are the entries of the schedules.changed events of evs.
+func changed(evs []events.Event) string {
+	out := []string{}
+	for _, e := range evs {
+		if e.Name == events.SchedulesChanged {
+			out = append(out, e.Type+" "+e.Entry)
+		}
+	}
+	return strings.Join(out, ",")
+}
+
+// Every change of a schedule by a person is announced once, after it is written; a call that changes none is not.
+func TestScheduleChangeIsAnnounced(t *testing.T) {
+	s := newSchedEnv(t, collPerms, nil)
+	s.seed()
+	ed := withCookie(s.cookies["editor"])
+	pub, _ := at(2)
+	later, _ := at(3)
+	step := func(name, want string, code int) {
+		t.Helper()
+		if got := changed(s.events.take()); code != 200 || got != want {
+			t.Errorf("%s = %d, announced %q, want %q", name, code, got, want)
+		}
+	}
+	s.events.take()
+	step("set", "pages.page draft-other", s.schedule("editor", "draft-other", map[string]any{"publishAt": pub}).Code)
+	step("move", "pages.page draft-other", s.schedule("editor", "draft-other", map[string]any{"publishAt": later}).Code)
+	step("cancel", "pages.page draft-other", s.do("DELETE", s.path("/draft-other/schedule?action=publish"), nil, ed).Code)
+	step("cancel of none", "", s.do("DELETE", s.path("/draft-other/schedule?action=publish"), nil, ed).Code)
+	s.schedule("editor", "draft-other", map[string]any{"publishAt": pub})
+	s.events.take()
+	step("publish by hand", "pages.page draft-other", s.do("POST", s.path("/draft-other/publish"), map[string]any{"version": "v1"}, ed).Code)
+	step("publish without a schedule", "", s.do("POST", s.path("/draft-own/publish"), map[string]any{"version": "v1"}, ed).Code)
+}
+
+// A run announces the schedule after its row moved: whoever reads then sees the result.
+func TestScheduledRunAnnouncesAfterTheRow(t *testing.T) {
+	s := newSchedEnv(t, collPerms, nil)
+	s.seed()
+	var seen []string
+	s.deps.Events.Subscribe("*", 1, func(_ context.Context, e events.Event) {
+		state := "gone"
+		for _, r := range s.rows() {
+			if state = "queued"; r.Failed {
+				state = "failed"
+			}
+		}
+		seen = append(seen, e.Name+" "+e.Entry+" "+state)
+	})
+	row := s.due("draft-other", schedule.ActionPublish, "editor")
+	if err := s.run(row.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(seen, ", "), "content.published draft-other queued, schedules.changed draft-other gone"; got != want {
+		t.Errorf("done: %s\nwant: %s", got, want)
+	}
+
+	seen = nil
+	row = s.due("draft-own", schedule.ActionPublish, "author") // may not publish
+	if err := s.run(row.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(seen, ", "), "schedules.changed draft-own failed"; got != want {
+		t.Errorf("failed: %s\nwant: %s", got, want)
 	}
 }

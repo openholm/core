@@ -278,6 +278,7 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	// shares the queue with the other copies; until then (CLI commands) it is the only one.
 	a.jobs.SetInstances(a.instances)
 	a.jobs.SetModuleOn(a.moduleOn)
+	a.jobs.SetOnChange(func(ctx context.Context) { a.events.Publish(ctx, events.Event{Name: events.JobsChanged}) })
 	if err := a.defineCoreJobs(); err != nil {
 		bdb.Close()
 		return nil, err

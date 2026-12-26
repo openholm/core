@@ -336,9 +336,11 @@ func (r *Runner) fill(ctx context.Context, wg *sync.WaitGroup) {
 		d, ok := r.def(j.Name)
 		if !ok {
 			r.failUndefined(ctx, j)
+			r.changed(ctx)
 			continue
 		}
 		if r.skip(ctx, d, j) {
+			r.changed(ctx)
 			continue
 		}
 		r.start(ctx, wg, d, j)
@@ -541,8 +543,10 @@ func (r *Runner) start(ctx context.Context, wg *sync.WaitGroup, d *def, j *claim
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		r.changed(ctx) // it runs now
 		err := r.exec(ctx, d, j.Job)
 		r.finish(ctx, d, j, err)
+		r.changed(ctx)
 		r.mu.Lock()
 		r.running--
 		if d.Heavy {

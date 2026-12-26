@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -1118,5 +1120,67 @@ func TestRequeueConflictKeepsTx(t *testing.T) {
 	}
 	if got := statuses(t, b, "t.key"); !slices.Equal(got, []string{"skipped", "queued"}) {
 		t.Errorf("statuses = %v, want [skipped queued]", got)
+	}
+}
+
+// The hook is told of every step of a run once its row says so.
+func TestOnChange(t *testing.T) {
+	ctx := context.Background()
+	b := newDB(t)
+	clk := jobstest.NewClock(t0)
+	r := newRunner(b, clk)
+	var mu sync.Mutex
+	var seen []string
+	r.SetOnChange(func(ctx context.Context) {
+		var status string
+		var attempts int
+		if err := b.QueryRowContext(ctx, `SELECT status, attempts FROM core_jobs WHERE name = 'm.once'`).Scan(&status, &attempts); err != nil {
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		seen = append(seen, fmt.Sprintf("%s %d", status, attempts))
+	})
+	fail := true
+	define(t, r, Def{Name: "m.once", Module: "m", Run: func(context.Context, Job) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if fail {
+			return errors.New("no")
+		}
+		return nil
+	}})
+	enqueue(t, r, b, "m.once", 0, nil, "")
+	start(t, r)
+	got := func() string { mu.Lock(); defer mu.Unlock(); return strings.Join(seen, ", ") }
+	eventually(t, "the failed run", func() bool { return got() == "running 1, queued 1" })
+
+	// A run that failed for good, queued again by hand.
+	if _, err := b.ExecContext(ctx, `UPDATE core_jobs SET status = 'failed' WHERE name = 'm.once'`); err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := b.QueryRowContext(ctx, `SELECT id FROM core_jobs WHERE name = 'm.once'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	seen, fail = nil, false
+	mu.Unlock()
+	if err := r.Retry(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the retried run", func() bool { return strings.HasSuffix(got(), "running 1, done 1") })
+}
+
+func TestOnChangeRunNow(t *testing.T) {
+	b := newDB(t)
+	r := newRunner(b, jobstest.NewClock(t0))
+	n := 0
+	r.SetOnChange(func(context.Context) { n++ })
+	if err := r.RunNow(context.Background(), CleanupJob); err != nil || n != 1 {
+		t.Errorf("RunNow = %v, told %d times, want once", err, n)
+	}
+	if err := r.RunNow(context.Background(), "no.job"); err == nil || n != 1 {
+		t.Errorf("an unknown job = %v, told %d times", err, n)
 	}
 }

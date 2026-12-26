@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 
@@ -36,6 +37,11 @@ func (l *eventLog) take() []events.Event {
 	out := l.got
 	l.got = nil
 	return out
+}
+
+// content is take without the changes of schedules, which have tests of their own.
+func (l *eventLog) content() []events.Event {
+	return slices.DeleteFunc(l.take(), func(e events.Event) bool { return e.Name == events.SchedulesChanged })
 }
 
 func TestPublishOpEmits(t *testing.T) {

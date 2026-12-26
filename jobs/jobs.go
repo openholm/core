@@ -93,6 +93,8 @@ type Runner struct {
 	moduleOn func(ctx context.Context, siteID int64, module string) (bool, error)
 	reg      *instances.Registry
 
+	onChange func(ctx context.Context) // SetOnChange; nil: nobody listens
+
 	wake chan struct{} // an enqueue or a finished run; capacity 1
 
 	mu      sync.Mutex
@@ -120,6 +122,16 @@ func NewRunner(db *bun.DB, now func() time.Time) *Runner {
 		panic(err)
 	}
 	return r
+}
+
+// SetOnChange sets f to be told after each step of a run that its row holds by then: it started, ended (done, failed,
+// skipped or waiting for a retry) or was queued by RunNow or Retry. Call it before Run; f must not block for long.
+func (r *Runner) SetOnChange(f func(ctx context.Context)) { r.onChange = f }
+
+func (r *Runner) changed(ctx context.Context) {
+	if r.onChange != nil {
+		r.onChange(context.WithoutCancel(ctx))
+	}
 }
 
 // TimerFunc starts a timer: c receives once d has passed; stop releases it. jobstest.Clock.Timer is a fake one.
@@ -322,6 +334,7 @@ func (r *Runner) RunNow(ctx context.Context, name string) error {
 		}
 	}
 	r.signal()
+	r.changed(ctx)
 	return nil
 }
 
@@ -372,6 +385,7 @@ func (r *Runner) Retry(ctx context.Context, id int64) error {
 		return fmt.Errorf("%w: %d", ErrNotFailed, id)
 	}
 	r.signal()
+	r.changed(ctx)
 	return nil
 }
 

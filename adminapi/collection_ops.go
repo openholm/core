@@ -672,7 +672,7 @@ func (c collCall) publishOne(cur module.Entry, version, note string) (module.Ent
 		return module.Entry{}, c.entryErr(err)
 	}
 	c.emit(events.ContentPublished, e)
-	c.dropSchedule(e.ID, schedule.ActionPublish)
+	c.dropSchedule(e, schedule.ActionPublish)
 	return e, nil
 }
 
@@ -684,7 +684,7 @@ func (c collCall) unpublishOne(id, version string) (module.Entry, error) {
 		return module.Entry{}, c.entryErr(err)
 	}
 	c.emit(events.ContentUnpublished, e)
-	c.dropSchedule(e.ID, schedule.ActionUnpublish)
+	c.dropSchedule(e, schedule.ActionUnpublish)
 	return e, nil
 }
 

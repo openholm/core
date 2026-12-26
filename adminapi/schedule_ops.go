@@ -330,9 +330,9 @@ func (c collCall) plan(e module.Entry, main, all bool, rows []schedule.Schedule,
 }
 
 // apply writes the plans in one transaction: each row removed loses its waiting job, each row set gets one due at
-// its time (moved when it was there).
+// its time (moved when it was there). Then it announces the entries whose schedule changed.
 func (c collCall) apply(plans []schedulePlan) error {
-	return c.d.Schedules.InTx(c.ctx, func(ctx context.Context, tx bun.IDB) error {
+	err := c.d.Schedules.InTx(c.ctx, func(ctx context.Context, tx bun.IDB) error {
 		for _, p := range plans {
 			for _, r := range p.drop {
 				if err := c.d.Schedules.Delete(ctx, tx, r.ID); err != nil {
@@ -358,6 +358,15 @@ func (c collCall) apply(plans []schedulePlan) error {
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, p := range plans {
+		if len(p.set)+len(p.drop) > 0 {
+			c.d.emitSchedule(c.ctx, c.site.ID, c.def.Type, p.e.ID, p.e.DocID, p.e.Locale)
+		}
+	}
+	return nil
 }
 
 // scheduleTypes are the collection calls of the types on the site whose publish permission the person holds, by

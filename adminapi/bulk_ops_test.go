@@ -182,7 +182,7 @@ func TestBulkPublishPartial(t *testing.T) {
 	if s.fc.entries["draft-own"].Status != "draft" || s.fc.entries["draft-other"].Status != "published" || s.fc.entries["pub-other"].Changed {
 		t.Errorf("entries after = %+v", s.fc.entries)
 	}
-	got := s.events.take()
+	got := s.events.content()
 	if len(got) != 2 || got[0].Name != events.ContentPublished || got[0].Entry != "draft-other" || got[1].Entry != "pub-other" {
 		t.Errorf("events = %+v, want content.published for draft-other and pub-other", got)
 	}

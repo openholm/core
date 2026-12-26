@@ -6,13 +6,18 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/uptrace/bun"
 
 	"openholm.com/core/changes"
 	"openholm.com/core/config"
 	"openholm.com/core/events"
 	"openholm.com/core/live"
+	"openholm.com/core/schedule"
 )
 
 // A change made in one copy reaches the streams of another through the change log, a draft save included.
@@ -108,4 +113,32 @@ func liveApp(t *testing.T, cfg config.Config) *App {
 	a := openApp(t, cfg, time.Now())
 	a.now = time.Now
 	return a
+}
+
+// An entry that goes to the trash takes its schedule with it, and the tabs hear of that; one without says nothing.
+func TestTrashAnnouncesItsSchedule(t *testing.T) {
+	ctx := context.Background()
+	a, _, _, _, siteID := twoCacheApps(t)
+	if err := a.schedules.InTx(ctx, func(ctx context.Context, tx bun.IDB) error {
+		_, err := a.schedules.Set(ctx, tx, siteID, "pages.page", "e1", schedule.ActionPublish, t0.Add(time.Hour), 1)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sub := a.live.Subscribe(siteID)
+	defer sub.Close()
+	names := func() string {
+		out := []string{}
+		for _, s := range sub.Take() {
+			out = append(out, s.Name+" "+s.Entry)
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	for entry, want := range map[string]string{"e1": "content.trashed e1, schedules.changed e1", "e2": "content.trashed e2"} {
+		a.events.Publish(ctx, events.Event{Name: events.ContentTrashed, SiteID: siteID, Type: "pages.page", Entry: entry})
+		if got := names(); got != want {
+			t.Errorf("%s: signals = %s, want %s", entry, got, want)
+		}
+	}
 }
