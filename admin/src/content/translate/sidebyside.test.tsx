@@ -143,6 +143,30 @@ describe("side by side", () => {
     expect(screen.getByRole("button", { name: "Keep mine" })).toBeTruthy();
   });
 
+  it("takes a publish elsewhere for what it is: no conflict", async () => {
+    let version = "v5";
+    const seen: string[] = [];
+    signedIn({
+      routes: {
+        [`GET ${BASE}/e2`]: () => json(target(version === "v5" ? {} : { version, status: "published", publishedVersion: 1 })),
+        [`PUT ${BASE}/e2`]: async (req) => {
+          const body = (await req.json()) as { version: string; fields: Record<string, unknown> };
+          seen.push(body.version);
+          return body.version === version ? json(target({ version: "v7", status: "published", changed: true, fields: body.fields })) : problem(409, "conflict");
+        },
+      },
+    });
+    renderApp("/c/pages/e2/translate");
+    const row = await screen.findByRole("group", { name: "Title" });
+    version = "v6";
+    await userEvent.type(within(row).getByRole("textbox", { name: "Title" }), "!");
+    saveNow();
+    await screen.findByText(/^Saved \d\d:\d\d$/);
+    expect(seen).toEqual(["v5", "v6"]);
+    expect(screen.queryByText(/changed this page/)).toBeNull();
+    expect((within(row).getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Hello!");
+  });
+
   it("marks the rows whose source changed since the translation's source version", async () => {
     signedIn();
     renderApp("/c/pages/e2/translate");

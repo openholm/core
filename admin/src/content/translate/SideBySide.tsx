@@ -19,7 +19,7 @@ import { useTabUnsaved } from "../../shell/tabs/unsaved";
 import { Button, InlineAlert, Skeleton, StatusPill, useToast } from "../../ui";
 import { Warning } from "../coverage";
 import type { BlockDef, Draft } from "../draft";
-import { adoptIds, isObject, payloadOf, sharedFields, snapshotOf, withoutShared } from "../draft";
+import { adoptIds, isObject, payloadOf, snapshotOf, withoutShared } from "../draft";
 import head from "../EditorHeader.module.css";
 import type { Base } from "../editorState";
 import { stateOf } from "../editorState";
@@ -27,6 +27,7 @@ import { itemVars, listPathOf, pluralText } from "../labels";
 import { PublishMenu } from "../PublishMenu";
 import { SaveIndicator } from "../SaveIndicator";
 import { useAutosave } from "../useAutosave";
+import { onFreshVersion, serverDraft, unsharedOf, withSharedOf } from "../openEntry";
 import { useConflict } from "../useConflict";
 import type { Entry } from "../useEntry";
 import { entryQuery, pillOf, useEntry, useEntryCalls } from "../useEntry";
@@ -113,9 +114,13 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const calls = useEntryCalls(site.id, type);
   const toast = useToast();
 
+  // A translation never sends its shared fields: they belong to the default language's row.
+  const defaultLocale = manifest.site.defaultLocale;
+  const unshared = useMemo(() => unsharedOf(entry.locale, defaultLocale, collection.fields), [entry.locale, defaultLocale, collection.fields]);
+
   const [draft, setDraft] = useState<Draft>(() => draftOf(entry));
   const draftRef = useRef(draft);
-  const [base, setBase] = useState<Base>(() => ({ ...stateOf(entry, me.id), snapshot: snapshotOf(draftOf(entry)) }));
+  const [base, setBase] = useState<Base>(() => ({ ...stateOf(entry, me.id, unshared), snapshot: snapshotOf(draftOf(entry)) }));
   const baseRef = useRef(base);
   const commit = (next: Base) => {
     baseRef.current = next;
@@ -131,14 +136,10 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const outOfScope = editLocales.length > 0 && !editLocales.includes(entry.locale);
   const canEdit = !outOfScope && (perms.edit || (perms.editOwn && entry.createdBy === me.id));
   const readOnly = !canEdit;
-  // A translation never sends its shared fields: they belong to the default language's row.
-  const defaultLocale = manifest.site.defaultLocale;
-  const sharedKeys = useMemo(() => sharedFields(collection.fields), [collection.fields]);
-  const unshared = entry.locale !== defaultLocale ? sharedKeys : [];
 
   const conflicts = useConflict(reload, latest, (fresh) => {
     // My draft stays; the version and the saved draft to compare with are theirs, so the save sends mine.
-    commit({ ...stateOf(fresh, me.id), snapshot: snapshotOf(draftOf(fresh)) });
+    commit({ ...stateOf(fresh, me.id, unshared), snapshot: snapshotOf(draftOf(fresh)) });
     autosave.resume();
     void autosave.flush();
   });
@@ -188,6 +189,25 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
     if (!quiet) toast.push({ message: t("editor.saveFailed"), tone: "error" });
   }
 
+  // The shared fields as the server has them, in the draft on screen and in the saved one: never an edit.
+  function adoptShared(fresh: Entry) {
+    const { fields } = draftOf(fresh);
+    const next = withSharedOf(draftRef.current, fields, unshared);
+    if (next === draftRef.current) return;
+    draftRef.current = next;
+    setDraft(next);
+    commit({ ...baseRef.current, snapshot: snapshotOf(withSharedOf(JSON.parse(baseRef.current.snapshot) as Draft, fields, unshared)) });
+  }
+
+  // The server's entry with the draft this screen knows: its version and state, and nothing of what is typed.
+  function take(fresh: Entry) {
+    adoptShared(fresh);
+    commit({ ...stateOf(fresh, me.id, unshared), snapshot: baseRef.current.snapshot });
+  }
+  const sameDraft = (fresh: Entry) => serverDraft(fresh, unshared) === baseRef.current.server;
+  // For the calls that send the version: a publish elsewhere is no conflict (onFreshVersion).
+  const fresher = { version: () => baseRef.current.version, read: () => calls.read(entry.id), same: sameDraft, take };
+
   // One save of the newest draft with the newest version: the whole target entry with the edited values in it.
   async function persist() {
     if (readOnly) return;
@@ -195,10 +215,12 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
     const sent = draftRef.current;
     if (snapshotOf(sent) === baseRef.current.snapshot) return;
     try {
-      const saved = await calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), baseRef.current.version);
-      const kept = { ...sent, blocks: adoptIds(sent.blocks, saved.blocks) };
-      commit({ ...stateOf(saved, me.id), snapshot: snapshotOf(kept) });
-      if (draftRef.current === sent) {
+      const saved = await onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher);
+      const untouched = draftRef.current === sent;
+      const kept = withSharedOf({ ...sent, blocks: adoptIds(sent.blocks, saved.blocks) }, draftOf(saved).fields, unshared);
+      adoptShared(saved);
+      commit({ ...stateOf(saved, me.id, unshared), snapshot: snapshotOf(kept) });
+      if (untouched) {
         draftRef.current = kept;
         setDraft(kept);
       }
@@ -259,8 +281,12 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   const publish = (note: string | undefined) =>
     run("publish", async () => {
       try {
-        const done = await calls.publish(entry.id, baseRef.current.version, note);
-        commit({ ...stateOf(done, me.id), snapshot: baseRef.current.snapshot });
+        // Published elsewhere meanwhile: there is nothing left to do.
+        const done = await onFreshVersion(
+          (v, fresh) => (fresh && fresh.status === "published" && !fresh.changed ? Promise.resolve(fresh) : calls.publish(entry.id, v, note)),
+          fresher,
+        );
+        commit({ ...stateOf(done, me.id, unshared), snapshot: baseRef.current.snapshot });
         toast.push({ message: t("editor.published", itemVars(collection)), tone: "success" });
       } catch (err) {
         fail(err);

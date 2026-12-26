@@ -1136,7 +1136,10 @@ describe("autosave", () => {
         ["GET " + ONE]: () => json(entryOf({ version, title, fields: { title } })),
         [putKey]: () => {
           puts++;
-          return puts === 1 ? problem(409, "conflict", { updatedByName: "Sam Rivera", updatedAt: at }) : json(entryOf({ version: "v6" }));
+          if (puts > 1) return json(entryOf({ version: "v6" }));
+          title = "Their edit";
+          version = "v4";
+          return problem(409, "conflict", { updatedByName: "Sam Rivera", updatedAt: at });
         },
       });
       return {
@@ -1164,7 +1167,7 @@ describe("autosave", () => {
       theirs({ version: "v5", title: "Their edit" });
       fireEvent.click(screen.getByRole("button", { name: "Reload" }));
       await waitFor(() => expect((screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement).value).toBe("Their edit"));
-      expect(api.count("GET " + ONE)).toBe(2);
+      expect(api.count("GET " + ONE)).toBe(3);
       expect(screen.queryByText(/changed this page/)).toBeNull();
       expect(screen.queryByText("Saving…")).toBeNull();
     });
@@ -1200,9 +1203,71 @@ describe("autosave", () => {
       fail = true;
       fireEvent.click(screen.getByRole("button", { name: "Reload" }));
       await screen.findByText("Could not reload the page. Check your connection and try again.");
-      expect(api.count("GET " + ONE)).toBe(2);
+      expect(api.count("GET " + ONE)).toBe(3);
       expect(screen.getByText("Someone changed this page")).toBeTruthy();
       expect((screen.getByRole("textbox", { name: "Page title" }) as HTMLTextAreaElement).value).toBe("My edit");
+    });
+  });
+
+  describe("a publish elsewhere under an open editor", () => {
+    // The server as the scheduler leaves it: the draft as it was, live, at the next version.
+    function server(move: (e: Record<string, unknown>) => Record<string, unknown>) {
+      let e: Record<string, unknown> = entryOf();
+      let n = 1;
+      const conflict = () => problem(409, "conflict", { updatedByName: "Alex Doe", updatedAt: "2026-11-02T12:04:00Z" });
+      const write = (next: (body: Record<string, unknown>) => Record<string, unknown>) => async (req: Request) => {
+        const body = (await req.json()) as Record<string, unknown>;
+        if (body["version"] !== e["version"]) return conflict();
+        e = { ...e, ...next(body), version: `v${++n}` };
+        return json(e);
+      };
+      const api = signedIn({
+        ["GET " + ONE]: () => json(e),
+        ["PUT " + ONE]: write((b) => ({ fields: b["fields"], title: (b["fields"] as { title: string }).title, changed: true })),
+        ["POST " + ONE + "/publish"]: write(() => ({ status: "published", changed: false, publishedVersion: 1 })),
+        ["POST " + ONE + "/unpublish"]: write(() => ({ status: "draft", changed: false })),
+        ["POST " + ONE + "/discard"]: write(() => ({})),
+      });
+      return { api, elsewhere: () => void (e = { ...e, ...move(e), version: `v${++n}` }) };
+    }
+    const published = () => ({ status: "published", changed: false, publishedVersion: 1, live: { slug: "about" } });
+
+    it("is no conflict: the save goes out again with the new version", async () => {
+      const { api, elsewhere } = server(published);
+      renderApp("/c/pages/e1");
+      await titleField();
+      elsewhere();
+      fireEvent.change(await titleField(), { target: { value: "About us" } });
+      saveNow();
+      await screen.findByText(/^Saved \d\d:\d\d$/);
+      expect(api.bodies["PUT " + ONE]!.map((b) => (b as { version: string }).version)).toEqual(["v1", "v2"]);
+      expect(api.bodies["PUT " + ONE]![1]).toMatchObject({ fields: { title: "About us" } });
+      expect(screen.queryByText(/changed this page/)).toBeNull();
+      expect((await titleField()).value).toBe("About us");
+      expect(screen.getByText("Changed")).toBeTruthy();
+    });
+
+    it("is no conflict for Publish, which finds its work done", async () => {
+      const { api, elsewhere } = server(published);
+      renderApp("/c/pages/e1");
+      await titleField();
+      elsewhere();
+      fireEvent.click(screen.getByRole("button", { name: "Publish" }));
+      expect(await screen.findByText("Published")).toBeTruthy();
+      expect(api.count("POST " + ONE + "/publish")).toBe(1);
+      expect(screen.queryByText(/changed this page/)).toBeNull();
+    });
+
+    it("another draft is a conflict at once, and nothing is sent over it", async () => {
+      const { api, elsewhere } = server(() => ({ title: "Theirs", fields: { title: "Theirs" } }));
+      renderApp("/c/pages/e1");
+      await titleField();
+      elsewhere();
+      fireEvent.change(await titleField(), { target: { value: "About us" } });
+      saveNow();
+      expect(await screen.findByText(/^Alex Doe changed this page at/)).toBeTruthy();
+      expect(api.count("PUT " + ONE)).toBe(1);
+      expect((await titleField()).value).toBe("About us");
     });
   });
 

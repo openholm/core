@@ -4,6 +4,7 @@ import { changedLine } from "./byline";
 import type { Lang } from "./coverage";
 import type { Schedule } from "./schedule";
 import { scheduleOf } from "./schedule";
+import { serverDraft } from "./openEntry";
 import type { Entry } from "./useEntry";
 
 // What the editor knows about the saved entry, besides the draft being edited.
@@ -26,6 +27,8 @@ export interface Base {
   // What the publish checklist suggests without holding publishing back (a block of another theme).
   warnings: Issue[];
   snapshot: string;
+  // The draft as the server last answered it (serverDraft): a later answer with the same one changed nothing of it.
+  server: string;
   // "Last changed ... by ...", from the entry as the server last answered.
   lastChange: string;
   // The entry's language and the document in every language of the site (empty for a new entry).
@@ -59,10 +62,11 @@ export const NEW_STATE = {
   sourceVersion: 0,
   outdated: false,
   schedule: null,
+  server: "",
 };
 
-// What the server's answer says about publication and the draft's state.
-export function stateOf(e: Entry, meId: number) {
+// What the server's answer says about publication and the draft's state. `unshared`: unsharedOf the entry.
+export function stateOf(e: Entry, meId: number, unshared: string[]) {
   const live = e.live as { slug?: string } | null;
   return {
     version: e.version,
@@ -82,6 +86,7 @@ export function stateOf(e: Entry, meId: number) {
     sourceVersion: e.sourceVersion ?? 0,
     outdated: e.outdated ?? false,
     schedule: scheduleOf(e),
+    server: serverDraft(e, unshared),
   };
 }
 

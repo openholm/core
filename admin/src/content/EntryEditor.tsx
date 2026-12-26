@@ -34,7 +34,7 @@ import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLi
 import { DocHead } from "./DocHead";
 import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
 import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
-import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
+import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
 import type { Pick, Place } from "./canvas/insert";
@@ -67,6 +67,7 @@ import { SaveIndicator } from "./SaveIndicator";
 import { inMore, inSeo, SeoPanel } from "./SeoPanel";
 import { UnshownErrors, whereOf } from "./UnshownErrors";
 import { useAutosave } from "./useAutosave";
+import { onFreshVersion, serverDraft, unsharedOf, withSharedOf } from "./openEntry";
 import { useConflict } from "./useConflict";
 import { useLanguages } from "./useLanguages";
 import { usePanel } from "./usePanel";
@@ -183,6 +184,8 @@ function ExistingEntry({ type, id }: { type: string; id: string }) {
   return <EditorBody key={`${id}:${generation}`} type={type} entry={query.data} reload={reload} latest={latest} />;
 }
 
+const freshFields = (e: Entry) => (isObject(e.fields) ? e.fields : {});
+
 // A save that was not sent: the draft has problems, which are shown at their fields.
 class InvalidDraft extends Error {}
 
@@ -230,6 +233,11 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const client = useQueryClient();
   const confirm = useConfirm();
   const isNew = entry === undefined;
+  // A translation never sends its shared fields: they belong to the default language's row, and the panel shows them
+  // locked with a link to that row.
+  const defaultLocale = manifest.site.defaultLocale;
+  const entryLocale = entry?.locale ?? "";
+  const unshared = useMemo(() => unsharedOf(entryLocale, defaultLocale, collection.fields), [entryLocale, defaultLocale, collection.fields]);
 
   // The page as saved, and the page the editor starts from: without the empty image blocks of an upload that never
   // ended (the editor was left mid-upload), which the next autosave then removes from the saved page.
@@ -243,7 +251,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const draftRef = useRef(draft);
   const canvas = useRef<CanvasHandle>(null);
   const [base, setBase] = useState<Base>(() => ({
-    ...(entry ? stateOf(entry, me.id) : NEW_STATE),
+    ...(entry ? stateOf(entry, me.id, unshared) : NEW_STATE),
     snapshot: snapshotOf(seeded.saved),
   }));
   // The saves read the newest base, not the one their render saw.
@@ -261,7 +269,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const conflicts = useConflict(reload, latest, (fresh) => {
     // My draft stays; the version, the state and the saved draft to compare with are theirs, so the save
     // sends mine whenever it differs from what the server has now.
-    commit({ ...stateOf(fresh, me.id), slug: baseRef.current.slug, snapshot: snapshotOf(seedDraft(fresh, defs)) });
+    commit({ ...stateOf(fresh, me.id, unshared), slug: baseRef.current.slug, snapshot: snapshotOf(seedDraft(fresh, defs)) });
     autosave.resume();
     void autosave.flush();
   });
@@ -402,17 +410,12 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const outOfScope = !isNew && editLocales.length > 0 && base.locale !== "" && !editLocales.includes(base.locale);
   const canEdit = !outOfScope && (isNew ? perms.create : perms.edit || (perms.editOwn && entry.createdBy === me.id));
   const readOnly = !canEdit;
-  // A translation never sends its shared fields: they belong to the default language's row, and the
-  // panel shows them locked with a link to that row.
-  const defaultLocale = manifest.site.defaultLocale;
-  const translation = !isNew && base.locale !== "" && base.locale !== defaultLocale;
-  const sharedKeys = useMemo(() => sharedFields(collection.fields), [collection.fields]);
+  const translation = !isNew && entryLocale !== "" && entryLocale !== defaultLocale;
   // A new document starts in the site's default language, whatever the working language is: the content module takes no
   // other; the rest are added to it as translations.
   const createLocale = isNew ? defaultLocale : lang;
-  const unshared = translation ? sharedKeys : [];
   const defaultRow = base.languages.find((l) => l.locale === defaultLocale && l.id !== "");
-  const shared = translation && sharedKeys.length > 0 ? { locale: defaultLocale, href: defaultRow ? `/c/${type}/${defaultRow.id}` : undefined } : undefined;
+  const shared = unshared.length > 0 ? { locale: defaultLocale, href: defaultRow ? `/c/${type}/${defaultRow.id}` : undefined } : undefined;
   const drawer = useMediaDrawer((files) => canvas.current?.insertMedia(files), !readOnly);
 
   // Only the address blocks an existing page's save: anything else the server stores and reports as issues. A new page
@@ -494,6 +497,26 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     if (!quiet) toast.push({ message: t("editor.saveFailed"), tone: "error" });
   }
 
+  // The shared fields as the server has them, in the draft on screen and in the saved one: never an edit.
+  function adoptShared(fresh: Entry) {
+    const next = withSharedOf(draftRef.current, freshFields(fresh), unshared);
+    if (next === draftRef.current) return;
+    draftRef.current = next;
+    setDraft(next);
+    const saved = withSharedOf(JSON.parse(baseRef.current.snapshot) as Draft, freshFields(fresh), unshared);
+    commit({ ...baseRef.current, snapshot: snapshotOf(saved) });
+  }
+
+  // The server's entry with the draft this editor knows: its version and state, and nothing of what is typed.
+  function take(fresh: Entry) {
+    adoptShared(fresh);
+    applied(fresh);
+    if (snapshotOf(draftRef.current) === baseRef.current.snapshot) setServerErrors(issueErrors(fresh));
+  }
+  const sameDraft = (fresh: Entry) => serverDraft(fresh, unshared) === baseRef.current.server;
+  // For the calls that send the version: a publish elsewhere is no conflict (onFreshVersion).
+  const fresher = { version: () => baseRef.current.version, read: () => calls.read(entry!.id), same: sameDraft, take };
+
   // One save of the newest draft with the newest version. The autosave hook calls it one at a time.
   async function persist() {
     if (readOnly) return;
@@ -533,14 +556,16 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         return;
       }
       const altsBefore = altSignature(JSON.parse(baseRef.current.snapshot));
-      const saved = await calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), baseRef.current.version);
+      const saved = await onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher);
       // A filled alt (or another file) moves the library's Missing alt numbers and the menu's badge.
       if (altSignature(payloadOf(sent)) !== altsBefore) void refreshLibrary(client, site.id);
       // Block ids the server gave are kept, so the next save sends the same blocks.
-      const kept = { ...sent, blocks: adoptIds(sent.blocks, saved.blocks) };
-      commit({ ...stateOf(saved, me.id), snapshot: snapshotOf(kept) });
+      const untouched = draftRef.current === sent;
+      const kept = withSharedOf({ ...sent, blocks: adoptIds(sent.blocks, saved.blocks) }, freshFields(saved), unshared);
+      adoptShared(saved);
+      commit({ ...stateOf(saved, me.id, unshared), snapshot: snapshotOf(kept) });
       // Only when nothing changed meanwhile; otherwise the queued save brings the newer answer.
-      if (draftRef.current === sent) {
+      if (untouched) {
         canvas.current?.adoptIds(kept.blocks);
         setServerErrors(issueErrors(saved));
         setClientErrors({});
@@ -594,18 +619,24 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   }
 
   // The answer of a publish or unpublish: the draft itself is unchanged.
-  const applied = (changed: Entry) => commit({ ...stateOf(changed, me.id), snapshot: baseRef.current.snapshot });
+  const applied = (changed: Entry) => commit({ ...stateOf(changed, me.id, unshared), snapshot: baseRef.current.snapshot });
 
   const publish = (note: string | undefined) =>
     run("publish", async () => {
-      applied(await calls.publish(entry!.id, baseRef.current.version, note));
+      // Published elsewhere meanwhile: there is nothing left to do.
+      applied(
+        await onFreshVersion(
+          (v, fresh) => (fresh && fresh.status === "published" && !fresh.changed ? Promise.resolve(fresh) : calls.publish(entry!.id, v, note)),
+          fresher,
+        ),
+      );
       setServerErrors({});
       toast.push({ message: t("editor.published", itemVars(collection)), tone: "success" });
     });
 
   const unpublish = () =>
     run("unpublish", async () => {
-      applied(await calls.unpublish(entry!.id, baseRef.current.version));
+      applied(await onFreshVersion((v) => calls.unpublish(entry!.id, v), fresher));
       toast.push({ message: t("editor.unpublished", itemVars(collection)), tone: "success" });
     });
 

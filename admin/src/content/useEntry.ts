@@ -85,6 +85,10 @@ export function useEntryCalls(site: number, type: string) {
       const res = await api.PUT("/sites/{site}/collections/{type}/entries/{id}", { params: { path: path(id) }, body: { ...input, version } });
       return changed(unwrap(res));
     },
+    // The entry as the server has it now; the cached one stays, so nothing on screen moves by itself.
+    async read(id: string): Promise<Entry> {
+      return unwrap(await api.GET("/sites/{site}/collections/{type}/entries/{id}", { params: { path: path(id) } }));
+    },
     async publish(id: string, version: string, note?: string): Promise<Entry> {
       const body = note ? { version, note } : { version };
       const res = await api.POST("/sites/{site}/collections/{type}/entries/{id}/publish", { params: { path: path(id) }, body });
