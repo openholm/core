@@ -22,6 +22,10 @@ import (
 // liveBeat is how often a stream shows it is alive and checks its session again (tests shorten it).
 var liveBeat = 25 * time.Second
 
+// liveBeatText is an event of its own, not a comment: a script sees no comments, and the admin tells by the beats that
+// the connection did not go dead without a word (a laptop that slept).
+const liveBeatText = "event: beat\ndata: 1\n\n"
+
 // liveWrite is how long one write to a stream may take: a reader that is gone without a word ends its stream.
 const liveWrite = 10 * time.Second
 
@@ -94,7 +98,7 @@ func (d Deps) stream(ctx context.Context, w http.ResponseWriter, u auth.User, st
 			}
 		case <-beat.C:
 			fresh, ok := d.stillIn(ctx, token, st.ID)
-			if !ok || !send(": beat\n\n") {
+			if !ok || !send(liveBeatText) {
 				return
 			}
 			u = fresh

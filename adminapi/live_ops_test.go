@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -141,6 +142,16 @@ func TestLiveSendsAtOnce(t *testing.T) {
 	l.saved("pages.page", "p2")
 	if got := next(ch, time.Second); got != "content.saved pages.page p2" {
 		t.Errorf("after another site's change = %q", got)
+	}
+}
+
+// The beat is an event a script can hear.
+func TestLiveBeats(t *testing.T) {
+	l := newLiveEnv(t, 50*time.Millisecond)
+	res := l.request("editor")
+	buf := make([]byte, len(": ok\n\nevent: beat\ndata: 1\n\n"))
+	if _, err := io.ReadFull(res.Body, buf); err != nil || string(buf) != ": ok\n\nevent: beat\ndata: 1\n\n" {
+		t.Errorf("stream = %q, %v", buf, err)
 	}
 }
 

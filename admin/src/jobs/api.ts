@@ -15,16 +15,14 @@ const runsKey = (name: string) => ["jobs", name, "runs"] as const;
 // Runs the drawer lists.
 const RUNS = 20;
 
-// The list is read again this often, which also keeps the ages of the runs right.
-const EVERY = 60_000;
-
+// Both are read again by the live refresh (live/refresh.ts).
 export function useJobs() {
-  return useQuery({ queryKey: jobsKey, queryFn: async () => unwrap(await api.GET("/jobs")) ?? [], refetchInterval: EVERY });
+  return useQuery({ queryKey: jobsKey, queryFn: async () => unwrap(await api.GET("/jobs")) ?? [] });
 }
 
 // The running release and since when it runs; the screen does without it when it cannot be read.
 export function useRelease() {
-  return useQuery({ queryKey: ["release"], queryFn: async () => unwrap(await api.GET("/release")), refetchInterval: EVERY });
+  return useQuery({ queryKey: ["release"], queryFn: async () => unwrap(await api.GET("/release")) });
 }
 
 export function useJobRuns(name: string) {

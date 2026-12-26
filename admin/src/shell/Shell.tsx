@@ -26,6 +26,7 @@ import { TopBar } from "./TopBar";
 import { Palette } from "./palette/Palette";
 import { Bell } from "./Bell";
 import { useCounts } from "./useCounts";
+import { LiveContext, useLiveRefresh } from "../live/useLive";
 import { LanguageMenu } from "./LanguageMenu";
 import { useWorkingLanguage } from "./workingLanguage";
 import { useSites } from "../sites/api";
@@ -201,7 +202,8 @@ function Frame({ me }: { me: Me }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openPalette]);
 
-  const counts = useCounts(site && manifest.data ? site.id : undefined);
+  const live = useLiveRefresh(site && manifest.data ? site.id : undefined);
+  const counts = useCounts(site && manifest.data ? site.id : undefined, live.connected);
   // Whatever reads the manifest again after an action (a schedule, a bulk run, the trash, the Inbox) refreshes the
   // bell too; the first read needs nothing.
   const manifestAt = manifest.dataUpdatedAt;
@@ -355,7 +357,9 @@ function Frame({ me }: { me: Me }) {
               onCloseOthers={tabs.closeOthers}
             />
           )}
-          <TabUnsavedContext value={tabs.setUnsaved}>{content}</TabUnsavedContext>
+          <LiveContext value={live}>
+            <TabUnsavedContext value={tabs.setUnsaved}>{content}</TabUnsavedContext>
+          </LiveContext>
         </main>
       </div>
       {bottomBar && <BottomBar entries={entries} active={active} counts={{ messages: inboxUnread }} onSections={setSheet} />}

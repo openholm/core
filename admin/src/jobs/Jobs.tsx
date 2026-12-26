@@ -1,5 +1,5 @@
 import { Play, Timer } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError } from "../api/errors";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
@@ -24,11 +24,22 @@ import { JobDrawer } from "./JobDrawer";
 import { JobStatus } from "./JobStatus";
 import styles from "./jobs.module.css";
 
+// The time, moved on once a minute: the ages of the runs stay right while nothing is read.
+function useMinute(): number {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 // /settings/jobs: the installation's background jobs in a table, with their schedule and latest run. Run now for
 // scheduled jobs; a row opens a drawer with its recent runs and Retry on the failed runs of queued jobs. Owners only:
 // the manifest lists the item for them.
 export function Jobs() {
   const jobs = useJobs();
+  const now = Math.max(useMinute(), jobs.dataUpdatedAt);
   const release = useRelease().data;
   const since = release?.startedAt;
   const actions = useJobActions();
@@ -79,7 +90,7 @@ export function Jobs() {
           <div className={styles.nameCell}>
             <span className={`${styles.mono} ${styles.nowrap}`}>{formatDateTime(j.lastRun)}</span>
             <span className={`${styles.muted} ${styles.nowrap}`}>
-              {[ageText(j.lastRun, jobs.dataUpdatedAt), beforeRestart(j.lastRun, since) ? t("jobs.beforeRestart") : ""].filter(Boolean).join(" · ")}
+              {[ageText(j.lastRun, now), beforeRestart(j.lastRun, since) ? t("jobs.beforeRestart") : ""].filter(Boolean).join(" · ")}
             </span>
           </div>
         ) : (
