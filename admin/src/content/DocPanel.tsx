@@ -35,6 +35,8 @@ export interface DocPanelProps {
   // A translation of a type with shared fields: they are edited in this language, at href.
   shared?: { locale: string; href?: string };
   slugFixed: boolean;
+  // The type holds the site's home page: the URL field says which address that is.
+  homeType?: boolean;
   // Address of the published copy; undefined while the page is not live.
   liveSlug?: string;
   // The published version and its date, "Last changed … by …".
@@ -178,10 +180,12 @@ export function DocPanel(p: DocPanelProps) {
 }
 
 // The address: locked on a live page until Unlock, since a change moves the public page.
-function Address({ slug, slugPrefix = "/", onSlug, errors, readOnly, slugFixed, liveSlug }: DocPanelProps) {
+function Address({ slug, slugPrefix = "/", onSlug, errors, readOnly, slugFixed, homeType, liveSlug }: DocPanelProps) {
   const [unlocked, setUnlocked] = useState(() => liveSlug === undefined || slug !== liveSlug);
   const locked = !slugFixed && !unlocked && liveSlug !== undefined;
   const moved = liveSlug !== undefined && slug !== liveSlug;
+  // Until the page is live; an error takes its place (an empty address names "home" itself).
+  const homeHint = homeType && !slugFixed && !readOnly && liveSlug === undefined && !errors["/slug"];
   let hint: ReactNode = null;
   if (slugFixed) hint = t("editor.slugFixed");
   else if (moved) hint = t("doc.address.redirect");
@@ -199,7 +203,7 @@ function Address({ slug, slugPrefix = "/", onSlug, errors, readOnly, slugFixed, 
   return (
     <div className={styles.address}>
       {/* Required, but without the star: the design's URL field has none. */}
-      <Field label={t("doc.url")} error={errors["/slug"]}>
+      <Field label={t("doc.url")} hint={homeHint ? t("doc.address.homeHint") : undefined} error={errors["/slug"]}>
         {(c) => (
           <span className={`${styles.url} ${locked || slugFixed || readOnly ? styles.urlLocked : ""} ${c["aria-invalid"] ? styles.urlInvalid : ""}`}>
             <span className={styles.urlPrefix} aria-hidden="true" title={slugPrefix}>

@@ -50,7 +50,7 @@ import { InUseDialog, inUsePages, pageCount, UsedOnPanel } from "./UsedOn";
 import styles from "./EntryEditor.module.css";
 import type { Base } from "./editorState";
 import { issueErrors, NEW_STATE, stateOf } from "./editorState";
-import { addressHead, addressWith, baseOf, isHome } from "./address";
+import { addressHead, addressWith, baseOf, hasHome, isHome } from "./address";
 import { fieldAt, jumpTo } from "./jump";
 import { MenuPanel } from "./MenuPanel";
 import { SaveIndicator } from "./SaveIndicator";
@@ -344,6 +344,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const unshown = unshownPointers(errors, draft, collection.fields, defs);
 
   const slugFixed = !isNew && collection.fixedSlugs.includes(base.slug);
+  const homeType = hasHome(collection);
   const live = base.status === "published";
   // A member limited to some languages reads the others but never changes them (no fields, no autosave).
   const editLocales = manifest.site.editLocales ?? [];
@@ -378,7 +379,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     setDraft(next);
     // Errors follow their block when blocks move; an edit drops only the errors of what it changed.
     setServerErrors((e) => pruneErrors(e, before, next));
-    if (attempted) setClientErrors(blocking(validateDraft(next, collection.fields, defs, slugFixed)));
+    if (attempted) setClientErrors(blocking(validateDraft(next, collection.fields, defs, slugFixed, homeType)));
     // Taking the server's block ids is not an edit.
     if (!isNew && snapshotOf(next) !== baseRef.current.snapshot) autosave.touch();
   }
@@ -413,6 +414,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         for (const e of err.problem?.errors ?? []) {
           if (e.location && !(e.location in found)) found[e.location] = e.message ?? t("forms.error.invalid");
         }
+        // The format is checked before sending, so a refusal of "home" means the language has its home page.
+        if ("/slug" in found && homeType && !slugFixed && isHome(draftRef.current.slug)) found["/slug"] = t("doc.address.homeTaken");
         if (Object.keys(found).length > 0) {
           setServerErrors(found);
           if (isNew) showErrors(found);
@@ -438,7 +441,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
     await operation.current?.catch(() => undefined);
     const sent = draftRef.current;
     if (!isNew && snapshotOf(sent) === baseRef.current.snapshot) return;
-    const found = blocking(validateDraft(sent, collection.fields, defs, slugFixed));
+    const found = blocking(validateDraft(sent, collection.fields, defs, slugFixed, homeType));
     setAttempted(true);
     setClientErrors(found);
     if (Object.keys(found).length > 0) {
@@ -740,7 +743,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const may = (ok: boolean, run: () => void) => (ok ? run : undefined);
   // The address as the public site has it: the server's for the saved slug (its language prefix, the type's rule, a
   // category's parents), with the slug being typed in place of the saved one; a new entry's from the type's base.
-  const addressSrc = { address: isNew ? undefined : base.address, savedSlug: base.slug, locale: base.locale || defaultLocale, defaultLocale, urlMode: manifest.site.urlMode, base: baseOf(collection) };
+  const addressSrc = { address: isNew ? undefined : base.address, savedSlug: base.slug, locale: base.locale || defaultLocale, defaultLocale, urlMode: manifest.site.urlMode, base: baseOf(collection), home: homeType };
   const address = addressWith(addressSrc, draft.slug);
   const menus = manifest.permissions.includes("menus.edit") && (manifest.menuSlots ?? []).length > 0;
   // Times show in the site's zone. A pending publish turns the pill to Scheduled and the main part to its time.
@@ -817,6 +820,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
       readOnly={readOnly}
       shared={shared}
       slugFixed={slugFixed}
+      homeType={homeType}
       liveSlug={live ? (base.liveSlug ?? base.slug) : undefined}
       history={base}
       issues={issues}

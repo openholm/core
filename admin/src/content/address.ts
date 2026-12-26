@@ -5,6 +5,9 @@ type Collection = Manifest["collections"][string];
 // The home page's fixed slug (pages' fixedSlugs): its address is the language root, its <title> the site name.
 export const isHome = (slug: string) => slug === "home";
 
+// The collection holds the site's home page: "home" is one of its fixed slugs (pages; not a blog post named home).
+export const hasHome = (collection: Pick<Collection, "fixedSlugs">): boolean => collection.fixedSlugs.some(isHome);
+
 // How a site writes the language in addresses (site.url_mode): "unprefixed" leaves it out for the default language,
 // "prefixed" puts it in front of every address.
 export type UrlMode = "unprefixed" | "prefixed";
@@ -41,6 +44,8 @@ export interface AddressSource {
   // The collection's addressBase: where a new entry's address starts ("/blog/"); "" when its entries have none,
   // undefined in a manifest from before it was sent.
   base?: string | undefined;
+  // The collection holds the home page (hasHome): the slug "home" is the language root.
+  home?: boolean | undefined;
 }
 
 // The part of the address before the slug, for the URL field: the server's address without its saved slug, else the
@@ -55,11 +60,12 @@ export function addressHead(src: AddressSource): string | null {
 }
 
 // The address of the entry with slug: the server's with the saved slug swapped for slug (the home page's stays as it
-// is), else the type's base and slug; null when the entries have no address.
+// is, and typing "home" gives the language root), else the type's base and slug; null when the entries have no address.
 export function addressWith(src: AddressSource, slug: string): string | null {
   if (src.address !== undefined && src.address !== "" && headOf(src.address, src.savedSlug) === null) return src.address;
   if (src.address === undefined && src.base === undefined) return addressOf(slug, prefixOf(src.locale, src.defaultLocale, src.urlMode));
   const head = addressHead(src);
+  if (head !== null && src.home && isHome(slug)) return `${prefixOf(src.locale, src.defaultLocale, src.urlMode)}/`;
   return head === null ? null : head + slug;
 }
 

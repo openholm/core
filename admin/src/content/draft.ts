@@ -218,14 +218,15 @@ export function slugify(title: string, max = 80): string {
   return max > 0 && out.length > max ? out.slice(0, max).replace(/-+$/, "") : out;
 }
 
-// Browser-side mirror of the server's checks, keyed by pointer into the saved document.
-export function validateDraft(d: Draft, fieldsSchema: unknown, defs: Record<string, BlockDef>, slugLocked: boolean): FieldErrors {
+// Browser-side mirror of the server's checks, keyed by pointer into the saved document. home: the type holds the home
+// page, so an empty address names "home".
+export function validateDraft(d: Draft, fieldsSchema: unknown, defs: Record<string, BlockDef>, slugLocked: boolean, home = false): FieldErrors {
   const out: FieldErrors = {};
   const add = (prefix: string, errors: FieldErrors) => {
     for (const [p, message] of Object.entries(errors)) if (!(prefix + p in out)) out[prefix + p] = message;
   };
   if (!slugLocked) {
-    if (d.slug === "") out["/slug"] = t("forms.error.required");
+    if (d.slug === "") out["/slug"] = t(home ? "doc.address.emptyHome" : "forms.error.required");
     else if (!SLUG.test(d.slug)) out["/slug"] = t("editor.slugInvalid");
   }
   add("/fields", validate(fieldsSchema as Schema, d.fields));

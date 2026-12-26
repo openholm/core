@@ -924,6 +924,56 @@ describe("page editor", () => {
     expect((screen.getByLabelText(/^URL/) as HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
   });
 
+  const HOME_HINT = "Use “home” for the site's home page (/).";
+
+  it("says which address is the home page, and shows it at the root", async () => {
+    signedIn({});
+    renderApp("/c/pages/new");
+    await titleField();
+    expect(screen.getByText(HOME_HINT)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^URL/), { target: { value: "home" } });
+    expect(screen.queryByText(/\/home$/)).toBeNull();
+  });
+
+  it("names home when the address of a new page is empty", async () => {
+    signedIn({});
+    renderApp("/c/pages/new");
+    fireEvent.change(await titleField(), { target: { value: "Start" } });
+    fireEvent.change(screen.getByLabelText(/^URL/), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter an address, or “home” for the site's home page.")).toBeTruthy();
+    expect(screen.queryByText(HOME_HINT)).toBeNull();
+  });
+
+  it("says that the site has a home page when home is taken", async () => {
+    signedIn({ "POST /sites/1/collections/pages/entries": () => problem(422, "invalid_entry", { errors: [{ location: "/slug", message: "address taken" }] }) });
+    renderApp("/c/pages/new");
+    fireEvent.change(await titleField(), { target: { value: "Start" } });
+    fireEvent.change(screen.getByLabelText(/^URL/), { target: { value: "home" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("This site already has a home page in this language.")).toBeTruthy();
+    expect(screen.queryByText("address taken")).toBeNull();
+  });
+
+  it("has no home hint on a live page or in a type without a home page", async () => {
+    signedIn({ ["GET " + ONE]: () => json(entryOf({ status: "published", live: { slug: "about" } })) });
+    const first = renderApp("/c/pages/e1");
+    await titleField();
+    expect(screen.queryByText(HOME_HINT)).toBeNull();
+    first.unmount();
+
+    const m = manifestOf(1);
+    m.collections.pages.fixedSlugs = [];
+    mockApi({
+      "GET /auth/state": () => json({ hasUsers: true, signedIn: true }),
+      "GET /me": () => json(meOf()),
+      "GET /sites/1/manifest": () => json(m),
+    });
+    renderApp("/c/pages/new");
+    await titleField();
+    expect(screen.queryByText(HOME_HINT)).toBeNull();
+  });
+
   it("asks before leaving with unsaved changes", async () => {
     // The save tried on leaving fails, so the edits would be lost.
     signedIn({ ["GET " + ONE]: () => json(entryOf()), [LIST]: () => json([entryOf()]), ["PUT " + ONE]: () => problem(500, "internal") });
