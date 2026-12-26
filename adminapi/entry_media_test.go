@@ -240,7 +240,7 @@ func TestTranslateFillsDefaultAlt(t *testing.T) {
 	if string(stored.Fields) != wantFields || stored.Version != out.Version {
 		t.Errorf("stored %s %s, answered version %s", stored.Fields, stored.Version, out.Version)
 	}
-	want := []events.Event{{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d1", Entry: out.ID, Locale: "uk"}}
+	want := []events.Event{{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d1", Entry: out.ID, Locale: "uk", Version: out.Version}}
 	if got := c.events.take(); !reflect.DeepEqual(got, want) {
 		t.Errorf("events = %+v, want %+v", got, want)
 	}

@@ -115,7 +115,7 @@ func TestUseAltConflict(t *testing.T) {
 	if want := `[{"data":{"image":{"alt":"A rack","id":"` + img.PID + `"}},"id":"b1","type":"image"}]`; string(e.Blocks) != want || string(e.Fields) != `{"title":"P2"}` {
 		t.Errorf("draft = %s %s", e.Fields, e.Blocks)
 	}
-	want := []events.Event{{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d-p1", Entry: "p1", Locale: "en"}}
+	want := []events.Event{{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d-p1", Entry: "p1", Locale: "en", Version: "v3"}}
 	if got := c.events.take(); !reflect.DeepEqual(got, want) {
 		t.Errorf("events = %+v, want %+v", got, want)
 	}
@@ -199,7 +199,7 @@ func TestDefaultAltFillsEmptyUses(t *testing.T) {
 	}
 	want := []events.Event{
 		{Name: events.MediaUpdated, SiteID: c.s1.ID, Media: img.PID},
-		{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d-empty", Entry: "empty", Locale: "en"},
+		{Name: events.ContentSaved, SiteID: c.s1.ID, Type: "pages.page", Doc: "d-empty", Entry: "empty", Locale: "en", Version: "v2"},
 	}
 	if got := c.events.take(); !reflect.DeepEqual(got, want) {
 		t.Errorf("events = %+v, want %+v", got, want)

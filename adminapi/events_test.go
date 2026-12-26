@@ -46,7 +46,7 @@ func TestPublishOpEmits(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("publish = %d %s", rec.Code, rec.Body)
 	}
-	want := []events.Event{{Name: events.ContentPublished, SiteID: c.s1.ID, Type: "pages.page", Doc: "doc-1", Entry: "p1", Locale: "en"}}
+	want := []events.Event{{Name: events.ContentPublished, SiteID: c.s1.ID, Type: "pages.page", Doc: "doc-1", Entry: "p1", Locale: "en", Version: "v2"}}
 	if got := c.events.take(); !reflect.DeepEqual(got, want) {
 		t.Errorf("events = %+v, want %+v", got, want)
 	}
@@ -84,21 +84,21 @@ func TestEntryOpsEmit(t *testing.T) {
 		want               events.Event
 	}{
 		{"create", "POST", c.path(""), map[string]any{"slug": "fresh", "fields": map[string]any{"title": "F"}}, 201,
-			events.Event{Name: events.ContentSaved, Doc: "doc-new-0", Locale: "en"}}, // the fake names the doc after the entry
+			events.Event{Name: events.ContentSaved, Doc: "doc-new-0", Locale: "en", Version: "v2"}}, // the fake names the doc after the entry
 		{"update", "PUT", c.path("/d1"), putBody("d1", "v1"), 200,
-			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Entry: "d1", Locale: "en"}},
+			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Entry: "d1", Locale: "en", Version: "v3"}},
 		{"unpublish", "POST", c.path("/l1/unpublish"), map[string]any{"version": "v1"}, 200,
-			events.Event{Name: events.ContentUnpublished, Doc: "doc-l1", Entry: "l1", Locale: "en"}},
+			events.Event{Name: events.ContentUnpublished, Doc: "doc-l1", Entry: "l1", Locale: "en", Version: "v4"}},
 		{"discard", "POST", c.path("/pub-own/discard"), map[string]any{"version": "v1"}, 200,
-			events.Event{Name: events.ContentSaved, Entry: "pub-own", Locale: "en"}},
+			events.Event{Name: events.ContentSaved, Entry: "pub-own", Locale: "en", Version: "v5"}},
 		{"restore", "POST", c.path("/draft-own/restore"), map[string]any{"revision": 2, "version": "v1"}, 200,
-			events.Event{Name: events.ContentSaved, Entry: "draft-own", Locale: "en"}},
+			events.Event{Name: events.ContentSaved, Entry: "draft-own", Locale: "en", Version: "v6"}},
 		{"translate", "POST", c.path("/d1/translations"), map[string]any{"locale": "de", "mode": "copy"}, 201,
-			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Locale: "de"}},
+			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Locale: "de", Version: "v7"}},
 		{"up-to-date", "POST", c.path("/tr/up-to-date"), map[string]any{"version": "v1", "sourceVersion": 5}, 200,
-			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Entry: "tr", Locale: "uk"}},
+			events.Event{Name: events.ContentSaved, Doc: "doc-d1", Entry: "tr", Locale: "uk", Version: "v8"}},
 		{"delete", "DELETE", c.path("/draft-other?version=v1"), nil, 200,
-			events.Event{Name: events.ContentTrashed, Entry: "draft-other", Locale: "en"}},
+			events.Event{Name: events.ContentTrashed, Entry: "draft-other", Locale: "en", Version: "v1"}},
 	}
 	for _, s := range steps {
 		rec := c.do(s.method, s.path, s.body, ed)

@@ -12,7 +12,7 @@ import (
 // Call it after the write succeeded; a nil bus drops the event.
 func (d Deps) emitContent(ctx context.Context, name string, siteID int64, typ string, e module.Entry) {
 	d.Events.Publish(ctx, events.Event{
-		Name: name, SiteID: siteID, Type: typ, Doc: e.DocID, Entry: e.ID, Locale: e.Locale,
+		Name: name, SiteID: siteID, Type: typ, Doc: e.DocID, Entry: e.ID, Locale: e.Locale, Version: e.Version,
 	})
 }
 

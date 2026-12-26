@@ -42,6 +42,10 @@ const (
 	// CacheDrop asks the render cache to drop the pages tagged with Tag (rendercache.Tag): a module
 	// publishes it when data its pages show changed outside the content store. One tag per event.
 	CacheDrop = "cache.drop"
+	// SchedulesChanged: a scheduled publish or unpublish of an entry was set, dropped, done or failed.
+	SchedulesChanged = "schedules.changed"
+	// JobsChanged: a run of a background job started, ended or was queued by hand (no site).
+	JobsChanged = "jobs.changed"
 )
 
 // Event says what changed. Only the fields of its kind are set.
@@ -57,6 +61,9 @@ type Event struct {
 	Group  string `json:"group,omitempty"`  // settings group for settings.changed
 	Module string `json:"module,omitempty"` // module name for module.*
 	Tag    string `json:"tag,omitempty"`    // render cache tag for cache.drop
+	// Version is the entry's version after the change, for the content.* events of the core; a move to the trash and an
+	// erasure leave the version as it was.
+	Version string `json:"version,omitempty"`
 }
 
 // Handler reacts to an event. It runs after the change committed.

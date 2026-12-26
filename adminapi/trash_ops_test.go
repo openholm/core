@@ -102,7 +102,7 @@ func TestDeleteMovesToTrash(t *testing.T) {
 	if id := c.trashDelete("editor", "/draft-other?version=v1"); id != "trash-draft-other" {
 		t.Errorf("trash id = %q", id)
 	}
-	want := []events.Event{{Name: events.ContentTrashed, SiteID: c.s1.ID, Type: "pages.page", Entry: "draft-other", Locale: "en"}}
+	want := []events.Event{{Name: events.ContentTrashed, SiteID: c.s1.ID, Type: "pages.page", Entry: "draft-other", Locale: "en", Version: "v1"}}
 	if got := c.events.take(); !reflect.DeepEqual(got, want) {
 		t.Errorf("events = %+v, want %+v", got, want)
 	}
@@ -294,7 +294,7 @@ func TestTrashPurge(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("deleter purge = %+v\nwant %+v", got, want)
 	}
-	wantEv := []events.Event{{Name: events.ContentDeleted, SiteID: c.s1.ID, Type: "pages.page", Entry: "draft-other", Locale: "en"}}
+	wantEv := []events.Event{{Name: events.ContentDeleted, SiteID: c.s1.ID, Type: "pages.page", Entry: "draft-other", Locale: "en", Version: "v1"}}
 	if ev := c.events.take(); !reflect.DeepEqual(ev, wantEv) {
 		t.Errorf("events = %+v, want %+v", ev, wantEv)
 	}
