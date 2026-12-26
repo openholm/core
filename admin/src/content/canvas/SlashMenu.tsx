@@ -1,7 +1,12 @@
 import { Fragment, useEffect, useId } from "react";
-import { t } from "../../i18n/t";
+import { t, tOr } from "../../i18n/t";
 import { Segmented } from "../../ui";
+import type { BlockDef, PatternDef } from "../draft";
+import type { GlobalItem } from "../globals";
+import { patternSummary } from "../globals";
 import { blockIcon } from "./blockIcons";
+import { textKindOf } from "./convert";
+import { usedOn } from "./GlobalCard";
 import type { Pick } from "./insert";
 import styles from "./canvas.module.css";
 
@@ -35,6 +40,48 @@ export interface PatternRow {
   // The sub line: the pattern's description or its blocks summed up; for a global block also its uses.
   sub: string;
   global: boolean;
+}
+
+const HINTS: Record<string, string> = { heading: "#", quote: ">", code: "```" };
+const LIST_HINTS = { bullet: "-", number: "1." } as const;
+
+// The reference block type of a collection: the block of kind global, if it offers one.
+export function globalTypeOf(defs: Record<string, BlockDef>): string | undefined {
+  return Object.keys(defs).find((type) => defs[type]!.kind === "global");
+}
+
+// The block types to choose from.
+export function slashItems(defs: Record<string, BlockDef>): SlashItem[] {
+  return Object.entries(defs).flatMap(([type, def]): SlashItem[] => {
+    // The reference to a global block comes from the Patterns tab.
+    if (def.kind === "global") return [];
+    const kind = textKindOf(type, defs);
+    // The list block has an entry for each style.
+    // A text block without a declared group stays with the text.
+    const look = { icon: def.icon, group: def.group ?? (kind ? "text" : "sections") } as const;
+    if (kind === "list") {
+      return [
+        { type, style: "bullet", label: t("editor.list.bullet"), hint: LIST_HINTS.bullet, ...look },
+        // Numbers get their own icon, so the two entries tell apart.
+        { type, style: "number", label: t("editor.list.number"), hint: LIST_HINTS.number, ...look, icon: "list-ordered" },
+      ];
+    }
+    return [{ type, label: def.label, hint: kind ? HINTS[type] : undefined, ...look }];
+  });
+}
+
+// The Patterns tab: the site's global blocks (when the type can place one), then the theme's patterns.
+export function patternRowsOf(defs: Record<string, BlockDef>, patterns: PatternDef[], globals: GlobalItem[] = []): PatternRow[] {
+  const out: PatternRow[] = [];
+  if (globalTypeOf(defs) !== undefined) {
+    for (const g of globals) {
+      out.push({ key: `global:${g.doc}`, label: g.title, sub: [patternSummary(g.blocks, defs), usedOn(g.uses)].filter(Boolean).join(" · "), global: true });
+    }
+  }
+  for (const p of patterns) {
+    out.push({ key: `pattern:${p.id}`, label: tOr(p.label, p.label), sub: p.description ? tOr(p.description, p.description) : patternSummary(p.blocks, defs), global: false });
+  }
+  return out;
 }
 
 // What a row of the Patterns tab adds.

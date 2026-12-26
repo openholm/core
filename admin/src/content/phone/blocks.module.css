@@ -86,3 +86,71 @@
 .none button {
   min-height: 44px;
 }
+
+/* Add block: the search and the tabs, then the groups. */
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  padding: var(--openholm-space-12) var(--openholm-space-12) var(--openholm-space-4);
+}
+
+.find input {
+  width: 100%;
+  min-height: 44px;
+  font-size: var(--openholm-font-size-16);
+}
+
+.caption {
+  margin: 0;
+  padding: var(--openholm-space-12) var(--openholm-space-16) 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  font-weight: 600;
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-12);
+  width: 100%;
+  min-height: 46px;
+  padding: 0 var(--openholm-space-16);
+  border: 0;
+  background: none;
+  color: var(--openholm-color-text);
+  font: inherit;
+  font-size: var(--openholm-font-size-15);
+  text-align: left;
+}
+
+.item svg {
+  flex: none;
+  color: var(--openholm-color-text-2);
+}
+
+.item:active,
+.show:active {
+  background: var(--openholm-color-hover);
+}
+
+.item:focus-visible {
+  outline: var(--openholm-border-focus) solid var(--openholm-color-focus);
+  outline-offset: -2px;
+}
+
+.chip {
+  margin-left: var(--openholm-space-8);
+  padding: 0 6px;
+  border-radius: var(--openholm-radius-sm);
+  background: var(--openholm-color-hover);
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-font-size-12);
+}
+
+.nothing {
+  margin: 0;
+  padding: var(--openholm-space-16);
+  color: var(--openholm-color-text-2);
+}

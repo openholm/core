@@ -28,6 +28,8 @@ export interface PhoneHeaderProps {
   indicator?: ReactNode;
   // Bold, Italic and Link while text is selected: they take the place of the save state.
   format?: ReactNode;
+  // "+", while the text has the focus and none of it is selected.
+  plus?: ReactNode;
   // Undo, while the text has the focus.
   undo?: ReactNode;
   // The language chips, on top of the ⋯ sheet.
@@ -44,7 +46,7 @@ export interface PhoneHeaderProps {
 }
 
 // The document's header on a phone: back, the save state, Publish; everything else is in ⋯.
-export function PhoneHeader({ back, indicator, format, undo, languages, onPreview, onDetails, seo, publish, onHold, save, actions }: PhoneHeaderProps) {
+export function PhoneHeader({ back, indicator, format, plus, undo, languages, onPreview, onDetails, seo, publish, onHold, save, actions }: PhoneHeaderProps) {
   const [inner, setInner] = useState(false);
   const noting = publish?.noting ?? inner;
   const setNoting = (open: boolean) => {
@@ -70,6 +72,7 @@ export function PhoneHeader({ back, indicator, format, undo, languages, onPrevie
   return (
     <PhoneBack to={back}>
       {format ?? <span className={styles.state}>{indicator}</span>}
+      {plus}
       {undo}
       {publish &&
         (publish.scheduled !== undefined ? (

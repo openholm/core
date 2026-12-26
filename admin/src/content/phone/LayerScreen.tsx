@@ -21,7 +21,11 @@ export function LayerScreen({ title, status, onBack, children }: LayerScreenProp
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     // The screen itself, not its first field: that would open the keyboard at once.
     if (!screen.current?.contains(opener)) screen.current?.focus({ preventScroll: true });
+    const self = screen.current;
     return () => {
+      // Something else took the focus on purpose.
+      const at = document.activeElement;
+      if (at && at !== document.body && !self?.contains(at)) return;
       if (opener?.isConnected && !opener.isContentEditable) opener.focus({ preventScroll: true });
     };
   }, []);

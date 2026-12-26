@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Undo2 } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -37,7 +37,11 @@ import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, Unsupport
 import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, sharedFields, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
+import type { Pick, Place } from "./canvas/insert";
+import { patternRowsOf, slashItems } from "./canvas/SlashMenu";
+import { AddBlock } from "./phone/AddBlock";
 import { BlockDock } from "./phone/BlockDock";
+import { focusAfterInsert } from "./phone/focusAfterInsert";
 import { blockRows } from "./phone/blockRows";
 import { BlocksScreen } from "./phone/BlocksScreen";
 import { FormatButtons } from "./phone/FormatButtons";
@@ -291,6 +295,14 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   function openChecklist() {
     panel.show("checklist");
     if (phone && layer?.kind !== "details") layers.open({ kind: "details" });
+  }
+  // Adds what was picked on the Add block screen, then leaves the screens: a text block takes the caret, a card opens
+  // its fields, anything else is shown.
+  function addPicked(pick: Pick, place: Place) {
+    const made = canvas.current?.insert(pick, place);
+    if (!made) return layers.closeAll();
+    if (made.kind === "text") return focusAfterInsert(layers.closeAll, () => canvas.current?.focusBlock(made.index));
+    layers.closeAll(() => (made.kind === "form" ? layers.open({ kind: "block", id: made.id }) : canvas.current?.show(made.index)));
   }
   // Deletes a block from the Blocks screen: nothing is asked, the toast brings it back.
   function deleteFromList(index: number, name: string) {
@@ -935,7 +947,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   // The block screens of a phone; a read-only document has none.
   const listsBlocks = phone && hasBlocks && !readOnly;
   const blocksShown = listsBlocks && layer?.kind === "blocks";
-  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || blocksShown || Boolean(langs.review));
+  const adding = listsBlocks && layer?.kind === "add" ? layer.place : null;
+  const covered = phone && (openBlock !== null || layer?.kind === "details" || layer?.kind === "preview" || blocksShown || adding !== null || Boolean(langs.review));
   const rows = useMemo(() => (blocksShown ? blockRows(draft.blocks, defs, locked, canvasGlobals) : []), [blocksShown, draft.blocks, defs, locked, canvasGlobals]);
   const photoOnItsWay = phone && landing.busy;
   const tellPhoto = () => void toast.push({ message: t("media.landing.wait"), tone: "info" });
@@ -995,6 +1008,18 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
                   onLink={() => canvas.current?.format("link")}
                 />
               ) : undefined
+            }
+            plus={
+              text &&
+              !text.format && (
+                <IconButton
+                  label={t("editor.phone.addHere")}
+                  icon={<Plus size={20} />}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => layers.open({ kind: "add", place: { at: "caret", index: canvas.current?.caretIndex() ?? -1 } })}
+                />
+              )
             }
             undo={
               text && (
@@ -1058,6 +1083,9 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         />
         {listsBlocks && <BlockDock onAdd={() => layers.open({ kind: "add", place: { at: "end" } })} onBlocks={() => layers.open({ kind: "blocks" })} />}
       </div>
+      {adding && (
+        <AddBlock items={slashItems(defs)} rows={patternRowsOf(defs, patterns, canvasGlobals?.list)} site={site.id} onPick={(pick) => addPicked(pick, adding)} onBack={() => layers.close()} />
+      )}
       {blocksShown && (
         <BlocksScreen
           rows={rows}

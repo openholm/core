@@ -9,12 +9,11 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState 
 import { LinkDialog } from "../../forms/inline/InlineEditor";
 import type { DocRef, FileRef } from "../../forms/inline/spans";
 import type { FieldErrors } from "../../forms/SchemaForm";
-import { t, tOr } from "../../i18n/t";
+import { t } from "../../i18n/t";
 import { Menu } from "../../ui";
 import type { DraggedMedia } from "../../media/drag";
 import type { BlockDef, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "../draft";
 import type { CanvasGlobals } from "../globals";
-import { patternSummary } from "../globals";
 import { blockId, blockIndexOf, blockType } from "../draft";
 import type { Removed } from "./blockMenu";
 import { blockMenuItems, deleteBlock, duplicateBlock, moveBlock, posOf, putBackBlock, takeBlock } from "./blockMenu";
@@ -30,9 +29,8 @@ import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
 import { recentBlocks, rememberBlock } from "./recentBlocks";
 import { cardSummary } from "./cardSummary";
-import { usedOn } from "./GlobalCard";
 import { SaveGlobalDialog } from "./SaveGlobalDialog";
-import { SlashMenu, patternRows, pickOfRow, slashKey, slashSections } from "./SlashMenu";
+import { SlashMenu, globalTypeOf, patternRows, patternRowsOf, pickOfRow, slashItems, slashKey, slashSections } from "./SlashMenu";
 import { EmptyHint, starterNodes } from "./Starters";
 import type { PatternRow, SlashItem, SlashTab } from "./SlashMenu";
 import { clampLeft, lineBox, toolbarTop } from "./place";
@@ -62,6 +60,8 @@ export interface CanvasHandle {
   // Adds a block, a pattern or a global block. The first new block's place and id, and what comes next: type into it
   // (text), fill in its fields (form) or just see it (shown); null when the site does not offer it.
   insert: (pick: Pick, place: Place) => { index: number; id: string; kind: "text" | "form" | "shown" } | null;
+  // The place of the block with the caret.
+  caretIndex: () => number;
   // Puts the caret at the end of a text block.
   focusBlock: (index: number) => void;
   // Selects the block and scrolls to it.
@@ -139,8 +139,6 @@ const TEXT_BLOCK: Record<string, string> = {
   [LIST_NODE.bullet]: "list",
   [LIST_NODE.number]: "list",
 };
-const HINTS: Record<string, string> = { heading: "#", quote: ">", code: "```" };
-const LIST_HINTS = { bullet: "-", number: "1." } as const;
 // The slash menu's width (canvas.module.css .slash).
 const SLASH_W = 340;
 // Height of the gutter controls, centred on a block's first line.
@@ -181,11 +179,6 @@ const NONE: Record<string, UnavailableDef> = {};
 const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
 const NO_STARTERS: StarterDef[] = [];
 const NO_PATTERNS: PatternDef[] = [];
-
-// The reference block type of a collection: the block of kind global, if it offers one.
-function globalTypeOf(defs: Record<string, BlockDef>): string | undefined {
-  return Object.keys(defs).find((type) => defs[type]!.kind === "global");
-}
 
 // True when the document holds no block: nothing, or only the empty paragraphs the caret waits in.
 function isBlank(doc: PMNode): boolean {
@@ -415,6 +408,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         const kind = pick.kind !== "block" ? "shown" : first.type.name !== "openholmBlock" ? "text" : hasForm(defs[type]) ? "form" : "shown";
         return { index, id: String(first.attrs["id"]), kind };
       },
+      caretIndex: () => editor?.state.selection.$from.index(0) ?? -1,
       focusBlock(index) {
         if (!editor || index < 0 || index >= editor.state.doc.childCount) return;
         const { doc } = editor.state;
@@ -519,44 +513,14 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   const [fileOpen, setFileOpen] = useState(false);
   const [fileRef, setFileRef] = useState<FileRef>();
 
-  const items: SlashItem[] = useMemo(
-    () =>
-      Object.entries(defs).flatMap(([type, def]): SlashItem[] => {
-        // The reference to a global block comes from the Patterns tab.
-        if (def.kind === "global") return [];
-        const kind = textKindOf(type, defs);
-        // The list block has an entry for each style.
-        // A text block without a declared group stays with the text.
-        const look = { icon: def.icon, group: def.group ?? (kind ? "text" : "sections") } as const;
-        if (kind === "list") {
-          return [
-            { type, style: "bullet", label: t("editor.list.bullet"), hint: LIST_HINTS.bullet, ...look },
-            // Numbers get their own icon, so the two entries tell apart.
-            { type, style: "number", label: t("editor.list.number"), hint: LIST_HINTS.number, ...look, icon: "list-ordered" },
-          ];
-        }
-        return [{ type, label: def.label, hint: kind ? HINTS[type] : undefined, ...look }];
-      }),
-    [defs],
-  );
+  const items: SlashItem[] = useMemo(() => slashItems(defs), [defs]);
   // On a phone "/" is a character like any other.
   const slash = !phone && ui?.slash && ui.slash.from !== dismissed ? ui.slash : null;
   const [tab, setTab] = useState<SlashTab>("blocks");
   const [saving, setSaving] = useState<{ from: number; to: number; name: string } | null>(null);
   const globalType = globalTypeOf(defs);
   // The Patterns tab: the site's global blocks (when the type can place one), then the theme's patterns.
-  const allRows: PatternRow[] = useMemo(() => {
-    const out: PatternRow[] = [];
-    if (globalType !== undefined) {
-      for (const g of globals?.list ?? []) {
-        out.push({ key: `global:${g.doc}`, label: g.title, sub: [patternSummary(g.blocks, defs), usedOn(g.uses)].filter(Boolean).join(" · "), global: true });
-      }
-    }
-    for (const p of patterns) {
-      out.push({ key: `pattern:${p.id}`, label: tOr(p.label, p.label), sub: p.description ? tOr(p.description, p.description) : patternSummary(p.blocks, defs), global: false });
-    }
-    return out;
-  }, [globalType, globals?.list, patterns, defs]);
+  const allRows: PatternRow[] = useMemo(() => patternRowsOf(defs, patterns, globals?.list), [defs, patterns, globals?.list]);
   const hasPatterns = allRows.length > 0;
   const shownTab: SlashTab = hasPatterns ? tab : "blocks";
   // A pick is remembered for the next time the menu opens.

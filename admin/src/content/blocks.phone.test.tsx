@@ -15,7 +15,7 @@ const hero = { id: "c000000001", type: "hero", data: { title: "Big sale" } };
 const START = [p("a000000001", "Hello world"), hero, p("b000000001", "Bye")];
 
 type Manifest = ReturnType<typeof manifestOf>;
-function serve(entry: Record<string, unknown> = {}, change: (m: Manifest) => unknown = (m) => m) {
+function serve(entry: Record<string, unknown> = {}, change: (m: Manifest) => unknown = (m) => m, extra: Parameters<typeof mockApi>[0] = {}) {
   let version = 1;
   const saved = async (req: Request) => json(entryOf({ ...((await req.clone().json()) as object), version: `v${++version}` }));
   return mockApi({
@@ -26,6 +26,7 @@ function serve(entry: Record<string, unknown> = {}, change: (m: Manifest) => unk
     [`GET ${ONE}`]: () => json(entryOf({ blocks: START, ...entry })),
     [`PATCH ${ONE}`]: saved,
     [`PUT ${ONE}`]: saved,
+    ...extra,
   });
 }
 
@@ -241,5 +242,148 @@ describe("the Blocks screen", () => {
     setPhone(true);
     await user.click(within(await screen.findByRole("dialog", { name: "Blocks" })).getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+const withPatterns = (m: Manifest) => {
+  Object.assign(m.collections.pages.blocks, { global: { label: "Global block", kind: "global", schema: { type: "object", properties: { doc: { type: "string" } } } } });
+  Object.assign(m.collections.pages, { patterns: [{ id: "offer", label: "Offer", description: "A heading and a hero", blocks: [{ type: "heading", data: { level: 2, spans: [{ text: "Offer" }] } }, { type: "hero", data: { title: "Now" } }] }] });
+  return m;
+};
+const globals = { "GET /modules/globals/1/blocks": () => json([{ doc: "g1", id: "x1", locale: "en", title: "Delivery", live: true, draftChanged: false, blocks: [], uses: 3 }]) };
+const addScreen = () => screen.findByRole("dialog", { name: "Add block" });
+const types = () => blocks().map((b) => b.type).join(" ");
+const caretIn = (index: number) =>
+  act(() => {
+    let pos = 0;
+    for (let i = 0; i < index; i++) pos += box().editor.state.doc.child(i).nodeSize;
+    box().editor.chain().focus().setTextSelection(pos + 1).run();
+  });
+const add = async (name: string) => user.click(within(await addScreen()).getByRole("button", { name }));
+
+describe("Add block on a phone", () => {
+  it("lists the groups of the / menu, focuses no field, and search narrows them", async () => {
+    localStorage.setItem("openholm.slash.recent.1", JSON.stringify(["hero:"]));
+    serve();
+    await open();
+    await user.click(button("Add block"));
+    const dialog = await addScreen();
+    expect(within(dialog).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Recent", "Text", "Sections"]);
+    expect(within(within(dialog).getByRole("list", { name: "Recent" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Hero"]);
+    expect(document.activeElement?.tagName).not.toBe("INPUT");
+    // No patterns and no global blocks: no tabs.
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+    const search = within(dialog).getByRole("searchbox", { name: "Search blocks" });
+    await user.type(search, "head");
+    expect(within(dialog).getAllByRole("listitem").map((b) => b.textContent)).toEqual(["Heading"]);
+    await user.type(search, "zz");
+    expect(within(dialog).getByText("No block called “headzz”.")).toBeTruthy();
+  });
+
+  it("Patterns holds the theme's patterns and the site's global blocks", async () => {
+    serve({}, withPatterns, globals);
+    await open();
+    await user.click(button("Add block"));
+    const dialog = await addScreen();
+    await user.click(await within(dialog).findByRole("radio", { name: "Patterns" }));
+    await waitFor(() => expect(within(dialog).getAllByRole("listitem").map((b) => b.textContent)).toEqual(["DeliveryGlobalused on 3 pages", "OfferA heading and a hero"]));
+    await user.type(within(dialog).getByRole("searchbox", { name: "Search patterns" }), "zz");
+    expect(within(dialog).getByText("No pattern called “zz”.")).toBeTruthy();
+  });
+
+  const EMPTY = [p("a000000001", "Hello"), p("e000000001", ""), hero];
+  it.each<[string, unknown[], () => Promise<void>, string]>([
+    ["the button below", START, () => user.click(button("Add block")), "paragraph hero paragraph code"],
+    ["+ after a filled paragraph", START, async () => { caretIn(0); await user.click(await screen.findByRole("button", { name: "Add block here" })); }, "paragraph code hero paragraph"],
+    ["+ in an empty paragraph", EMPTY, async () => { caretIn(1); await user.click(await screen.findByRole("button", { name: "Add block here" })); }, "paragraph code hero"],
+    ["+ on Blocks", START, async () => user.click(within(await openBlocks()).getByRole("button", { name: "Add block" })), "paragraph hero paragraph code"],
+    ["Add above", START, async () => choose(await openBlocks(), "Hero", "Add above"), "paragraph code hero paragraph"],
+    ["Add below", START, async () => choose(await openBlocks(), "Hero", "Add below"), "paragraph hero code paragraph"],
+  ])("%s puts the block in its place", async (_name, start, from, order) => {
+    serve({ blocks: start });
+    await open();
+    await from();
+    await add("Code");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(types()).toBe(order);
+    // A text block takes the caret.
+    await waitFor(() => expect(document.activeElement).toBe(box()));
+    expect(box().editor.state.selection.$from.parent.type.name).toBe("codeBlock");
+  });
+
+  it("a card opens its fields; Back leads to the document and the next Back to the list, also from Blocks", async () => {
+    serve();
+    const { router } = renderApp("/c/pages");
+    await user.click(await screen.findByRole("link", { name: /About/ }));
+    await screen.findByRole("textbox", { name: "Page content" });
+    await choose(await openBlocks(), "Hero", "Add below");
+    await add("Quote");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(button("Add block"));
+    await add("Hero");
+    const fields = await screen.findByRole("dialog", { name: "Hero" });
+    expect(fields).toBeTruthy();
+    expect(blocks().filter((b) => b.type === "hero")).toHaveLength(2);
+    await act(() => router.navigate(-1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/c/pages"));
+  });
+
+  it("a pattern and a global block are shown in the document", async () => {
+    serve({}, withPatterns, globals);
+    await open();
+    await user.click(button("Add block"));
+    await user.click(await within(await addScreen()).findByRole("radio", { name: "Patterns" }));
+    await user.click(within(await addScreen()).getByRole("button", { name: /^Offer/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(types()).toBe("paragraph hero paragraph heading hero");
+    await waitFor(() => expect(box().editor.state.selection.$from.index(0)).toBe(3));
+    expect(box().contains(document.activeElement)).toBe(false);
+    await user.click(button("Add block"));
+    await user.click(await within(await addScreen()).findByRole("radio", { name: "Patterns" }));
+    await user.click(await within(await addScreen()).findByRole("button", { name: /^Delivery/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(blocks().at(-1)).toMatchObject({ type: "global", data: { doc: "g1" } });
+  });
+
+  it("Back returns to Blocks when it was opened there, and to the document otherwise", async () => {
+    serve();
+    await open();
+    await user.click(within(await openBlocks()).getByRole("button", { name: "Add block" }));
+    await user.click(within(await addScreen()).getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("dialog", { name: "Blocks" })).toBeTruthy();
+    await user.click(button("Back"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(button("Add block"));
+    await user.click(within(await addScreen()).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(ids()).toBe("acb");
+  });
+
+  it("two quick taps add one block, and it is Recent from then on", async () => {
+    serve();
+    await open();
+    await user.click(button("Add block"));
+    const item = within(await addScreen()).getByRole("button", { name: "Code" });
+    act(() => {
+      item.click();
+      item.click();
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(types()).toBe("paragraph hero paragraph code");
+    expect(JSON.parse(localStorage.getItem("openholm.slash.recent.1")!)).toEqual(["code:"]);
+  });
+
+  it("+ stands before Undo while the text has focus and gives way to the format buttons", async () => {
+    serve();
+    await open();
+    expect(screen.queryByRole("button", { name: "Add block here" })).toBeNull();
+    caretIn(0);
+    const plus = await screen.findByRole("button", { name: "Add block here" });
+    expect(plus.compareDocumentPosition(button("Undo")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    act(() => void box().editor.chain().focus().setTextSelection({ from: 1, to: 6 }).run());
+    await screen.findByRole("toolbar", { name: "Text formatting" });
+    expect(screen.queryByRole("button", { name: "Add block here" })).toBeNull();
   });
 });
