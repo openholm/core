@@ -19,6 +19,8 @@ const patterns: PatternDef[] = [{ id: "offer", label: "Offer", description: "", 
 let editor: Editor;
 afterEach(() => editor.destroy());
 function make(blocks: unknown[]) {
+  // A test may build several, one after another.
+  editor?.destroy();
   editor = new Editor({ extensions: canvasExtensions({ defs, onOpenCard: () => {} }), content: blocksToDoc(blocks, defs) });
 }
 // What the document reads after a paragraph "new" was put at the place.
