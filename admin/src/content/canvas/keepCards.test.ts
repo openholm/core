@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { headingSchema, heroSchema, paragraphSchema } from "../../test/schemas";
 import type { BlockDef } from "../draft";
 import { blocksToDoc, docToBlocks } from "./convert";
-import { keepCards } from "./keepCards";
+import { keepCards, REMOVE_CARD } from "./keepCards";
 import { canvasExtensions } from "./schema";
 
 const defs: Record<string, BlockDef> = {
@@ -68,6 +68,19 @@ describe("keepCards", () => {
     make();
     editor.view.dispatch(editor.state.tr.setNodeAttribute(CARD, "id", "srv0000001").setMeta("openholmAdoptIds", true));
     expect(blocks()[1]!.id).toBe("srv0000001");
+  });
+
+  it("lets a deliberate removal through, and undoing an added card", () => {
+    make();
+    editor.view.dispatch(editor.state.tr.delete(CARD, CARD + 1).setMeta(REMOVE_CARD, true));
+    expect(blocks().map((b) => b.id)).toEqual(["a000000001", "b000000001", "d000000001"]);
+    editor.commands.undo();
+    expect(blocks()).toEqual(START);
+    const added = editor.schema.nodes["openholmBlock"]!.create({ id: "z000000001", type: "hero", data: {} });
+    editor.view.dispatch(editor.state.tr.insert(0, added));
+    expect(blocks()).toHaveLength(5);
+    editor.commands.undo();
+    expect(blocks()).toEqual(START);
   });
 
   it("does nothing when off", () => {

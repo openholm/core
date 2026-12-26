@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId } from "react";
 import { t } from "../../i18n/t";
 import { Segmented } from "../../ui";
 import { blockIcon } from "./blockIcons";
+import type { Pick } from "./insert";
 import styles from "./canvas.module.css";
 
 export type SlashGroup = "text" | "media" | "sections";
@@ -34,6 +35,11 @@ export interface PatternRow {
   // The sub line: the pattern's description or its blocks summed up; for a global block also its uses.
   sub: string;
   global: boolean;
+}
+
+// What a row of the Patterns tab adds.
+export function pickOfRow(row: PatternRow): Pick {
+  return row.global ? { kind: "global", doc: row.key.slice("global:".length) } : { kind: "pattern", id: row.key.slice("pattern:".length) };
 }
 
 // The Patterns tab's rows matching query: labels that start with it first, then those that contain it.

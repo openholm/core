@@ -6,10 +6,9 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { GripVertical, Plus } from "lucide-react";
 import type { DragEvent, MouseEvent, Ref } from "react";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { newValueFor } from "../../forms/fields";
 import { LinkDialog } from "../../forms/inline/InlineEditor";
 import type { DocRef, FileRef } from "../../forms/inline/spans";
-import type { FieldErrors, Schema } from "../../forms/SchemaForm";
+import type { FieldErrors } from "../../forms/SchemaForm";
 import { t, tOr } from "../../i18n/t";
 import { Menu } from "../../ui";
 import type { DraggedMedia } from "../../media/drag";
@@ -17,12 +16,15 @@ import type { BlockDef, PatternDef, StarterDef, UnavailableDef, UnsupportedDef }
 import type { CanvasGlobals } from "../globals";
 import { patternSummary } from "../globals";
 import { blockId, blockIndexOf, blockType } from "../draft";
-import { blockMenuItems, deleteBlock, moveBlock, posOf } from "./blockMenu";
+import type { Removed } from "./blockMenu";
+import { blockMenuItems, deleteBlock, duplicateBlock, moveBlock, posOf, putBackBlock, takeBlock } from "./blockMenu";
 import { CanvasContext, hasForm } from "./BlockNode";
 import type { CanvasCtx } from "./BlockNode";
 import { blocksToDoc, docToBlocks, headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
 import { DocrefPicker } from "./DocrefPicker";
 import { FileLinkPicker } from "./FileLinkPicker";
+import type { Pick, Place } from "./insert";
+import { isBlankNode, nodesOf, rangeOf } from "./insert";
 import { ADOPT_IDS } from "./keepCards";
 import { useMediaDrop } from "./mediaDrop";
 import { canvasExtensions, invalidBlocksKey, markedBlockKey } from "./schema";
@@ -30,7 +32,7 @@ import { recentBlocks, rememberBlock } from "./recentBlocks";
 import { cardSummary } from "./cardSummary";
 import { usedOn } from "./GlobalCard";
 import { SaveGlobalDialog } from "./SaveGlobalDialog";
-import { SlashMenu, patternRows, slashKey, slashSections } from "./SlashMenu";
+import { SlashMenu, patternRows, pickOfRow, slashKey, slashSections } from "./SlashMenu";
 import { EmptyHint, starterNodes } from "./Starters";
 import type { PatternRow, SlashItem, SlashTab } from "./SlashMenu";
 import { clampLeft, lineBox, toolbarTop } from "./place";
@@ -54,8 +56,21 @@ export interface CanvasHandle {
   insertMedia: (files: DraggedMedia[]) => void;
   // Replaces the data of a card as one undo step, the selection kept; false when the card is gone.
   setData: (id: string, data: unknown) => boolean;
-  // Takes back the last change of the text.
-  undo: () => void;
+  // Takes back the last change; the text gets the focus unless told otherwise.
+  undo: (opts?: { focus?: boolean }) => void;
+  // ---- For a phone's screens: none of these but focusBlock touches the focus, so the keyboard stays as it is. ----
+  // Adds a block, a pattern or a global block. The first new block's place and id, and what comes next: type into it
+  // (text), fill in its fields (form) or just see it (shown); null when the site does not offer it.
+  insert: (pick: Pick, place: Place) => { index: number; id: string; kind: "text" | "form" | "shown" } | null;
+  // Puts the caret at the end of a text block.
+  focusBlock: (index: number) => void;
+  // Selects the block and scrolls to it.
+  show: (index: number) => void;
+  move: (index: number, by: -1 | 1) => void;
+  duplicate: (index: number) => void;
+  // Deletes the block and returns what putBack needs.
+  take: (index: number) => Removed | null;
+  putBack: (removed: Removed) => void;
   // Turns a mark of the selected text on or off; link asks for the address.
   format: (mark: "bold" | "italic" | "link") => void;
 }
@@ -100,6 +115,8 @@ export interface CanvasPhone {
   host: HTMLElement | null;
   // While the text has the focus; null otherwise.
   onText?: (state: TextState | null) => void;
+  // Whether there is something to undo, focused or not.
+  onUndoable?: (can: boolean) => void;
 }
 
 // What the selected text already is.
@@ -174,7 +191,7 @@ function globalTypeOf(defs: Record<string, BlockDef>): string | undefined {
 function isBlank(doc: PMNode): boolean {
   let blank = true;
   doc.forEach((node) => {
-    if (blank && !(node.type.name === "paragraph" && node.content.size === 0 && typeof node.attrs["anchor"] !== "string")) blank = false;
+    if (blank && !isBlankNode(node)) blank = false;
   });
   return blank;
 }
@@ -370,7 +387,55 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         editor.view.dispatch(closeHistory(editor.state.tr));
         return true;
       },
-      undo: () => void editor?.chain().focus().undo().run(),
+      undo(opts) {
+        if (opts?.focus === false) editor?.commands.undo();
+        else editor?.chain().focus().undo().run();
+      },
+      insert(pick, place) {
+        if (!editor || readOnly) return null;
+        const { state, view } = editor;
+        const nodes = nodesOf(pick, state.schema, defs, patterns, globalTypeOf(defs));
+        const first = nodes[0];
+        if (!first) return null;
+        const { from, to } = rangeOf(state.doc, place);
+        // Closed on both sides: the typing around it is not part of this step.
+        const tr = closeHistory(state.tr).replaceWith(from, to, nodes);
+        const index = tr.doc.resolve(from).index(0);
+        // Text can go on right after a card at the end.
+        if (tr.doc.lastChild?.type.name === "openholmBlock") tr.insert(tr.doc.content.size, state.schema.nodes["paragraph"]!.create());
+        view.dispatch(tr);
+        view.dispatch(closeHistory(editor.state.tr));
+        if (pick.kind === "block" && site !== undefined) rememberBlock(site, slashKey(pick.item));
+        const type = String(first.attrs["type"]);
+        const kind = pick.kind !== "block" ? "shown" : first.type.name !== "openholmBlock" ? "text" : hasForm(defs[type]) ? "form" : "shown";
+        return { index, id: String(first.attrs["id"]), kind };
+      },
+      focusBlock(index) {
+        if (!editor || index < 0 || index >= editor.state.doc.childCount) return;
+        const { doc } = editor.state;
+        const end = posOf(doc, index) + doc.child(index).nodeSize - 1;
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.near(doc.resolve(end), -1)).scrollIntoView());
+        editor.view.focus();
+      },
+      show(index) {
+        if (!editor || index < 0 || index >= editor.state.doc.childCount) return;
+        const { doc } = editor.state;
+        const at = posOf(doc, index);
+        const sel = doc.child(index).isAtom ? NodeSelection.create(doc, at) : TextSelection.near(doc.resolve(at + 1));
+        editor.view.dispatch(editor.state.tr.setSelection(sel));
+        const dom = editor.view.nodeDOM(at);
+        if (dom instanceof HTMLElement) dom.scrollIntoView?.({ block: "center" });
+      },
+      move(index, by) {
+        if (editor && !readOnly) moveBlock(editor, index, index + by, false);
+      },
+      duplicate(index) {
+        if (editor && !readOnly && index >= 0 && index < editor.state.doc.childCount) duplicateBlock(editor, index);
+      },
+      take: (index) => (editor && !readOnly ? takeBlock(editor, index) : null),
+      putBack(removed) {
+        if (editor && !readOnly) putBackBlock(editor, removed);
+      },
       format(mark) {
         if (!editor || readOnly) return;
         if (mark !== "link") {
@@ -381,7 +446,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         setLinkOpen(true);
       },
     }),
-    [editor, readOnly, defs, lockedTypes, phone],
+    [editor, readOnly, defs, lockedTypes, phone, patterns, site],
   );
 
   const ui = useEditorState({
@@ -425,6 +490,10 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     if (!onPhone) return;
     phoneRef.current?.onText?.(said === null || readOnly ? null : { undo: said.undo, format: said.text ? { bold: said.bold, italic: said.italic, link: said.link } : null });
   }, [onPhone, readOnly, said]);
+  const undoable = useEditorState({ editor, selector: ({ editor: e }) => e?.can().undo() ?? false });
+  useEffect(() => {
+    if (onPhone) phoneRef.current?.onUndoable?.(undoable === true);
+  }, [onPhone, undoable]);
 
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [active, setActive] = useState(0);
@@ -579,13 +648,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
 
   // A Patterns row picked: a theme pattern goes in as copies with fresh ids, a global block as one reference.
   function pickRow(row: PatternRow) {
-    if (row.global) {
-      const doc = row.key.slice("global:".length);
-      place([ed.schema.nodes["openholmBlock"]!.create({ id: newBlockId(), type: globalType ?? "global", data: { doc } })]);
-      return;
-    }
-    const p = patterns.find((x) => `pattern:${x.id}` === row.key);
-    if (p) place(starterNodes({ id: p.id, label: p.label, blocks: p.blocks }, defs).map((n) => ed.schema.nodeFromJSON(n)));
+    place(nodesOf(pickOfRow(row), ed.schema, defs, patterns, globalType));
   }
 
   // Click under the last block: a paragraph to type into.
@@ -602,7 +665,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
   // Replaces "/query" with the block picked: text blocks turn the paragraph into that kind, cards take its place
   // when it is empty and go below it otherwise.
   function pick(item: SlashItem) {
-    const { type, style } = item;
+    const { type } = item;
     if (!slash) return;
     if (site !== undefined) rememberBlock(site, slashKey(item));
     const def = defs[type];
@@ -617,7 +680,7 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     const kind = textKindOf(type, defs);
     const schema = ed.schema;
     if (kind === "list") {
-      const list = schema.nodes[LIST_NODE[style ?? "bullet"]]!.create(null, schema.nodes["listItem"]!.create());
+      const list = nodesOf({ kind: "block", item }, schema, defs, patterns)[0]!;
       tr = empty ? tr.replaceWith(start, end, list) : tr.insert(end, list);
       // The caret goes into the first item.
       tr = tr.setSelection(TextSelection.create(tr.doc, (empty ? start : end) + 2));
@@ -630,14 +693,13 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         tr = tr.setSelection(TextSelection.create(tr.doc, end + 1));
       }
     } else {
-      const id = newBlockId();
-      const card = schema.nodes["openholmBlock"]!.create({ id, type, data: newValueFor(def.schema as Schema, def.schema as Schema) });
+      const card = nodesOf({ kind: "block", item }, schema, defs, patterns)[0]!;
       const at = empty ? start : end;
       tr = empty ? tr.replaceWith(start, end, card) : tr.insert(end, card);
       // Text can go on right after the card.
       if (at + card.nodeSize === tr.doc.content.size) tr = tr.insert(tr.doc.content.size, schema.nodes["paragraph"]!.create());
       tr = tr.setSelection(NodeSelection.create(tr.doc, at));
-      setOpen((s) => new Set([...s, id]));
+      setOpen((s) => new Set([...s, String(card.attrs["id"])]));
     }
     view.dispatch(tr.scrollIntoView());
     view.focus();
