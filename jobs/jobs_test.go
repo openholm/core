@@ -72,6 +72,14 @@ func eventually(t *testing.T, what string, f func() bool) {
 	}
 }
 
+// poll lets the sleeping runner look at the queue once more. An enqueue inside a transaction wakes the runner before
+// the commit; on Postgres that look may miss the row, and the next poll finds it. Call it after the commit.
+func poll(t *testing.T, clk *jobstest.Clock) {
+	t.Helper()
+	clk.WaitTimer(t)
+	clk.Advance(PollEvery)
+}
+
 type row struct {
 	ID         int64
 	SiteID     int64
@@ -157,6 +165,7 @@ func TestEnqueueRollsBack(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	poll(t, clk)
 	select {
 	case j := <-ran:
 		if string(j.Payload) != `{"to":"b"}` || j.SiteID != 1 || j.Attempt != 1 {
@@ -305,10 +314,17 @@ func TestSameJobNeverParallel(t *testing.T) {
 	}
 	mu.Unlock()
 
-	// One waiting row per key: the second "a" is dropped, "b" is another job.
-	enqueue(t, r, b, "t.keyed", 0, nil, "a")
-	enqueue(t, r, b, "t.keyed", 0, nil, "a")
-	enqueue(t, r, b, "t.keyed", 0, nil, "b")
+	// One waiting row per key: the second "a" is dropped, "b" is another job. One transaction, or the runner could
+	// take the first "a" before the second is enqueued, which would then rightly get a row of its own.
+	if err := b.RunInTx(context.Background(), nil, func(_ context.Context, tx bun.Tx) error {
+		enqueue(t, r, tx, "t.keyed", 0, nil, "a")
+		enqueue(t, r, tx, "t.keyed", 0, nil, "a")
+		enqueue(t, r, tx, "t.keyed", 0, nil, "b")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	poll(t, clk)
 	eventually(t, "keyed done", func() bool { return slices.Equal(statuses(t, b, "t.keyed"), []string{"done", "done"}) })
 }
 

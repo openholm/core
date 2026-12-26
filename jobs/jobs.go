@@ -36,7 +36,8 @@ const (
 	DefaultTimeout = 10 * time.Minute
 	// MaxRunning is how many jobs run at once; heavy ones run one at a time.
 	MaxRunning = 2
-	// PollEvery is how often the runner looks for rows another process (a CLI command) enqueued.
+	// PollEvery is how often the runner looks for rows it was not woken for: enqueued by another process (a CLI
+	// command), or on Postgres by a transaction that committed after its wake.
 	PollEvery = 5 * time.Second
 	// StopWait is how long Run waits for runs in progress once stopped.
 	StopWait = 30 * time.Second
@@ -273,7 +274,9 @@ func (r *Runner) enqueue(ctx context.Context, db bun.IDB, name string, siteID in
 		holder, holder.Valid); err != nil {
 		return fmt.Errorf("enqueue %q: %w", name, err)
 	}
-	// Before the commit the runner waits for the one connection; with no runner in this process nobody listens.
+	// When db is a transaction, this comes before its commit. On SQLite the runner then waits for the one connection;
+	// on Postgres it may look too early and miss the row, which the next poll finds (PollEvery). With no runner in this
+	// process nobody listens.
 	r.signal()
 	return nil
 }
