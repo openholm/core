@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, Undo2 } from "lucide-react";
+import type { RefObject } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
@@ -11,6 +12,8 @@ import styles from "./blocks.module.css";
 export interface BlocksScreenProps {
   rows: BlockRow[];
   canUndo: boolean;
+  // Where the list is scrolled to, kept while Add block lies over it.
+  scroll: RefObject<number>;
   onBack: () => void;
   // Shows the block in the document.
   onShow: (index: number) => void;
@@ -22,7 +25,7 @@ export interface BlocksScreenProps {
 }
 
 // The blocks of a document as a list on a phone: their order, and what can be done with each.
-export function BlocksScreen({ rows, canUndo, onBack, onShow, onMove, onDuplicate, onDelete, onAdd, onUndo }: BlocksScreenProps) {
+export function BlocksScreen({ rows, canUndo, scroll, onBack, onShow, onMove, onDuplicate, onDelete, onAdd, onUndo }: BlocksScreenProps) {
   const list = useRef<HTMLUListElement>(null);
   // The row just moved and the arrow used: the focus goes along, so repeated taps carry the block on.
   const moved = useRef<{ key: string; by: -1 | 1 } | null>(null);
@@ -66,6 +69,7 @@ export function BlocksScreen({ rows, canUndo, onBack, onShow, onMove, onDuplicat
     <LayerScreen
       title={t("editor.phone.blocks")}
       onBack={onBack}
+      scroll={scroll}
       status={
         <>
           <IconButton label={t("editor.undo")} icon={<Undo2 size={20} />} disabled={!canUndo} onClick={onUndo} />

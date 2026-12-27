@@ -389,6 +389,22 @@ describe("Add block on a phone", () => {
     expect(types()).toBe("hero paragraph paragraph code");
   });
 
+  it("Back from Add block opens Blocks where it was left; opened from the document it starts at the top", async () => {
+    serve();
+    await open();
+    const bodyOf = (dialog: HTMLElement) => dialog.lastElementChild as HTMLElement;
+    const dialog = await openBlocks();
+    bodyOf(dialog).scrollTop = 240;
+    fireEvent.scroll(bodyOf(dialog));
+    await choose(dialog, "Hero", "Add below");
+    await user.click(within(await addScreen()).getByRole("button", { name: "Back" }));
+    const again = await screen.findByRole("dialog", { name: "Blocks" });
+    expect(bodyOf(again).scrollTop).toBe(240);
+    await user.click(within(again).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bodyOf(await openBlocks()).scrollTop).toBe(0);
+  });
+
   it("two quick taps add one block, and it is Recent from then on", async () => {
     serve();
     await open();

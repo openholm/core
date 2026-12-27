@@ -300,6 +300,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const dismissToast = useRef(toast.dismiss);
   dismissToast.current = toast.dismiss;
   useEffect(() => () => deleted.current.forEach((id) => dismissToast.current(id)), []);
+  // How far the Blocks screen is scrolled: Back from Add block returns to the same rows.
+  const blocksScroll = useRef(0);
   const openBlock = layer?.kind === "block" && draft.blocks.some((b) => blockId(b) === layer.id) ? layer : null;
   const canvasPhone = phone
     ? {
@@ -1164,7 +1166,15 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           preview={preview}
           phone={phone}
         />
-        {listsBlocks && <BlockDock onAdd={() => layers.open({ kind: "add", place: { at: "end" } })} onBlocks={() => layers.open({ kind: "blocks" })} />}
+        {listsBlocks && (
+          <BlockDock
+            onAdd={() => layers.open({ kind: "add", place: { at: "end" } })}
+            onBlocks={() => {
+              blocksScroll.current = 0;
+              layers.open({ kind: "blocks" });
+            }}
+          />
+        )}
       </div>
       {starting && (
         <NewDocument
@@ -1197,6 +1207,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         <BlocksScreen
           rows={rows}
           canUndo={undoable}
+          scroll={blocksScroll}
           onBack={() => layers.close()}
           onShow={(index) => layers.closeAll(() => canvas.current?.show(index))}
           onMove={(index, by) => canvas.current?.move(index, by)}
