@@ -61,8 +61,8 @@ export interface CanvasHandle {
   // Adds a block, a pattern or a global block. The first new block's place and id, and what comes next: type into it
   // (text), fill in its fields (form) or just see it (shown); null when the site does not offer it.
   insert: (pick: Pick, place: Place) => { index: number; id: string; kind: "text" | "form" | "shown" } | null;
-  // The place of the block with the caret.
-  caretIndex: () => number;
+  // The place at the block with the caret.
+  caretPlace: () => Place;
   // Puts the caret at the end of a text block.
   focusBlock: (index: number) => void;
   // Selects the block and scrolls to it.
@@ -409,7 +409,13 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
         const kind = pick.kind !== "block" ? "shown" : first.type.name !== "openholmBlock" ? "text" : hasForm(defs[type]) ? "form" : "shown";
         return { index, id: String(first.attrs["id"]), kind };
       },
-      caretIndex: () => editor?.state.selection.$from.index(0) ?? -1,
+      caretPlace() {
+        if (!editor) return { at: "end" };
+        const { doc, selection } = editor.state;
+        const index = selection.$from.index(0);
+        const id: unknown = index < doc.childCount ? doc.child(index).attrs["id"] : undefined;
+        return { at: "caret", index, ...(typeof id === "string" ? { id } : {}) };
+      },
       focusBlock(index) {
         if (!editor || index < 0 || index >= editor.state.doc.childCount) return;
         const { doc } = editor.state;

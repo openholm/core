@@ -10,6 +10,8 @@ import type { CanvasGlobals } from "../globals";
 // A block as a line of the Blocks screen.
 export interface BlockRow {
   index: number;
+  // Left out when the block has none.
+  id?: string;
   key: string;
   name: string;
   line: ReactNode;
@@ -43,6 +45,7 @@ export function blockRows(blocks: unknown[], defs: Record<string, BlockDef>, loc
     const id = blockId(block);
     const row = (name: string, line: ReactNode, movable = true, duplicate = true): BlockRow => ({
       index,
+      ...(id !== undefined ? { id } : {}),
       key: id ?? `#${index}`,
       name,
       line,

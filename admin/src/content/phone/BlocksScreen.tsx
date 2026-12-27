@@ -38,11 +38,12 @@ export function BlocksScreen({ rows, canUndo, onBack, onShow, onMove, onDuplicat
 
   function menuOf(row: BlockRow): MenuItem[] {
     const { index } = row;
+    const beside = { index, ...(row.id !== undefined ? { id: row.id } : {}) };
     const del: MenuItem = { id: "delete", label: t("editor.block.delete"), icon: <Trash2 size={16} />, danger: true, onSelect: () => onDelete(index) };
     if (!row.movable) return [del];
     return [
-      { id: "above", label: t("editor.phone.addAbove"), icon: <Plus size={16} />, onSelect: () => onAdd({ at: "before", index }) },
-      { id: "below", label: t("editor.phone.addBelow"), icon: <Plus size={16} />, onSelect: () => onAdd({ at: "after", index }) },
+      { id: "above", label: t("editor.phone.addAbove"), icon: <Plus size={16} />, onSelect: () => onAdd({ at: "before", ...beside }) },
+      { id: "below", label: t("editor.phone.addBelow"), icon: <Plus size={16} />, onSelect: () => onAdd({ at: "after", ...beside }) },
       ...(row.duplicate ? [{ id: "duplicate", label: t("editor.block.duplicate"), icon: <Copy size={16} />, onSelect: () => onDuplicate(index) }] : []),
       del,
     ];

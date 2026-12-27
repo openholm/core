@@ -64,6 +64,19 @@ describe("rangeOf", () => {
     make([p("a000000001", "a"), hero]);
     expect(put({ at: "caret", index: -1 })).toEqual(["a", "[card]", "new"]);
   });
+
+  it("with an id the place is where that block stands now; the block is gone: the end", () => {
+    const blocks = [p("a000000001", "a"), hero, p("b000000001", "b")];
+    make(blocks);
+    expect(put({ at: "after", index: 0, id: "b000000001" })).toEqual(["a", "[card]", "b", "new"]);
+    make(blocks);
+    expect(put({ at: "before", index: 0, id: "b000000001" })).toEqual(["a", "[card]", "new", "b"]);
+    make(blocks);
+    expect(put({ at: "after", index: 0, id: "gone000001" })).toEqual(["a", "[card]", "b", "new"]);
+    // A block off the stored shape is kept whole, its id in it.
+    make([p("a000000001", "a"), { ...hero, extra: 1 }, p("b000000001", "b")]);
+    expect(put({ at: "after", index: 0, id: "c000000001" })).toEqual(["a", "[card]", "new", "b"]);
+  });
 });
 
 describe("nodesOf", () => {

@@ -2,25 +2,37 @@ import type { Node as PMNode, Schema as PMSchema } from "@tiptap/pm/model";
 import { newValueFor } from "../../forms/fields";
 import type { Schema } from "../../forms/SchemaForm";
 import type { BlockDef, PatternDef } from "../draft";
+import { blockId } from "../draft";
 import { headingLevels, LIST_NODE, newBlockId, TEXT_NODE, textKindOf } from "./convert";
 import { endOfBlocks, isBlankNode, posOf } from "./position";
 import type { SlashItem } from "./SlashMenu";
 import { starterNodes } from "./Starters";
 
 // Where a block goes. Indexes are those of the document's top-level blocks, the same as in the saved list; "caret" is
-// the block with the caret in it.
-export type Place = { at: "end" } | { at: "before" | "after" | "caret"; index: number };
+// the block with the caret in it. The id of the block at the index, when it has one, finds it after the blocks changed.
+export type Place = { at: "end" } | { at: "before" | "after" | "caret"; index: number; id?: string };
 
 // What is added: a block type, a theme pattern (as copies) or a global block (as one reference).
 export type Pick = { kind: "block"; item: SlashItem } | { kind: "pattern"; id: string } | { kind: "global"; doc: string };
 
-// Where new nodes go; from < to: the empty paragraphs there give way. An index out of range means the end.
+// The index of the block with the id, -1 when it is gone. A block kept whole has its id in it.
+function indexOfBlock(doc: PMNode, id: string): number {
+  let at = -1;
+  doc.forEach((node, _pos, i) => {
+    if (at < 0 && (node.attrs["id"] ?? blockId(node.attrs["raw"])) === id) at = i;
+  });
+  return at;
+}
+
+// Where new nodes go; from < to: the empty paragraphs there give way. A block that is gone and an index
+// out of range mean the end.
 export function rangeOf(doc: PMNode, place: Place): { from: number; to: number } {
-  if (place.at === "end" || place.index < 0 || place.index >= doc.childCount) return { from: endOfBlocks(doc), to: doc.content.size };
-  const at = posOf(doc, place.index);
-  const end = at + doc.child(place.index).nodeSize;
+  const index = place.at === "end" ? -1 : place.id === undefined ? place.index : indexOfBlock(doc, place.id);
+  if (place.at === "end" || index < 0 || index >= doc.childCount) return { from: endOfBlocks(doc), to: doc.content.size };
+  const at = posOf(doc, index);
+  const end = at + doc.child(index).nodeSize;
   if (place.at === "before") return { from: at, to: at };
-  return { from: place.at === "caret" && isBlankNode(doc.child(place.index)) ? at : end, to: end };
+  return { from: place.at === "caret" && isBlankNode(doc.child(index)) ? at : end, to: end };
 }
 
 // The nodes of a pick, with fresh ids; none when the site does not offer it (any more).

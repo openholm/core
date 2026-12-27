@@ -1099,7 +1099,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
                   icon={<Plus size={20} />}
                   onPointerDown={(e) => e.preventDefault()}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => layers.open({ kind: "add", place: { at: "caret", index: canvas.current?.caretIndex() ?? -1 } })}
+                  onClick={() => layers.open({ kind: "add", place: canvas.current?.caretPlace() ?? { at: "end" } })}
                 />
               )
             }

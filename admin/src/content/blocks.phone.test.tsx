@@ -7,6 +7,7 @@ import { entryOf, manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi } from "../test/mockApi";
 import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
+import { moveBlock } from "./canvas/blockMenu";
 import { docToBlocks } from "./canvas/convert";
 
 const ONE = "/sites/1/collections/pages/entries/e1";
@@ -359,6 +360,33 @@ describe("Add block on a phone", () => {
     await user.click(within(await addScreen()).getByRole("button", { name: "Back" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(ids()).toBe("acb");
+  });
+
+  it("Add below lands below its row, also when the blocks changed on the turned phone meanwhile", async () => {
+    serve();
+    await open();
+    await choose(await openBlocks(), "Hero", "Add below");
+    await addScreen();
+    setPhone(false);
+    act(() => moveBlock(box().editor, 1, 0, false));
+    setPhone(true);
+    await add("Code");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(types()).toBe("hero code paragraph paragraph");
+  });
+
+  it("+ at the caret keeps to its block the same way", async () => {
+    serve();
+    await open();
+    caretIn(0);
+    await user.click(await screen.findByRole("button", { name: "Add block here" }));
+    await addScreen();
+    setPhone(false);
+    act(() => moveBlock(box().editor, 0, 2, false));
+    setPhone(true);
+    await add("Code");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(types()).toBe("hero paragraph paragraph code");
   });
 
   it("two quick taps add one block, and it is Recent from then on", async () => {
