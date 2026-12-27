@@ -200,7 +200,8 @@ language prefix), `.Permalink` (the same on the primary host), `.Title`, `.Curre
 
 The module also defines the block `block/feature`: a part of a page about one kind of work. Its `.Data` is
 `.Data.anchor` (the in-page id, and the category whose projects it lists), optional `.Data.eyebrow`, `.Data.title`,
-`.Data.text`, `.Data.points` (objects with `.text`) and `.Data.note`, plus `.Data.projects`: a `[]ProjectCard` of the
+`.Data.text`, `.Data.pointsTitle` (the title over the points; empty: the theme's own words), `.Data.points` (objects
+with `.text`) and `.Data.note`, plus `.Data.projects`: a `[]ProjectCard` of the
 live projects of the request language whose categories include the anchor, in listing order (empty for none). The
 page is dropped from the render cache when any project is published, unpublished or deleted.
 
