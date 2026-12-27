@@ -86,6 +86,35 @@ describe("block actions on a phone", () => {
     expect(ids()).toBe("c");
   });
 
+  // Stored without an id: in the stored shape, and off it (kept whole, never given an id).
+  describe.each([
+    ["in the stored shape", { type: "hero", data: { title: "Hi" } }],
+    ["off the stored shape", { type: "hero", data: {}, extra: 1 }],
+  ])("a block without an id, %s", (_, block) => {
+    const types = () => (docToBlocks(editor.getJSON()) as { type: string }[]).map((b) => b.type).join(" ");
+
+    it("comes back behind the block it followed", () => {
+      make([p("a000000001", "a"), block, p("b000000001", "b")]);
+      putBackBlock(editor, takeBlock(editor, 1)!);
+      expect(types()).toBe("paragraph hero paragraph");
+    });
+
+    it("comes back once when Undo brought it back already", () => {
+      make([p("a000000001", "a"), block, p("b000000001", "b")]);
+      const taken = takeBlock(editor, 1)!;
+      editor.commands.undo();
+      expect(types()).toBe("paragraph hero paragraph");
+      putBackBlock(editor, taken);
+      expect(types()).toBe("paragraph hero paragraph");
+    });
+
+    it("comes back beside its twin", () => {
+      make([p("a000000001", "a"), block, block]);
+      putBackBlock(editor, takeBlock(editor, 2)!);
+      expect(types()).toBe("paragraph hero hero");
+    });
+  });
+
   it("an index that is gone takes nothing", () => {
     make();
     expect(takeBlock(editor, 9)).toBeNull();

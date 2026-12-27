@@ -4,6 +4,7 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { ArrowDown, ArrowUp, Box, Copy, Trash2 } from "lucide-react";
 import { t } from "../../i18n/t";
 import type { MenuItem } from "../../ui";
+import { newBlockId } from "./convert";
 import { REMOVE_CARD } from "./keepCards";
 import { endOfBlocks, isBlankNode, posOf } from "./position";
 
@@ -46,27 +47,43 @@ export interface Removed {
   node: PMNode;
   // The id of the block that stood before it; null when it was the first.
   after: string | null;
+  // How many blocks just like it the document held, itself included: a block kept whole has no id to be known by.
+  twins: number;
+}
+
+const isWhole = (node: PMNode) => (node.attrs["raw"] ?? null) !== null;
+
+function countLike(doc: PMNode, node: PMNode): number {
+  let n = 0;
+  doc.forEach((other) => void (other.eq(node) && n++));
+  return n;
 }
 
 // Deletes a block without focus, and returns what brings it back.
 export function takeBlock(ed: Editor, index: number): Removed | null {
+  if (index < 0 || index >= ed.state.doc.childCount) return null;
+  const stored = ed.state.doc.child(index);
+  // Its id comes before the deletion, so that Undo and putBackBlock bring back the same block.
+  if (!isWhole(stored) && typeof stored.attrs["id"] !== "string") {
+    ed.view.dispatch(ed.state.tr.setNodeAttribute(posOf(ed.state.doc, index), "id", newBlockId()).setMeta("addToHistory", false));
+  }
   const { doc } = ed.state;
-  if (index < 0 || index >= doc.childCount) return null;
   // A block without an id is never found again: "" sends the deleted one to the end.
   const after = index === 0 ? null : String(doc.child(index - 1).attrs["id"] ?? "");
-  const removed = { node: doc.child(index), after };
+  const node = doc.child(index);
+  const removed = { node, after, twins: isWhole(node) ? countLike(doc, node) : 0 };
   deleteBlock(ed, index, false);
   return removed;
 }
 
 // Puts a deleted block back behind the block it followed, or at the end when that one is gone. Nothing happens when it
 // is there already (Undo brought it back).
-export function putBackBlock(ed: Editor, { node, after }: Removed) {
+export function putBackBlock(ed: Editor, { node, after, twins }: Removed) {
   const { state, view } = ed;
   const { doc } = state;
   const id: unknown = node.attrs["id"];
   let at = after === null ? 0 : endOfBlocks(doc);
-  let there = false;
+  let there = isWhole(node) && countLike(doc, node) >= twins;
   doc.forEach((n, pos) => {
     if (typeof id === "string" && n.attrs["id"] === id) there = true;
     if (after !== null && after !== "" && n.attrs["id"] === after) at = pos + n.nodeSize;

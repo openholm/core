@@ -47,6 +47,11 @@ describe("blockRows", () => {
     expect(raw).toMatchObject({ name: "Unknown block", movable: true, duplicate: false });
   });
 
+  it("a block without an id has no Duplicate", () => {
+    const data = { title: "Hi" };
+    expect(rows([{ id: "c000000001", type: "hero", data }, { type: "hero", data }]).map((r) => r.duplicate)).toEqual([true, false]);
+  });
+
   it("the first cannot go up, the last cannot go down", () => {
     expect(rows([p("a"), p("b", "b000000001"), p("c", "c000000001")]).map((r) => [r.up, r.down])).toEqual([[false, true], [true, true], [true, false]]);
   });

@@ -40,15 +40,16 @@ export function blockRows(blocks: unknown[], defs: Record<string, BlockDef>, loc
     const data = isObject(block) ? block["data"] : undefined;
     const def = type !== undefined && Object.hasOwn(defs, type) ? defs[type] : undefined;
     const other = !def && type !== undefined && Object.hasOwn(locked, type) ? locked[type] : undefined;
+    const id = blockId(block);
     const row = (name: string, line: ReactNode, movable = true, duplicate = true): BlockRow => ({
       index,
-      key: blockId(block) ?? `#${index}`,
+      key: id ?? `#${index}`,
       name,
       line,
       movable,
       up: movable && index > 0,
       down: movable && index < blocks.length - 1,
-      duplicate,
+      duplicate: duplicate && id !== undefined,
     });
     if (other) return row(other.label, "", false, false);
     if (!def) return row(type ?? t("editor.block.unknown"), "", true, false);
