@@ -1,0 +1,1 @@
+import{t as e}from"./client-CjUxhAQx.js";var t=e(),n=t.createRoot,r=t.hydrateRoot,i=t.version;export{n as createRoot,r as hydrateRoot,i as version};
