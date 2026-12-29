@@ -178,7 +178,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
         </InlineAlert>
       )}
       <section className={styles.sec} aria-labelledby={`sec-${group.id}`}>
-        <div className={styles.secHead}>
+        <div className={embedded ? styles.secHead : `${styles.secHead} ${styles.repeats}`}>
           <h2 id={`sec-${group.id}`} className={styles.secTitle}>
             {title}
           </h2>

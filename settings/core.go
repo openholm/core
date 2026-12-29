@@ -74,7 +74,7 @@ func coreGroups() []module.SettingsGroup {
 						"description": "Shown on the website where the theme uses it.", "x-openholm-widget": "line",
 						"pattern": "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"},
 					"profiles": {"type": "array", "title": "Social links · in the order visitors see them",
-						"description": "The theme shows them in this order. Drag to reorder.",
+						"description": "The theme shows them in this order.",
 						"x-openholm-add": "Add a link",
 						"default": [], "maxItems": 20,
 						"items": {"type": "object", "additionalProperties": false, "required": ["label", "url"],

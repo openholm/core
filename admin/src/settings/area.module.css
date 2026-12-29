@@ -1,5 +1,6 @@
 /* Settings area screens and Menus: page head, section cards, save bar. */
 .page {
+  composes: page from "../styles/phonePage.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--openholm-space-20);
@@ -419,6 +420,11 @@
   align-items: center;
 }
 
+/* Holds the filter on a phone only. */
+.textsFilter {
+  display: contents;
+}
+
 /* An unsaved edit: the accent edge of the changed row. */
 .textRowEdited {
   box-shadow: inset 3px 0 0 var(--openholm-color-accent);
@@ -486,10 +492,81 @@
   color: var(--openholm-color-error);
 }
 
-/* A phone: what stood side by side goes under each other. */
+/* A phone: no cards. A section starts with a line across the screen and its title; what stood side by side goes under
+   each other. */
 @media (max-width: 720px) {
+  .sec {
+    margin: 0 calc(-1 * var(--openholm-edge));
+    padding: var(--openholm-space-16) var(--openholm-edge) 0;
+    border: 0;
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+    border-radius: 0;
+    background: none;
+  }
+
   .secHead {
     flex-wrap: wrap;
+    gap: var(--openholm-space-4) 10px;
+    padding: 0;
+  }
+
+  .secTitle {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 650;
+  }
+
+  .sec > .secHead > .secSub {
+    flex-basis: 100%;
+  }
+
+  .secBody {
+    gap: var(--openholm-space-16);
+    padding: var(--openholm-space-12) 0 0;
+  }
+
+  /* The title says what the page's own title said: only read out. */
+  .repeats {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sec:has(> .repeats) {
+    position: relative;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .repeats + .secBody {
+    padding-top: 0;
+  }
+
+  .rows {
+    margin: 0 calc(-1 * var(--openholm-edge));
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .row {
+    min-height: 60px;
+  }
+
+  .addField {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .addButton {
+    padding-top: 0;
+  }
+
+  .search {
+    width: 100%;
   }
 
   .modRow {
@@ -504,7 +581,68 @@
     flex: 1;
   }
 
+  /* The switch beside the name, why it is locked under the description. */
+  .switchRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--openholm-space-2) var(--openholm-space-12);
+  }
+
+  .switchRow .modLock {
+    grid-column: 1;
+  }
+
+  .switchRow .modSwitch {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  /* The row and the button's own name say what it switches. */
+  .switchRow .modSwitch > span {
+    display: none;
+  }
+
+  .switchRow .modSwitch > button::after {
+    content: "";
+    position: absolute;
+    inset: -13px -12px;
+  }
+
+  .textsSearch {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* One line that scrolls inside itself. */
+  .textsFilter {
+    position: relative;
+    display: block;
+    width: calc(100% + 2 * var(--openholm-edge));
+    margin: 0 calc(-1 * var(--openholm-edge));
+    padding: 1px var(--openholm-edge);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  /* The key is the band of its texts. */
+  .textKey {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .textKey > .secHead {
+    min-height: 44px;
+    margin: 0 calc(-1 * var(--openholm-edge));
+    padding: 0 var(--openholm-space-8) 0 var(--openholm-edge);
+    background: var(--openholm-color-sunken);
+  }
+
+  .textKeyTitle {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .textRow {
-    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr);
   }
 }

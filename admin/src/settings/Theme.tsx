@@ -148,14 +148,14 @@ function ThemeSections({ state }: { state: State }) {
     <>
       {failed && <InlineAlert tone="error">{failed}</InlineAlert>}
       <section className={styles.sec} aria-labelledby="sec-theme">
-        <div className={styles.secHead}>
+        <div className={`${styles.secHead} ${styles.repeats}`}>
           <h2 id="sec-theme" className={styles.secTitle}>
             {t("theme.section")}
           </h2>
         </div>
         <div className={styles.secBody}>
           <ul className={styles.rows} aria-label={t("theme.current")}>
-            <li className={`${styles.row} ${styles.modRow}`}>
+            <li className={`${styles.row} ${styles.modRow} ${styles.switchRow}`}>
               <ThemeText th={cur} />
               {!choosing && (
                 <Button size="sm" variant="ghost" onClick={() => setChoosing(true)}>

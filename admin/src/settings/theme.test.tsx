@@ -76,7 +76,8 @@ describe("theme", () => {
     expect(within(current).getByText("0.3.0")).toBeTruthy();
     expect(within(current).getByText("Plain, fast theme every installation has")).toBeTruthy();
     // The theme's settings below, from theme-get.
-    expect(screen.getByRole("heading", { level: 2, name: "Theme settings" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Theme settings" }).parentElement?.className).not.toContain("repeats");
+    expect(screen.getByRole("heading", { level: 2, name: "Theme" }).parentElement?.className).toContain("repeats");
     expect((screen.getByLabelText(/Accent colour/) as HTMLInputElement).value).toBe("#0000ee");
     // The languages come with theme-get: locales-list needs site.settings, which a themes.manage role may lack.
     expect(api.count("GET /sites/1/locales")).toBe(0);

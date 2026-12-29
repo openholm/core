@@ -90,6 +90,8 @@ describe("site settings", () => {
     renderApp("/settings/site/general");
     expect(await screen.findByRole("heading", { level: 1, name: "General" })).toBeTruthy();
     expect(screen.getByText("Settings · site.test")).toBeTruthy();
+    // The section only repeats the page's title: a phone hides it from sight.
+    expect((await screen.findByRole("heading", { level: 2, name: "General" })).parentElement?.className).toContain("repeats");
     const name = (await screen.findByLabelText(/^Site name/)) as HTMLInputElement;
     expect(name.value).toBe("site.test");
     // One row per site language.

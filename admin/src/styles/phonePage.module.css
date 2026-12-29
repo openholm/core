@@ -1,0 +1,12 @@
+/* A settings-area screen on a phone: one white surface over the whole area (the main's padding undone), whose lists,
+   lines and bands reach the edge of the screen. The screens' own .page composes it. */
+@media (max-width: 720px) {
+  .page {
+    --openholm-edge: var(--openholm-space-16);
+    box-sizing: border-box;
+    min-height: calc(100dvh - var(--openholm-size-header) - var(--openholm-bottom-bar, 0px));
+    margin: calc(-1 * var(--openholm-space-24));
+    padding: var(--openholm-space-24);
+    background: var(--openholm-color-surface);
+  }
+}

@@ -214,7 +214,9 @@ function TextsBody({ table }: { table: Table }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <Segmented label={t("texts.filter")} options={options} value={filter} onChange={(v) => setFilter(v as Filter)} />
+        <div className={styles.textsFilter}>
+          <Segmented label={t("texts.filter")} options={options} value={filter} onChange={(v) => setFilter(v as Filter)} />
+        </div>
       </div>
       {shown.length === 0 ? (
         <p className={styles.note}>{t("texts.none")}</p>

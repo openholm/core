@@ -70,7 +70,7 @@ export function Modules() {
       />
       {failed && <InlineAlert tone="error">{failed}</InlineAlert>}
       <section className={styles.sec} aria-labelledby="sec-modules">
-        <div className={styles.secHead}>
+        <div className={`${styles.secHead} ${styles.repeats}`}>
           <h2 id="sec-modules" className={styles.secTitle}>
             {t("modules.list")}
           </h2>
@@ -87,7 +87,7 @@ export function Modules() {
               {list.map((m) => {
                 const locked = m.enabled && m.lockedBy !== undefined;
                 return (
-                  <li key={m.name} className={`${styles.row} ${styles.modRow}`}>
+                  <li key={m.name} className={`${styles.row} ${styles.modRow} ${styles.switchRow}`}>
                     <div className={styles.modText}>
                       <div className={styles.modHead}>
                         <span className={styles.modName}>{m.name}</span>
