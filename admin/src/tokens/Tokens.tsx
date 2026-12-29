@@ -43,6 +43,27 @@ export function Tokens() {
   // A token that no longer works is greyed, its cells and all.
   const cell = (token: Token, content: ReactNode) => <span className={isDead(token) ? styles.dead : undefined}>{content}</span>;
 
+  const revokeButton = (k: Token) =>
+    k.revokedAt ? null : (
+      <Button size="sm" variant="ghost" aria-label={t("tokens.revokeNamed", { name: k.name })} onClick={() => void revoke(k)}>
+        {t("tokens.revoke")}
+      </Button>
+    );
+
+  // On a phone every value stands under the name: a row has no screen of its own to show the rest.
+  const phoneLines = (k: Token): ReactNode[] => [
+    <span className={styles.prefix}>{k.prefix}…</span>,
+    ...(all ? [k.user.name] : []),
+    ...(k.revokedAt
+      ? [t("tokens.revoked", { date: formatDate(k.revokedAt) })]
+      : [
+          `${k.mayPublish ? t("tokens.access.publish") : t("tokens.access.drafts")}${k.mayChangeSettings ? t("tokens.access.settings") : ""}`,
+          k.allSites ? t("tokens.access.allSites") : k.sites.map((s) => s.name).join(", "),
+        ]),
+    t("tokens.phoneValue", { name: t("tokens.col.expires"), value: k.expiresAt ? formatDate(k.expiresAt) : t("tokens.never") }),
+    t("tokens.phoneValue", { name: t("tokens.col.lastUsed"), value: k.lastUsedAt ? formatDateTime(k.lastUsedAt) : t("tokens.never") }),
+  ];
+
   const columns: TableColumn<Token>[] = [
     {
       key: "name",
@@ -102,12 +123,7 @@ export function Tokens() {
       header: "",
       width: "90px",
       align: "end",
-      render: (k) =>
-        k.revokedAt ? null : (
-          <Button size="sm" variant="ghost" aria-label={t("tokens.revokeNamed", { name: k.name })} onClick={() => void revoke(k)}>
-            {t("tokens.revoke")}
-          </Button>
-        ),
+      render: revokeButton,
     },
   ];
 
@@ -153,6 +169,7 @@ export function Tokens() {
           rows={tokens.data ?? []}
           getKey={(k) => k.id}
           loading={tokens.isPending}
+          phoneRow={(k) => ({ title: cell(k, k.name), status: revokeButton(k), lines: phoneLines(k).map((line) => cell(k, line)) })}
           empty={<EmptyState icon={<Key size={24} />} title={t("tokens.empty.title")} description={t("tokens.empty.body")} />}
         />
       )}

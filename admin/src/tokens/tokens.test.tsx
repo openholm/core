@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { formatDate, formatDateTime } from "../content/format";
 import { manifestOf, meOf, sectionIn, siteA, siteB } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
 
 const SECRET = "openholm_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRST";
@@ -56,6 +57,32 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("API tokens", () => {
+  test("on a phone each token is a row with all its values", async () => {
+    setPhone(true);
+    signedIn({ owner: true });
+    renderApp("/settings/tokens");
+    const list = await screen.findByRole("list", { name: "API tokens" });
+    await within(list).findByText("Build bot");
+    expect(screen.queryByRole("table")).toBeNull();
+    const row = (name: string) => within(list).getByText(name).closest("li")!;
+    const text = (name: string) => row(name).textContent;
+    expect(text("Claude laptop")).toContain("openholm_pat_AB12…");
+    expect(text("Claude laptop")).toContain("Drafts only");
+    expect(text("Claude laptop")).toContain("All sites");
+    expect(text("Claude laptop")).toContain("Expires: Never");
+    expect(text("Claude laptop")).toContain(`Last used: ${formatDateTime("2026-11-20T10:05:00Z")}`);
+    expect(text("Build bot")).toContain("Drafts and publishing");
+    expect(text("Build bot")).toContain("site.test, studio");
+    expect(text("Build bot")).toContain(`Expires: ${formatDate("2026-12-31T12:00:00Z")}`);
+    expect(text("Claude laptop")).not.toContain("Alex Doe");
+    expect(within(row("Claude laptop")).getByRole("button", { name: "Revoke Claude laptop…" })).toBeTruthy();
+    expect(text("Old agent")).toContain(`Revoked ${formatDate("2026-11-10T09:00:00Z")}`);
+    expect(within(row("Old agent")).queryByRole("button")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Everyone" }));
+    await waitFor(() => expect(text("Claude laptop")).toContain("Alex Doe"));
+  });
+
   test("empty state", async () => {
     signedIn({ list: [] });
     renderApp("/settings/tokens");

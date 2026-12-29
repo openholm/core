@@ -24,7 +24,7 @@ describe("admin SDK", () => {
     const Screen = () => null;
     const ext = defineExtension({ screens: { home: Screen } });
     expect(ext.sdk).toBe("0.1");
-    expect(SDK_VERSION).toBe("0.1.1");
+    expect(SDK_VERSION).toBe("0.1.2");
     expect(ext.screens?.home).toBe(Screen);
   });
 

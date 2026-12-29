@@ -231,7 +231,7 @@ function GroupRows({
     <>
       <tr>
         <th scope="rowgroup" colSpan={roles.length + 1} className={styles.group}>
-          {group.name}
+          <span className={styles.groupName}>{group.name}</span>
         </th>
       </tr>
       {group.items.map((p) => (

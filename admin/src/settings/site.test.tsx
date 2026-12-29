@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestOf, meOf, sectionIn } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
 import { SaveBar } from "./SaveBar";
 
@@ -229,6 +230,18 @@ describe("site settings", () => {
 });
 
 describe("languages", () => {
+  it("are rows on a phone, a menu only where there is something to do", async () => {
+    setPhone(true);
+    signedIn({ "GET /sites/1/locales": () => json(withHidden) });
+    renderApp("/settings/languages");
+    const list = await screen.findByRole("list", { name: "Languages" });
+    await within(list).findByText("Українська");
+    expect(screen.queryByRole("table")).toBeNull();
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual(["Englishen · Default · 4 documents", "Українськаuk · Shown · 2 documents", "Deutschde · Hidden · 1 document"]);
+    expect(rows.map((r) => within(r).queryByRole("button")?.getAttribute("aria-label") ?? null)).toEqual([null, "Actions for uk", "Actions for de"]);
+  });
+
   it("lists the languages and adds one", async () => {
     const api = signedIn({
       "POST /sites/1/locales": async (req) => {

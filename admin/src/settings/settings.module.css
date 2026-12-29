@@ -1,4 +1,5 @@
 .page {
+  composes: page from "../styles/phonePage.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--openholm-space-16);
@@ -298,4 +299,42 @@
 .summaryList {
   margin: 0;
   padding-left: var(--openholm-space-16);
+}
+
+/* A phone: the roles still scroll sideways, from edge to edge, with the permissions in view. */
+@media (max-width: 720px) {
+  .matrixWrap {
+    position: relative;
+    margin: 0 calc(-1 * var(--openholm-edge));
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .matrix {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .matrix tr > :first-child:not(.group) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 160px;
+    min-width: 160px;
+    padding-left: var(--openholm-space-16);
+    border-right: var(--openholm-border-hairline) solid var(--openholm-color-line);
+    background: var(--openholm-color-surface);
+    overflow-wrap: anywhere;
+  }
+
+  .groupName {
+    position: sticky;
+    left: var(--openholm-space-16);
+  }
+
+  .matrix .group {
+    padding-left: var(--openholm-space-16);
+  }
 }

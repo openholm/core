@@ -1,5 +1,6 @@
 /* API tokens: the settings-area page with a table and a dialog. */
 .page {
+  composes: page from "../styles/phonePage.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--openholm-space-16);

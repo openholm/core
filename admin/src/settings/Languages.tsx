@@ -147,6 +147,14 @@ export function Languages() {
           rowActions={actions}
           rowLabel={(l) => l.code}
           loading={locales.isPending}
+          phoneRow={(l) => ({
+            title: languageName(l.code),
+            line: t("languages.phoneLine", {
+              code: l.code,
+              state: l.default ? t("languages.default") : l.hidden ? t("languages.hidden") : t("languages.shown"),
+              documents: l.documents === 1 ? t("languages.documents.one") : t("languages.documents.other", { n: l.documents }),
+            }),
+          })}
         />
       )}
       {modeFailed && (

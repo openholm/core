@@ -236,6 +236,20 @@ describe("close watcher", () => {
 });
 
 describe("table on a phone", () => {
+  it("a row's lines all stand under its title; a single line is cut", () => {
+    setPhone(true);
+    const rows = [
+      { id: 1, title: "Many", lines: ["first", "second"] },
+      { id: 2, title: "One", line: "only" },
+    ];
+    render(<Table label="Rows" columns={[]} rows={rows} getKey={(r) => r.id} phoneRow={({ id: _, ...row }) => row} />);
+    const many = screen.getByText("Many").closest("li")!;
+    expect(within(many).getByText("first").parentElement).toBe(within(many).getByText("second").parentElement);
+    expect(within(many).getByText("first").parentElement!.className).toContain("phoneLines");
+    expect(screen.getByText("only").className).toContain("phoneLine");
+    expect(screen.getByText("only").closest("li")!.innerHTML).not.toContain("phoneLines");
+  });
+
   const columns = [{ key: "n", header: "Name", render: (r: string) => r }];
   const table = (extra = {}) => (
     <MemoryRouter>

@@ -9,10 +9,12 @@ import styles from "./Table.module.css";
 import { usePhone } from "./usePhone";
 
 // A row on a phone: the title with its status, a quiet line under them. The whole row is one link (to) or button.
+// line is cut at the row's end; with lines the title and every line wrap, for values that are shown nowhere else.
 export interface PhoneRow {
   title: ReactNode;
   status?: ReactNode;
   line?: ReactNode;
+  lines?: ReactNode[];
   to?: string;
   onSelect?: () => void;
 }
@@ -57,11 +59,18 @@ const SKELETON_ROWS = 4;
 function PhoneRowView({ row }: { row: PhoneRow }) {
   const body = (
     <>
-      <span className={styles.phoneTop}>
+      <span className={row.lines ? `${styles.phoneTop} ${styles.phoneWrap}` : styles.phoneTop}>
         <span className={styles.phoneTitle}>{row.title}</span>
         {row.status}
       </span>
       {row.line && <span className={styles.phoneLine}>{row.line}</span>}
+      {row.lines && (
+        <span className={styles.phoneLines}>
+          {row.lines.map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </span>
+      )}
     </>
   );
   if (row.to !== undefined) {

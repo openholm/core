@@ -112,12 +112,12 @@
   border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
 }
 
-/* Named rows on a phone. */
+/* Named rows on a phone: only lines, to the edge of the screen where it is known. */
 .phoneList {
-  margin: 0;
+  margin: 0 calc(-1 * var(--openholm-edge, 0px));
   padding: 0;
-  border: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
-  border-radius: var(--openholm-radius-md);
+  border: solid var(--openholm-color-line);
+  border-width: var(--openholm-border-hairline) 0;
   background: var(--openholm-color-surface);
   list-style: none;
 }
@@ -185,6 +185,22 @@
   font-size: var(--openholm-font-size-13);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.phoneLines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-2);
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-font-size-13);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.phoneWrap .phoneTitle {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .phoneSkeleton {
