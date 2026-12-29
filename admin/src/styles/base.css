@@ -68,6 +68,8 @@ main {
     --openholm-size-control-lg: 44px;
     /* The margin of every screen, and what the full-bleed ones undo. */
     --openholm-space-24: 16px;
+    /* How far a line or a band may reach out of its box to the edge of the screen. A screen with that margin sets it. */
+    --openholm-edge: 0px;
   }
 
   body {

@@ -12,6 +12,8 @@ export interface RepeaterProps<T> {
   getKey: (item: T) => string | number;
   // Short name of an item, used in the aria labels of its buttons.
   getLabel: (item: T, index: number) => string;
+  // The name shown on the item's band on a phone; without it, getLabel.
+  getTitle?: (item: T, index: number) => string;
   renderItem: (item: T, index: number) => ReactNode;
   onChange: (items: T[]) => void;
   onAdd: () => void;
@@ -29,8 +31,8 @@ function move<T>(items: T[], from: number, to: number): T[] {
 }
 
 // Controlled list of rows; reordering is by buttons, so it needs no pointer drag. On a phone
-// deleting an item asks first: a thumb slips.
-export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onAdd, addLabel, max, empty }: RepeaterProps<T>) {
+// an item starts with a band (its name and buttons) and has no frame, and deleting it asks first: a thumb slips.
+export function Repeater<T>({ items, getKey, getLabel, getTitle, renderItem, onChange, onAdd, addLabel, max, empty }: RepeaterProps<T>) {
   const phone = usePhone();
   const { confirm, dialog } = useConfirm();
   const latest = useRef(items);
@@ -53,28 +55,36 @@ export function Repeater<T>({ items, getKey, getLabel, renderItem, onChange, onA
         <ul className={styles.list}>
           {items.map((item, i) => {
             const name = getLabel(item, i);
+            const buttons = (
+              <div className={styles.actions}>
+                <IconButton
+                  label={t("ui.repeater.moveUp", { item: name })}
+                  icon={<ArrowUp size={16} />}
+                  disabled={i === 0}
+                  onClick={() => onChange(move(items, i, i - 1))}
+                />
+                <IconButton
+                  label={t("ui.repeater.moveDown", { item: name })}
+                  icon={<ArrowDown size={16} />}
+                  disabled={i === items.length - 1}
+                  onClick={() => onChange(move(items, i, i + 1))}
+                />
+                <IconButton label={t("ui.repeater.delete", { item: name })} icon={<Trash2 size={16} />} onClick={() => void remove(item, i, name)} />
+              </div>
+            );
             return (
               <li key={getKey(item)} className={styles.row}>
-                <div className={styles.body}>{renderItem(item, i)}</div>
-                <div className={styles.actions}>
-                  <IconButton
-                    label={t("ui.repeater.moveUp", { item: name })}
-                    icon={<ArrowUp size={16} />}
-                    disabled={i === 0}
-                    onClick={() => onChange(move(items, i, i - 1))}
-                  />
-                  <IconButton
-                    label={t("ui.repeater.moveDown", { item: name })}
-                    icon={<ArrowDown size={16} />}
-                    disabled={i === items.length - 1}
-                    onClick={() => onChange(move(items, i, i + 1))}
-                  />
-                  <IconButton
-                    label={t("ui.repeater.delete", { item: name })}
-                    icon={<Trash2 size={16} />}
-                    onClick={() => void remove(item, i, name)}
-                  />
+                {phone && (
+                  <div className={styles.band}>
+                    <span className={styles.bandTitle}>{getTitle ? getTitle(item, i) : name}</span>
+                    {buttons}
+                  </div>
+                )}
+                {/* Keyed: turning the phone keeps the item's fields as they are. */}
+                <div key="body" className={styles.body}>
+                  {renderItem(item, i)}
                 </div>
+                {!phone && buttons}
               </li>
             );
           })}

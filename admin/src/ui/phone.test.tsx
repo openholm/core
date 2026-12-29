@@ -1,6 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setPhone } from "../test/phone";
@@ -135,6 +136,41 @@ describe("repeater on a phone", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete Coffee" }));
     if (phone) await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     expect(onChange).toHaveBeenCalledWith(["Tea", "Milk"]);
+  });
+
+  const titled = (renderItem: (v: string) => ReactNode) => (
+    <Repeater
+      items={["Tea", "Coffee"]}
+      getKey={(v) => v}
+      getLabel={(v) => v}
+      getTitle={(_, i) => `Item ${i + 1}`}
+      renderItem={renderItem}
+      onChange={() => {}}
+      onAdd={() => {}}
+      addLabel="Add"
+    />
+  );
+  const comesBefore = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  it("an item starts with its name and its buttons", () => {
+    setPhone(true);
+    render(titled((v) => <span>{v}</span>));
+    expect(screen.getByText("Item 1")).toBeTruthy();
+    expect(comesBefore(screen.getByRole("button", { name: "Delete Tea" }), screen.getByText("Tea"))).toBe(true);
+    setPhone(false);
+    expect(screen.queryByText("Item 1")).toBeNull();
+    expect(comesBefore(screen.getByText("Tea"), screen.getByRole("button", { name: "Delete Tea" }))).toBe(true);
+  });
+
+  it("turning the phone keeps the typed text and the focus", async () => {
+    setPhone(true);
+    render(titled((v) => <input aria-label={v} />));
+    const input = screen.getByRole("textbox", { name: "Tea" }) as HTMLInputElement;
+    await userEvent.type(input, "abc");
+    setPhone(false);
+    expect(screen.getByRole("textbox", { name: "Tea" })).toBe(input);
+    expect(input.value).toBe("abc");
+    expect(document.activeElement).toBe(input);
   });
 
   it("above 720 px an item is deleted at once", async () => {

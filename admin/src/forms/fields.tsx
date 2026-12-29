@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { t, tOr } from "../i18n/t";
 import { Combobox, InlineAlert, Repeater, Segmented, Select, Switch, TextArea, TextField } from "../ui";
 import control from "../ui/control.module.css";
+import { usePhone } from "../ui/usePhone";
 import styles from "./forms.module.css";
 import type { MediaKind } from "../media/api";
 import { MediaField } from "../media/MediaField";
@@ -38,6 +39,8 @@ export interface Ctx {
   // Set in a translation: the top-level fields marked "x-openholm-shared" are edited in the default language (locale)
   // only, on its row's editor (href; none when the document has no such row); here they are shown disabled.
   shared?: { locale: string; href?: string };
+  // The numbers (from 1) of the list items around a node, the outermost first; none outside a list.
+  path?: number[];
 }
 
 // Deepest schema nesting rendered; guards recursive $refs.
@@ -609,6 +612,9 @@ interface Decorated extends NodeProps {
   error?: string;
 }
 
+// A group of the form itself is "top": on a phone it starts with a line across the screen.
+const groupClass = (depth: number) => (depth === 1 ? `${styles.group} ${styles.top}` : styles.group);
+
 function ObjectNode({ ctx, schema, value, onChange, pointer, depth, bare, label, hint, error }: Decorated) {
   const obj = isObject(value) ? value : {};
   const props = schema["properties"] as Record<string, unknown>;
@@ -660,7 +666,7 @@ function ObjectNode({ ctx, schema, value, onChange, pointer, depth, bare, label,
     );
   }
   return (
-    <fieldset className={styles.group}>
+    <fieldset className={groupClass(depth)}>
       <legend className={styles.legend}>{label}</legend>
       {hint && <p className={styles.hint}>{hint}</p>}
       {fields}
@@ -698,15 +704,21 @@ function RepeaterNode({ ctx, schema, value, onChange, pointer, depth, label, hin
     before.current = items;
   }
   const max = num(schema["maxItems"]);
+  // On a phone inner items have no indent: their number says where they are ("Item 1.2"), and the buttons name the list.
+  const phone = usePhone();
+  const path = ctx.path ?? [];
+  const place = (i: number) => [...path, i + 1].join(".");
+  const list = label.split(" · ")[0] ?? label;
 
   return (
-    <fieldset className={styles.group}>
+    <fieldset className={groupClass(depth)}>
       <legend className={styles.legend}>{label}</legend>
       {hint && <p className={styles.hint}>{hint}</p>}
       <Repeater
         items={items}
         getKey={keyOf}
-        getLabel={(_, i) => t("forms.item", { n: i + 1 })}
+        getLabel={(_, i) => (phone ? t("forms.itemOf", { list, n: place(i) }) : t("forms.item", { n: i + 1 }))}
+        getTitle={(_, i) => t("forms.item", { n: place(i) })}
         addLabel={typeof schema["x-openholm-add"] === "string" ? tOr(schema["x-openholm-add"], schema["x-openholm-add"]) : t("forms.add")}
         empty={<p className={styles.hint}>{t("forms.repeater.empty")}</p>}
         max={max}
@@ -714,7 +726,7 @@ function RepeaterNode({ ctx, schema, value, onChange, pointer, depth, label, hin
         onChange={onChange}
         renderItem={(item, i) => (
           <Node
-            ctx={ctx}
+            ctx={{ ...ctx, path: [...path, i + 1] }}
             schema={itemSchema}
             name={String(i)}
             value={item}

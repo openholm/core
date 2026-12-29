@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../app/queryClient";
 import { MediaScopeContext } from "../media/scope";
 import { json, mockApi } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { kindOf, shownPointers } from "./fields";
 import { SchemaForm } from "./SchemaForm";
 
@@ -258,5 +259,51 @@ describe("checks and date widgets", () => {
     expect(onValue).toHaveBeenLastCalledWith({ from: "2027-02-03" });
     fireEvent.change(input, { target: { value: "" } });
     expect(onValue).toHaveBeenLastCalledWith({});
+  });
+});
+
+describe("lists on a phone", () => {
+  const text = (title: string) => ({ type: "string", title, maxLength: 60 });
+  const nested = {
+    type: "object",
+    properties: {
+      rows: {
+        type: "array",
+        title: "Years",
+        items: { type: "object", properties: { when: text("When"), cases: { type: "array", title: "Cases", items: { type: "object", properties: { task: text("Task") } } } } },
+      },
+      zip: { type: "object", title: "Zip", properties: { steps: { type: "array", title: "Steps", items: { type: "object", properties: { text: text("Text") } } } } },
+      links: { type: "array", title: "Social links · in order", items: { type: "object", properties: { label: text("Label") } } },
+    },
+  };
+  const value = { rows: [{ when: "2024", cases: [{ task: "a" }, { task: "b" }] }], zip: { steps: [{ text: "c" }] }, links: [{ label: "d" }] };
+  const show = () =>
+    render(<SchemaForm schema={nested} value={value} onChange={() => {}} pointer="/blocks/3/data" errors={{ "/blocks/3/data/rows/0/cases/1/task": "Too long" }} />);
+
+  it("items are named by their place in the lists around them, their buttons also by the list", () => {
+    setPhone(true);
+    show();
+    for (const name of ["Item 1.1", "Item 1.2"]) expect(screen.getByText(name)).toBeTruthy();
+    // Years, Steps (in a group, not in a list) and Social links.
+    expect(screen.getAllByText("Item 1")).toHaveLength(3);
+    for (const name of ["Delete Years, item 1", "Delete Cases, item 1.2", "Move Cases, item 1.1 down", "Delete Steps, item 1", "Delete Social links, item 1"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(screen.getByText("Too long")).toBeTruthy();
+  });
+
+  it("only the groups of the form itself are marked as top ones", () => {
+    setPhone(true);
+    show();
+    const top = (name: string) => screen.getByRole("group", { name }).className.includes("top");
+    expect([top("Years"), top("Zip"), top("Social links · in order")]).toEqual([true, true, true]);
+    expect([top("Cases"), top("Steps")]).toEqual([false, false]);
+  });
+
+  it("above 720 px they keep their short names", () => {
+    setPhone(false);
+    show();
+    expect(screen.queryByText("Item 1.1")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Delete Item 1" }).length).toBe(4);
   });
 });

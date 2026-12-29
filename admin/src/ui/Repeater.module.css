@@ -46,14 +46,46 @@
   line-height: var(--openholm-type-meta-lh);
 }
 
-/* The item takes the whole width; its buttons go under it. */
+/* A phone: no frame. An item starts with a band to the edge of the screen; in a list inside a list the band is lighter
+   and as wide as the fields. */
 @media (max-width: 720px) {
+  .list {
+    gap: var(--openholm-space-16);
+  }
+
   .row {
     flex-direction: column;
     align-items: stretch;
+    gap: var(--openholm-space-12);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
   }
 
-  .actions {
-    justify-content: flex-end;
+  .band {
+    display: flex;
+    align-items: center;
+    gap: var(--openholm-space-8);
+    min-height: 44px;
+    margin: 0 calc(-1 * var(--openholm-edge));
+    padding: 0 var(--openholm-space-4) 0 var(--openholm-space-16);
+    background: var(--openholm-color-sunken);
+  }
+
+  .bandTitle {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--openholm-font-size-13);
+    line-height: 18px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .body .band {
+    margin: 0;
+    padding-left: var(--openholm-space-12);
+    border-radius: var(--openholm-radius-md);
+    background: var(--openholm-color-bg);
   }
 }

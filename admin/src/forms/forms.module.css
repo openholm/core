@@ -165,4 +165,42 @@
   .localeRow {
     grid-template-columns: 40px minmax(0, 1fr);
   }
+
+  /* No frames: a group is told by its heading. */
+  .group {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* Floated, a legend is laid out as the other rows of the group. */
+  .legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: var(--openholm-font-size-15);
+    line-height: 20px;
+    font-weight: 600;
+  }
+
+  /* A group of the form itself starts with a line across the screen, and so does the field after it. */
+  .top,
+  .top + :not(.top),
+  .part:has(> .shared > .top) + :not(.top) {
+    margin: var(--openholm-space-8) calc(-1 * var(--openholm-edge)) 0;
+    padding: var(--openholm-space-16) var(--openholm-edge) 0;
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line-2);
+  }
+
+  .top > .legend {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 650;
+  }
+
+  /* Deeper, a field after a group has a thin line as wide as the fields. */
+  .group:not(.top) + :not(.group) {
+    padding-top: var(--openholm-space-12);
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
 }

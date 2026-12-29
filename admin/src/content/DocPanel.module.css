@@ -301,3 +301,9 @@
 .suggestion {
   background: var(--openholm-color-sunken);
 }
+
+@media (max-width: 720px) {
+  .doc {
+    --openholm-edge: var(--openholm-space-16);
+  }
+}

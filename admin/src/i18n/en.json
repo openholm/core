@@ -187,6 +187,7 @@
   "forms.image.tooBig": "The file is {size} KB; the limit is {limit} KB.",
   "forms.image.unreadable": "The file could not be read as an image.",
   "forms.item": "Item {n}",
+  "forms.itemOf": "{list}, item {n}",
   "forms.add": "Add item",
   "forms.repeater.empty": "No items yet.",
   "forms.tags.placeholder": "Add tag…",
