@@ -162,6 +162,20 @@ describe("repeater on a phone", () => {
     expect(comesBefore(screen.getByText("Tea"), screen.getByRole("button", { name: "Delete Tea" }))).toBe(true);
   });
 
+  it("a moved item keeps the focus, on its other arrow when it can go no further", async () => {
+    setPhone(true);
+    function Host() {
+      const [items, setItems] = useState(["Tea", "Coffee", "Milk"]);
+      return <Repeater items={items} getKey={(v) => v} getLabel={(v) => v} renderItem={(v) => <span>{v}</span>} onChange={setItems} onAdd={() => {}} addLabel="Add" />;
+    }
+    render(<Host />);
+    const focus = () => document.activeElement?.getAttribute("aria-label");
+    await userEvent.click(screen.getByRole("button", { name: "Move Tea down" }));
+    expect(focus()).toBe("Move Tea down");
+    await userEvent.click(screen.getByRole("button", { name: "Move Tea down" }));
+    expect(focus()).toBe("Move Tea up");
+  });
+
   it("turning the phone keeps the typed text and the focus", async () => {
     setPhone(true);
     render(titled((v) => <input aria-label={v} />));

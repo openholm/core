@@ -500,6 +500,15 @@
     width: 100%;
   }
 
+  /* Above the frame's own bar. */
+  .saveBar {
+    bottom: var(--openholm-bottom-bar, 0px);
+  }
+
+  .saveText {
+    flex-basis: 100%;
+  }
+
   .sec {
     margin: 0 calc(-1 * var(--openholm-edge));
     padding: var(--openholm-space-16) var(--openholm-edge) 0;

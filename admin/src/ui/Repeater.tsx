@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { t } from "../i18n/t";
 import { Button, IconButton } from "./Button";
 import { useConfirm } from "./ConfirmDialog";
@@ -37,7 +37,25 @@ export function Repeater<T>({ items, getKey, getLabel, getTitle, renderItem, onC
   const { confirm, dialog } = useConfirm();
   const latest = useRef(items);
   latest.current = items;
+  // On a phone the focus goes along with a moved item: its arrow may have become disabled, or the browser dropped the
+  // focus when the row changed its place.
+  const listRef = useRef<HTMLUListElement>(null);
+  const moved = useRef<{ to: number; arrow: "up" | "down" } | null>(null);
+  useLayoutEffect(() => {
+    const m = moved.current;
+    moved.current = null;
+    if (!m) return;
+    const arrows = listRef.current?.children[m.to]?.firstElementChild?.querySelectorAll<HTMLButtonElement>("button");
+    const [up, down] = arrows ?? [];
+    const [first, second] = m.arrow === "up" ? [up, down] : [down, up];
+    (first?.disabled ? second : first)?.focus();
+  }, [items]);
   const full = max !== undefined && items.length >= max;
+
+  function shift(i: number, to: number) {
+    if (phone) moved.current = { to, arrow: to < i ? "up" : "down" };
+    onChange(move(items, i, to));
+  }
 
   async function remove(item: T, index: number, name: string) {
     if (phone && !(await confirm({ title: t("ui.repeater.confirmTitle", { item: name }), message: null, confirmLabel: t("ui.repeater.confirmDelete"), destructive: true }))) return;
@@ -52,7 +70,7 @@ export function Repeater<T>({ items, getKey, getLabel, getTitle, renderItem, onC
     <div className={styles.repeater}>
       {items.length === 0 && empty}
       {items.length > 0 && (
-        <ul className={styles.list}>
+        <ul ref={listRef} className={styles.list}>
           {items.map((item, i) => {
             const name = getLabel(item, i);
             const buttons = (
@@ -61,13 +79,13 @@ export function Repeater<T>({ items, getKey, getLabel, getTitle, renderItem, onC
                   label={t("ui.repeater.moveUp", { item: name })}
                   icon={<ArrowUp size={16} />}
                   disabled={i === 0}
-                  onClick={() => onChange(move(items, i, i - 1))}
+                  onClick={() => shift(i, i - 1)}
                 />
                 <IconButton
                   label={t("ui.repeater.moveDown", { item: name })}
                   icon={<ArrowDown size={16} />}
                   disabled={i === items.length - 1}
-                  onClick={() => onChange(move(items, i, i + 1))}
+                  onClick={() => shift(i, i + 1)}
                 />
                 <IconButton label={t("ui.repeater.delete", { item: name })} icon={<Trash2 size={16} />} onClick={() => void remove(item, i, name)} />
               </div>
