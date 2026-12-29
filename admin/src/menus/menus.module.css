@@ -153,9 +153,32 @@
   width: 200px;
 }
 
+/* A phone: rows from edge to edge, no handle. */
 @media (max-width: 720px) {
+  .tree {
+    margin: 0 calc(-1 * var(--openholm-edge));
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
   .row {
-    grid-template-columns: 28px minmax(0, 1fr) 32px;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    min-height: 60px;
+    padding: 4px var(--openholm-space-4) 4px var(--openholm-space-16);
+  }
+
+  .row > :first-child {
+    justify-self: stretch;
+  }
+
+  .label {
+    font-size: var(--openholm-font-size-15);
+  }
+
+  .picker {
+    flex: 1 1 140px;
+    width: auto;
   }
 
   .href {

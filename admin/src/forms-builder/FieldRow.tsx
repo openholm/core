@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, GripVertical, Trash2 } from
 import type { DragEventHandler } from "react";
 import { t } from "../i18n/t";
 import { Button, Checkbox, IconButton, Repeater, Select, TextField } from "../ui";
+import { usePhone } from "../ui/usePhone";
 import type { FieldType } from "./api";
 import { FIELD_TYPES, MAX_OPTIONS, hasOptions } from "./api";
 import type { DraftField, DraftOption } from "./draft";
@@ -50,6 +51,7 @@ function summary(f: DraftField): string {
 }
 
 export function FieldRow(p: FieldRowProps) {
+  const phone = usePhone();
   const { field: f, locale, main } = p;
   const structure = locale === main;
   const own = f.texts[locale] ?? { label: "" };
@@ -126,7 +128,7 @@ export function FieldRow(p: FieldRowProps) {
       onDrop={p.drag.onDrop}
     >
       <div className={styles.rowHead}>
-        {structure && (
+        {structure && !phone && (
           <span
             className={styles.handle}
             draggable

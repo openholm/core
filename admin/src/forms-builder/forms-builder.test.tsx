@@ -231,6 +231,16 @@ describe("form editor", () => {
     expect(screen.getByLabelText("Key")).toHaveProperty("value", "tel");
   });
 
+  test("a phone has no drag handles, only the arrows", async () => {
+    setPhone(true);
+    setup();
+    renderApp("/forms/1");
+    await screen.findByRole("heading", { name: "Fields" });
+    expect(screen.queryAllByTestId(/^handle-/)).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Move Name down" }));
+    expect(field(/^Budget/).compareDocumentPosition(field(/^Name/)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   test("dragging a row, or its arrows, reorders; the save carries the order", async () => {
     const { api } = setup();
     renderApp("/forms/1");

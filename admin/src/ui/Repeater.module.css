@@ -69,8 +69,9 @@
     gap: var(--openholm-space-8);
     min-height: 44px;
     margin: 0 calc(-1 * var(--openholm-edge));
-    padding: 0 var(--openholm-space-4) 0 var(--openholm-space-16);
-    background: var(--openholm-color-sunken);
+    padding: 0 var(--openholm-space-4) 0 var(--openholm-band-indent, var(--openholm-space-16));
+    border-radius: var(--openholm-band-radius, 0);
+    background: var(--openholm-band-color, var(--openholm-color-sunken));
   }
 
   .bandTitle {
@@ -82,10 +83,11 @@
     overflow-wrap: anywhere;
   }
 
-  .body .band {
-    margin: 0;
-    padding-left: var(--openholm-space-12);
-    border-radius: var(--openholm-radius-md);
-    background: var(--openholm-color-bg);
+  /* What stands inside an item: the form builder's fields set the same for their options. */
+  .body {
+    --openholm-edge: 0px;
+    --openholm-band-indent: var(--openholm-space-12);
+    --openholm-band-radius: var(--openholm-radius-md);
+    --openholm-band-color: var(--openholm-color-bg);
   }
 }

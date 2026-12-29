@@ -3,6 +3,7 @@ import type { CSSProperties, DragEvent } from "react";
 import { useState } from "react";
 import { t } from "../i18n/t";
 import { Menu } from "../ui";
+import { usePhone } from "../ui/usePhone";
 import styles from "./menus.module.css";
 import type { Node, Place } from "./tree";
 import { flatten, move, moves } from "./tree";
@@ -42,8 +43,10 @@ function placeOf(e: DragEvent<HTMLElement>): Place {
   return "inside";
 }
 
-// The menu as an indented list: drag a row to order and nest it, or use its menu (Move up / down / in / out).
+// The menu as an indented list: drag a row to order and nest it, or use its menu (Move up / down / in / out). A finger
+// cannot drag, so a phone has only the menu.
 export function MenuTree({ label, nodes, locale, view, errors, onChange, locked = false, onTooDeep, onEdit, onDelete }: MenuTreeProps) {
+  const phone = usePhone();
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ key: number; place: Place } | null>(null);
 
@@ -64,7 +67,7 @@ export function MenuTree({ label, nodes, locale, view, errors, onChange, locked 
           <li
             key={node.key}
             aria-level={depth}
-            draggable={!locked}
+            draggable={!locked && !phone}
             className={`${styles.row} ${dragging === node.key ? styles.dragging : ""} ${marker ?? ""}`}
             style={{ "--depth": depth } as CSSProperties}
             onDragStart={(e) => {
@@ -89,9 +92,11 @@ export function MenuTree({ label, nodes, locale, view, errors, onChange, locked 
               setOver(null);
             }}
           >
-            <span className={styles.handle} aria-hidden="true">
-              <GripVertical size={16} />
-            </span>
+            {!phone && (
+              <span className={styles.handle} aria-hidden="true">
+                <GripVertical size={16} />
+              </span>
+            )}
             <span className={styles.main}>
               <span className={styles.labelLine}>
                 <span data-label className={v.live ? styles.label : `${styles.label} ${styles.off}`}>

@@ -13,6 +13,7 @@ import { useShell } from "../shell/context";
 import { useLeaveGuard } from "../shell/useLeaveGuard";
 import { useSites } from "../sites/api";
 import { Button, EmptyState, InlineAlert, Modal, Select, Skeleton, TextField, useConfirm, useToast } from "../ui";
+import { usePhone } from "../ui/usePhone";
 import styles from "./menus.module.css";
 import type { RowView } from "./MenuTree";
 import { MenuTree } from "./MenuTree";
@@ -135,6 +136,7 @@ interface SlotEditorProps {
 }
 
 function SlotEditor({ slot, label, declared, locale, onOpen, onGone, onDirty }: SlotEditorProps) {
+  const phone = usePhone();
   const { site, manifest } = useShell();
   const client = useQueryClient();
   const toast = useToast();
@@ -283,7 +285,7 @@ function SlotEditor({ slot, label, declared, locale, onOpen, onGone, onDirty }: 
         <Button icon={<Plus size={16} />} disabled={saving} onClick={() => setEditing("link")}>
           {t("menus.addLink")}
         </Button>
-        <span className={styles.hint}>{t("menus.dragHint")}</span>
+        {!phone && <span className={styles.hint}>{t("menus.dragHint")}</span>}
       </div>
       {orphaned.length > 0 && <Orphans list={orphaned.map((o) => ({ slot: o.slot, items: o.items.length }))} onOpen={onOpen} />}
       {(changes > 0 || state.kind !== "idle") && (

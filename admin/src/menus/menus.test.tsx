@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { entryOf, manifestOf, meOf } from "../test/fixtures";
 import { json, mockApi, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp } from "../test/renderApp";
 
 type Routes = Parameters<typeof mockApi>[0];
@@ -91,6 +92,18 @@ describe("menus", () => {
     // Go's strings.Compare: byte order, so "GitHub" before "about".
     expect(outline()).toEqual(["Home:1", "GitHub:1", "about:1"]);
     expect(screen.getByText("https://github.com/x")).toBeTruthy();
+  });
+
+  it.each([true, false])("a phone has no dragging, only the menu of a row (phone: %s)", async (phone) => {
+    setPhone(phone);
+    signedIn([page(1, 0, 0, "About", "/about"), link(2, 0, 1, "Blog", "https://blog.example")]);
+    renderApp("/menus");
+    await screen.findByText("About", { selector: "[data-label]" });
+    expect(row("About").getAttribute("draggable")).toBe(phone ? "false" : "true");
+    expect(row("About").querySelectorAll("[class*=handle]")).toHaveLength(phone ? 0 : 1);
+    expect(screen.queryByText(/^Drag to order and nest/) === null).toBe(phone);
+    fireEvent.click(screen.getByRole("button", { name: "Actions for About" }));
+    expect(await screen.findByRole("menuitem", { name: "Move down" })).toBeTruthy();
   });
 
   it("menus drag reorders and nests", async () => {
