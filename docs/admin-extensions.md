@@ -31,7 +31,7 @@ func (m *Module) Register(r module.Registrar) error {
   source path of its entry in that manifest. A second call, a nil FS, a missing or broken manifest or an entry not in it
   is a registration error.
 - The module must require `"admin-sdk"` (`Info.Requires`), checked at start against the SDK the core's admin serves
-  (`version.AdminSDK`): `module "seo" requires "admin-sdk" ^0.2, but the build has 0.1.1`. A module that serves an
+  (`version.AdminSDK`): `module "seo" requires "admin-sdk" ^0.2, but the build has 0.1.2`. A module that serves an
   extension without the requirement does not start: `module "x" serves an admin extension but does not require
   "admin-sdk"`. No `"core"` requirement is needed for it.
 - A screen is a menu item with `Screen` (a name the bundle exports). Its `Route` must be `/x/<module>` or start with
@@ -160,9 +160,14 @@ Up to 720 px wide the admin takes its phone form, and an extension's screen come
 - a `Menu` opens as a sheet from the bottom;
 - a `Modal` fills the screen, its footer above the keyboard; `phone="dialog"` keeps a short one a small centred dialog,
   as `ConfirmDialog` is;
-- a `Repeater` puts an item's buttons under it and asks before it deletes one;
+- a `Repeater` draws no frames: an item starts with a band, its name (`getTitle`, else `getLabel`) and its buttons, then its
+  fields at full width. It asks before it deletes one;
 - a `Table` scrolls sideways inside its box, or draws rows when it says how one reads: `phoneRow={(r) => ({ title, status,
-  line, to })}`, with `onSelect` in place of `to` for a row that opens something here;
+  line, to })}`, with `onSelect` in place of `to` for a row that opens something here. `line` is cut at the row's end;
+  `lines`, a list, wraps, for values shown nowhere else;
+- `frame.page` is white and has no cards: the bands, `frame` rows and `phoneRow` lists on it reach the edges of the screen.
+  How far they reach is `--openholm-edge`: set it to `0px` on a box of your own with a frame or padding, or they stick out
+  of it;
 - controls are at least 44 px high and inputs use 16 px text.
 
 The rest is the screen's own: one column, nothing wider than the screen, and nothing that only a hover or a drag can
@@ -183,7 +188,8 @@ is a patch; a React major or a changed contract is a minor. `version.AdminSDK`, 
 
 A module that uses something a patch added must require that patch: `"admin-sdk": "^0.1.1"`, not `^0.1`. The start then
 refuses an older core. Without it the module starts there, and its bundle fails in the browser: a missing export breaks
-the import, a missing prop is ignored. The patches so far: 0.1.1 added `phoneRow` of `Table` and `phone` of `Modal`.
+the import, a missing prop is ignored. The patches so far: 0.1.1 added `phoneRow` of `Table` and `phone` of
+`Modal`; 0.1.2 added `lines` of `phoneRow` and `getTitle` of `Repeater`.
 
 After a React upgrade run `node scripts/gen-shared.mjs` in `core/admin`: `make dist` checks that every shared module
 exports all its package's names.
