@@ -141,7 +141,7 @@ describe("a photo from the phone", () => {
     serve([p, team]);
     const block = await openBlock("Team");
     await replacePhoto(block, 0);
-    await user.click(within(block).getByRole("button", { name: "Move Item 1 down" }));
+    await user.click(within(block).getByRole("button", { name: "Move Rows, item 1 down" }));
     await xhr().answer(201, mediaItem("new"));
     expect(dataOf(team.id)["rows"]).toEqual([
       { name: "Bob", photo: { id: "bob", alt: "Bob" } },
@@ -158,7 +158,7 @@ describe("a photo from the phone", () => {
     await back();
     await user.click(within(text()).getByText("Team", { selector: "span" }));
     const again = await screen.findByRole("dialog", { name: "Team" });
-    await user.click(await within(again).findByRole("button", { name: "Move Item 1 down" }));
+    await user.click(await within(again).findByRole("button", { name: "Move Rows, item 1 down" }));
     await xhr().answer(201, mediaItem("new"));
     expect(dataOf(team.id)["rows"]).toEqual([{ name: "Bob" }, { name: "Ann", photo: { id: "new", alt: "Alt of new" } }]);
   });
@@ -181,8 +181,8 @@ describe("a photo from the phone", () => {
     await user.click(within(block).getAllByRole("button", { name: "Choose an image" })[0]!);
     await screen.findByRole("button", { name: "Upload from phone" });
     await choose();
-    await user.click(within(block).getByRole("button", { name: "Delete Item 1" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Delete Item 1?" })).getByRole("button", { name: "Delete" }));
+    await user.click(within(block).getByRole("button", { name: "Delete Rows, item 1" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Delete Rows, item 1?" })).getByRole("button", { name: "Delete" }));
     await user.click(within(block).getByRole("button", { name: "Add item" }));
     await xhr().answer(201, mediaItem("new"));
     expect(JSON.stringify(dataOf(team.id))).not.toContain("new");
@@ -305,12 +305,12 @@ describe("a gallery on a phone", () => {
       await choose(photo(`IMG_${n}.jpg`));
     };
     await add(0);
-    await user.click(within(block).getByRole("button", { name: "Move Item 1 down" }));
+    await user.click(within(block).getByRole("button", { name: "Move Albums, item 1 down" }));
     await xhr().answer(201, mediaItem("new"));
     expect(dataOf(albums.id)["rows"]).toEqual([{ name: "Bob", images: [] }, { name: "Ann", images: [{ id: "new", alt: "Alt of new" }] }]);
     await add(0);
-    await user.click(within(block).getByRole("button", { name: "Delete Item 1" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Delete Item 1?" })).getByRole("button", { name: "Delete" }));
+    await user.click(within(block).getByRole("button", { name: "Delete Albums, item 1" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Delete Albums, item 1?" })).getByRole("button", { name: "Delete" }));
     await user.click(within(block).getByRole("button", { name: "Add item" }));
     await xhr().answer(201, mediaItem("lib"));
     expect(JSON.stringify(dataOf(albums.id))).not.toContain("lib");
