@@ -47,3 +47,10 @@
   width: 30px;
   padding: 0;
 }
+
+/* A phone: an icon option is as wide as it is tall. */
+@media (max-width: 720px) {
+  .iconOption {
+    width: var(--openholm-size-control-sm);
+  }
+}
