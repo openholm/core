@@ -125,3 +125,49 @@ describe("pointers and changes", () => {
     expect(isChanged("/blocks/0/data/title", keys)).toBe(false);
   });
 });
+
+describe("texts for a theme", () => {
+  const text = { type: "string", maxLength: 80, "x-openholm-text": true };
+  const def = { label: "Hero", schema: { type: "object", properties: { eyebrow: text, title: text, count: { type: "integer" } } } };
+  const c = { fields: { type: "object", properties: {} }, blocks: { hero: def } };
+  const names = [{ id: "console", name: "Console" }, { id: "vantage", name: "Vantage" }];
+  const block = (themes?: Record<string, Record<string, string>>, data: Record<string, unknown> = { eyebrow: "E", title: "T" }) => ({ id: "b1", type: "hero", data, ...(themes ? { themes } : {}) });
+  const side = (b: unknown) => ({ fields: {}, blocks: [b] });
+
+  it("has a row below its field for a text on either side", () => {
+    const rows = rowsOf(buildRows(side(block({ console: { eyebrow: "src" } })), side(block({ vantage: { title: "tgt" } })), c, names));
+    expect(rows.map((r) => [r.key, r.label])).toEqual([
+      ["/blocks/0/data/eyebrow", "Eyebrow"],
+      ["/blocks/0/themes/console/eyebrow", "Eyebrow · only in Console"],
+      ["/blocks/0/data/title", "Title"],
+      ["/blocks/0/themes/vantage/title", "Title · only in Vantage"],
+    ]);
+    expect(rows[1]).toMatchObject({ kind: "text", source: "src", target: undefined, group: "Block 1 · Hero" });
+    expect(rows[3]).toMatchObject({ source: undefined, target: "tgt" });
+  });
+
+  it("has the row without a common value, names an unknown theme by its id and none for a theme's own block", () => {
+    const only = side(block({ gone: { eyebrow: "x" } }, { title: "T" }));
+    expect(rowsOf(buildRows(only, only, c, names)).map((r) => r.label)).toEqual(["Eyebrow · only in gone", "Title"]);
+    const own = { fields: c.fields, blocks: { hero: { ...def, themeOwn: true } } };
+    expect(rowsOf(buildRows(only, only, own, names)).map((r) => r.key)).toEqual(["/blocks/0/data/title"]);
+  });
+
+  it("is written into the target's themes", () => {
+    const next = setAt(side(block()), "/blocks/0/themes/console/eyebrow", "$");
+    expect((next.blocks[0] as Record<string, unknown>)["themes"]).toEqual({ console: { eyebrow: "$" } });
+  });
+
+  it("is marked as changed alone, shown word by word, and makes the block edited", () => {
+    const a = { slug: "a", fields: {}, blocks: [block({ console: { eyebrow: "old words" } })] };
+    const b = { slug: "a", fields: {}, blocks: [block({ console: { eyebrow: "new words" } })] };
+    const cmp = compareEntries(a, b, c.blocks);
+    expect(cmp.blocks[0]!.kind).toBe("edited");
+    const prop = cmp.blocks[0]!.props.find((p) => p.theme === "console")!;
+    expect(prop).toMatchObject({ key: "eyebrow", kind: "edited" });
+    expect(prop.parts.map((p) => p.kind)).toContain("ins");
+    const keys = changedKeys(cmp);
+    expect(keys).toEqual(["/blocks/0/themes/console/eyebrow"]);
+    expect(isChanged("/blocks/0/data/eyebrow", keys)).toBe(false);
+  });
+});

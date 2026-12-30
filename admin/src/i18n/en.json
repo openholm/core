@@ -2160,6 +2160,7 @@
   "translate.group.fields": "Fields",
   "translate.group.block": "Block {n} · {label}",
   "translate.changed": "Changed in {src}",
+  "translate.onlyIn": "only in {theme}",
   "translate.shared.title": "Not translated here",
   "translate.shared.note": "shared by all languages · comes from {src}",
   "translate.mismatch.title": "Blocks don't match {src}",

@@ -9,6 +9,7 @@ import type { Revision } from "./api";
 import { changedCount, compareEntries, titleCase } from "./diff";
 import type { BlockChange, Comparable, PropChange, WordPart } from "./diff";
 import styles from "./history.module.css";
+import { useThemeName } from "./themeName";
 
 export const DRAFT = "draft";
 
@@ -141,6 +142,7 @@ function Badge({ kind }: { kind: PropChange["kind"] | BlockChange["kind"] }) {
 }
 
 function BlockDiff({ change, layout, hideSame }: { change: BlockChange; layout: Layout; hideSame: boolean }) {
+  const themeName = useThemeName();
   const props = hideSame && change.kind === "edited" ? change.props.filter((p) => p.kind !== "same") : change.props;
   return (
     <article className={styles.change}>
@@ -152,8 +154,12 @@ function BlockDiff({ change, layout, hideSame }: { change: BlockChange; layout: 
       {change.moved && <p className={styles.meta}>{t("history.compare.movedTo", { from: change.from + 1, to: change.to + 1 })}</p>}
       {change.kind !== "moved" &&
         props.map((p) => (
-          <div key={p.key} className={styles.prop}>
-            {p.key !== "spans" && p.key !== "data" && <span className={styles.propName}>{titleCase(p.key)}</span>}
+          <div key={`${p.theme ?? ""}/${p.key}`} className={styles.prop}>
+            {p.theme !== undefined ? (
+              <span className={styles.propName}>{`${titleCase(p.key)} · ${t("translate.onlyIn", { theme: themeName(p.theme) })}`}</span>
+            ) : (
+              p.key !== "spans" && p.key !== "data" && <span className={styles.propName}>{titleCase(p.key)}</span>
+            )}
             <PropDiff prop={p} layout={layout} />
           </div>
         ))}

@@ -255,4 +255,29 @@ describe("history", () => {
     await user.click(screen.getByRole("radio", { name: "Inline" }));
     expect(screen.getByRole("radio", { name: "Inline" }).getAttribute("aria-checked")).toBe("true");
   });
+
+  it("names a text for one theme in the comparison and in a version", async () => {
+    const hero = (eyebrow: string) => ({ id: "h", type: "hero", data: { eyebrow: "Common" }, themes: { default: { eyebrow } } });
+    signedIn({
+      [`GET ${BASE}`]: () => json(entryOf({ blocks: [hero("new words")], status: "published", publishedVersion: 2 })),
+      [`GET ${BASE}/history`]: () => json([version(12, 2), version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { blocks: [hero("old words")] })),
+      [`GET ${BASE}/revisions/12`]: () => json(version(12, 2, { blocks: [hero("new words")] })),
+    });
+    renderApp("/c/pages/e1/history?a=10&b=12");
+    expect(await screen.findByText("Eyebrow · only in Default")).toBeTruthy();
+    expect(screen.getByText("Blocks · 1 changed")).toBeTruthy();
+  });
+
+  it("shows a version's texts for a theme", async () => {
+    signedIn({
+      [`GET ${BASE}`]: () => json(entryOf({ publishedVersion: 0 })),
+      [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { slug: "about", blocks: [{ id: "h", type: "hero", data: { title: "T" }, themes: { gone: { title: "Own title" } } }] })),
+    });
+    renderApp("/c/pages/e1/history");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "v1" }));
+    expect(await screen.findByText("Own title")).toBeTruthy();
+    expect(screen.getByText("Title · only in gone")).toBeTruthy();
+  });
 });

@@ -1,5 +1,5 @@
 import { diffWords } from "diff";
-import { blockData, blockId, blockType, defOf, isObject } from "../content/draft";
+import { blockData, blockId, blockThemes, blockType, defOf, isObject } from "../content/draft";
 import type { BlockDef } from "../content/draft";
 import { isSpanList } from "../forms/inline/spans";
 
@@ -27,6 +27,8 @@ export interface PropChange {
   a: string;
   b: string;
   parts: WordPart[];
+  // Set for a block's text for one theme: key is then the field it replaces there.
+  theme?: string;
 }
 
 export type FieldChange = PropChange;
@@ -105,6 +107,21 @@ function propsOf(a: unknown, b: unknown): PropChange[] {
   return keys.map((k) => propChange(k, oa[k], ob[k]));
 }
 
+// The texts for single themes of both sides of a block, after its data.
+function themeChanges(a: unknown, b: unknown): PropChange[] {
+  const ta = blockThemes(a) ?? {};
+  const tb = blockThemes(b) ?? {};
+  const union = (x: object, y: object) => [...new Set([...Object.keys(x), ...Object.keys(y)])];
+  return union(ta, tb).flatMap((theme) =>
+    union(ta[theme] ?? {}, tb[theme] ?? {}).map((key) => ({ ...propChange(key, ta[theme]?.[key], tb[theme]?.[key]), theme })),
+  );
+}
+
+// The changes inside one block; a side that is not there is undefined.
+function blockProps(a: unknown, b: unknown): PropChange[] {
+  return [...propsOf(a === undefined ? undefined : blockData(a), b === undefined ? undefined : blockData(b)), ...themeChanges(a, b)];
+}
+
 // One key per block: its id, or its position when it has none (or repeats one).
 function keysOf(blocks: unknown[]): string[] {
   const seen = new Set<string>();
@@ -170,7 +187,7 @@ export function compareEntries(a: Comparable, b: Comparable, defs: Record<string
   ba.forEach((block, i) => {
     const key = ka[i]!;
     if (indexB.has(key)) return;
-    const change: BlockChange = { id: key, ...describe(block), kind: "removed", moved: false, from: i, to: -1, props: propsOf(blockData(block), undefined) };
+    const change: BlockChange = { id: key, ...describe(block), kind: "removed", moved: false, from: i, to: -1, props: blockProps(block, undefined) };
     let anchor: string | undefined;
     for (let j = i - 1; j >= 0 && anchor === undefined; j--) if (indexB.has(ka[j]!)) anchor = ka[j];
     if (anchor === undefined) leading.push(change);
@@ -182,10 +199,10 @@ export function compareEntries(a: Comparable, b: Comparable, defs: Record<string
     const key = kb[i]!;
     const from = indexA.get(key) ?? -1;
     if (from < 0) {
-      blocks.push({ id: key, ...describe(block), kind: "added", moved: false, from: -1, to: i, props: propsOf(undefined, blockData(block)) });
+      blocks.push({ id: key, ...describe(block), kind: "added", moved: false, from: -1, to: i, props: blockProps(undefined, block) });
     } else {
       const before = ba[from];
-      const props = propsOf(blockData(before), blockData(block));
+      const props = blockProps(before, block);
       const same = blockType(before) === blockType(block) && props.every((p) => p.kind === "same");
       const moved = !stable.has(key);
       blocks.push({ id: key, ...describe(block), kind: !same ? "edited" : moved ? "moved" : "same", moved, from, to: i, props });

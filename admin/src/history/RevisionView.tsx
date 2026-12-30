@@ -1,6 +1,7 @@
+import { Fragment } from "react";
 import { t } from "../i18n/t";
 import { formatDateTime } from "../content/format";
-import { blockData, blockType, defOf, isObject } from "../content/draft";
+import { blockData, blockThemes, blockType, defOf, isObject } from "../content/draft";
 import type { BlockDef } from "../content/draft";
 import { textKindOf } from "../content/canvas/convert";
 import { Button, InlineAlert, Skeleton } from "../ui";
@@ -8,6 +9,7 @@ import { authorName, revisionName, useRevision } from "./api";
 import type { Revision } from "./api";
 import { display, titleCase } from "./diff";
 import styles from "./history.module.css";
+import { useThemeName } from "./themeName";
 
 export interface RevisionViewProps {
   site: number;
@@ -73,7 +75,12 @@ export function RevisionView({ site, type, entryId, summary, defs, live, compare
           <FieldList fields={data.fields} />
           <h3 className={styles.sectionTitle}>{t("history.view.blocks")}</h3>
           {Array.isArray(data.blocks) && data.blocks.length > 0 ? (
-            data.blocks.map((block, i) => <BlockView key={i} block={block} defs={defs} />)
+            data.blocks.map((block, i) => (
+              <Fragment key={i}>
+                <BlockView block={block} defs={defs} />
+                <ThemeTexts block={block} />
+              </Fragment>
+            ))
           ) : (
             <p className={styles.meta}>{t("history.view.noBlocks")}</p>
           )}
@@ -92,6 +99,23 @@ function FieldList({ fields }: { fields: unknown }) {
         <div key={key} className={styles.propRow}>
           <dt>{titleCase(key)}</dt>
           <dd>{display(value) || <span className={styles.muted}>{t("history.compare.notSet")}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// A block's texts for single themes, below it.
+function ThemeTexts({ block }: { block: unknown }) {
+  const themeName = useThemeName();
+  const rows = Object.entries(blockThemes(block) ?? {}).flatMap(([theme, texts]) => Object.entries(texts).map(([key, value]) => ({ theme, key, value })));
+  if (rows.length === 0) return null;
+  return (
+    <dl className={styles.props}>
+      {rows.map((r) => (
+        <div key={`${r.theme}/${r.key}`} className={styles.propRow}>
+          <dt>{`${titleCase(r.key)} · ${t("translate.onlyIn", { theme: themeName(r.theme) })}`}</dt>
+          <dd>{r.value}</dd>
         </div>
       ))}
     </dl>

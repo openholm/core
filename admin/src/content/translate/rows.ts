@@ -8,7 +8,7 @@ import { resolveSchema } from "../../forms/resolve";
 import type { Comparison } from "../../history/diff";
 import { t, tOr } from "../../i18n/t";
 import type { BlockDef } from "../draft";
-import { blockData, blockType, defOf, isObject, sharedFields } from "../draft";
+import { blockData, blockThemes, blockType, defOf, isObject, sharedFields, themeTextFields } from "../draft";
 
 export type RowKind = "text" | "rich" | "other";
 
@@ -130,9 +130,38 @@ export function blocksMismatch(source: Side, target: Side): boolean {
   return a.length !== b.length || a.some((block, i) => blockType(block) !== blockType(b[i]));
 }
 
+// A row per theme that has a text of its own for the block field name on either side, below the field's row. themes
+// name them (manifest site.themes), in that order; a theme they lack comes after, under its id.
+function themeRows(w: Walk, parent: Schema, name: string, at: string, source: unknown, target: unknown, themes: { id: string; name: string }[]) {
+  const props = parent["properties"] as Record<string, unknown>;
+  const schema = resolveSchema(w.root, props[name]);
+  if (!schema) return;
+  const a = blockThemes(source) ?? {};
+  const b = blockThemes(target) ?? {};
+  const known = themes.map((th) => th.id);
+  const others = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((id) => !known.includes(id)).sort();
+  for (const id of [...known, ...others]) {
+    const from = a[id]?.[name];
+    const to = b[id]?.[name];
+    if (isEmpty(from) && isEmpty(to)) continue;
+    w.out.push({
+      key: `${at}/themes/${escapeToken(id)}/${escapeToken(name)}`,
+      group: w.group,
+      label: `${labelOf(schema, name, "text")} · ${t("translate.onlyIn", { theme: themes.find((th) => th.id === id)?.name ?? id })}`,
+      kind: "text",
+      source: from,
+      target: to,
+      shared: false,
+      schema,
+      root: w.root,
+      required: false,
+    });
+  }
+}
+
 // The rows of the screen, in the source's order: the top fields (schema order), each block's fields (group
 // "Block N · <label>"), then the shared fields (shared: true). When the blocks do not match, the field rows only.
-export function buildRows(source: Side, target: Side, coll: Collection): Row[] | Mismatch {
+export function buildRows(source: Side, target: Side, coll: Collection, themes: { id: string; name: string }[] = []): Row[] | Mismatch {
   const fieldsSchema = (isObject(coll.fields) ? coll.fields : {}) as Schema;
   const top = resolveSchema(fieldsSchema, fieldsSchema) ?? {};
   const props = isObject(top["properties"]) ? top["properties"] : {};
@@ -184,9 +213,11 @@ export function buildRows(source: Side, target: Side, coll: Collection): Row[] |
     const b = blockData(targetBlocks[i]);
     const w = { root, group: t("translate.group.block", { n: i + 1, label: def.label }), out: blocks };
     const hiddenHere = hiddenOnBoth(root, schema, a, b);
+    const themed = def.themeOwn ? [] : themeTextFields(schema);
     for (const key of Object.keys(blockProps)) {
       if (hiddenHere.has(key) || isUnused(blockProps[key])) continue;
       walk(w, schema, key, `/blocks/${i}/data/${escapeToken(key)}`, "", isObject(a) ? a[key] : undefined, isObject(b) ? b[key] : undefined, 0);
+      if (themed.includes(key)) themeRows(w, schema, key, `/blocks/${i}`, block, targetBlocks[i], themes);
     }
   });
   return [...fields, ...blocks, ...sharedRows];
@@ -241,7 +272,8 @@ export function changedKeys(cmp: Comparison): string[] {
     for (const p of b.props) {
       if (p.kind === "same") continue;
       // A block whose data is not an object compares as one "data" property.
-      out.push(p.key === "data" ? `/blocks/${b.to}` : `/blocks/${b.to}/data/${escapeToken(p.key)}`);
+      if (p.theme !== undefined) out.push(`/blocks/${b.to}/themes/${escapeToken(p.theme)}/${escapeToken(p.key)}`);
+      else out.push(p.key === "data" ? `/blocks/${b.to}` : `/blocks/${b.to}/data/${escapeToken(p.key)}`);
     }
   }
   return out;

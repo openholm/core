@@ -296,7 +296,7 @@ function Screen({ type, entry, reload, latest }: ScreenProps) {
   }, [live, from, to, newer.data, older.data, defs]);
 
   // The rows follow the entry as loaded; the values on the right are read from the draft.
-  const built = useMemo(() => (shown ? buildRows(shown, entry, collection) : undefined), [shown, entry, collection]);
+  const built = useMemo(() => (shown ? buildRows(shown, entry, collection, manifest.site.themes) : undefined), [shown, entry, collection, manifest.site.themes]);
 
   const publish = (note: string | undefined) =>
     run("publish", async () => {
