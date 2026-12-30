@@ -114,16 +114,24 @@ func escapeSegments(p string) string {
 	return strings.Join(parts, "/")
 }
 
-// serveThemeImage answers a themeImagePrefix URL of theme t: only a preset of its sites, a size of its srcset for
-// that file and the file's current hash; the variant is built on demand and kept in <DataDir>/cache/themeimg.
-func (a *App) serveThemeImage(w http.ResponseWriter, r *http.Request, t *theme.Theme) {
+// themeImageFile is what a themeImagePrefix URL names in one theme.
+type themeImageFile struct {
+	path string // under assets/
+	src  media.Source
+	pr   theme.Preset
+	size int
+	name string // of the built variant: <size>.<hash8>.<ext>
+}
+
+// findThemeImage looks a themeImagePrefix URL up in theme t: only a preset of its sites, a size of its srcset for
+// that file and the file's current hash count.
+func (a *App) findThemeImage(r *http.Request, t *theme.Theme) (themeImageFile, bool) {
 	rest := strings.TrimPrefix(r.URL.Path, themeImagePrefix)
 	name, rest, _ := strings.Cut(rest, "/")
 	sizeHash, file, _ := strings.Cut(rest, "/")
 	pr, ok := a.sitePresets(t.Manifest.ID)[name]
 	if !ok || !strings.HasSuffix(file, "."+pr.Ext()) {
-		http.NotFound(w, r)
-		return
+		return themeImageFile{}, false
 	}
 	p := strings.TrimSuffix(file, "."+pr.Ext())
 	src, err := a.themeImageSource(r.Context(), t, p)
@@ -132,27 +140,41 @@ func (a *App) serveThemeImage(w http.ResponseWriter, r *http.Request, t *theme.T
 			!errors.Is(err, media.ErrTooManyPixels) && !errors.Is(err, media.ErrTurnTooLarge) && !errors.Is(err, media.ErrTooLarge) {
 			slog.ErrorContext(r.Context(), "theme image", "theme", t.Manifest.ID, "path", p, "err", err)
 		}
-		http.NotFound(w, r)
-		return
+		return themeImageFile{}, false
 	}
 	sizeStr, _, _ := strings.Cut(sizeHash, ".")
 	size, err := strconv.Atoi(sizeStr)
 	want := media.ThemeImageName(src, pr, size)
 	if err != nil || !pr.HasSize(size, src.Width, src.Height) || want != sizeHash+"."+pr.Ext() {
-		http.NotFound(w, r)
-		return
+		return themeImageFile{}, false
 	}
-	dst := filepath.Join(a.cfg.DataDir, "cache", "themeimg", t.Manifest.ID, want)
-	if err := a.media.BuildFile(r.Context(), src, pr, size, dst); err != nil {
-		if r.Context().Err() == nil {
-			slog.ErrorContext(r.Context(), "theme image", "theme", t.Manifest.ID, "path", p, "err", err)
-			w.Header().Set("Cache-Control", "no-store")
-			http.Error(w, "internal error", http.StatusInternalServerError)
+	return themeImageFile{path: p, src: src, pr: pr, size: size, name: want}, true
+}
+
+// serveThemeImage answers a themeImagePrefix URL from the first theme of ts that has it; the variant is built on
+// demand and kept in <DataDir>/cache/themeimg.
+func (a *App) serveThemeImage(w http.ResponseWriter, r *http.Request, ts []*theme.Theme) {
+	for _, t := range ts {
+		a.refreshAssets(t)
+		img, ok := a.findThemeImage(r, t)
+		if !ok {
+			continue
 		}
+		dst := filepath.Join(a.cfg.DataDir, "cache", "themeimg", t.Manifest.ID, img.name)
+		if err := a.media.BuildFile(r.Context(), img.src, img.pr, img.size, dst); err != nil {
+			if r.Context().Err() == nil {
+				slog.ErrorContext(r.Context(), "theme image", "theme", t.Manifest.ID, "path", img.path, "err", err)
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, "internal error", http.StatusInternalServerError)
+			}
+			return
+		}
+		hash := strings.Split(img.name, ".")[1]
+		h := http.Header{"Cache-Control": {media.CacheVariant}, "ETag": {`"` + hash + `"`}}
+		media.ServeFile(w, r, dst, img.pr.MIME(), h)
 		return
 	}
-	_, hash, _ := strings.Cut(sizeHash, ".")
-	media.ServeFile(w, r, dst, pr.MIME(), http.Header{"Cache-Control": {media.CacheVariant}, "ETag": {`"` + hash + `"`}})
+	http.NotFound(w, r)
 }
 
 // themeImageExts are the extensions of the theme files purgeThemeImages reads as image sources.

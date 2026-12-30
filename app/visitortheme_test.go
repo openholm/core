@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -414,4 +417,113 @@ func TestNoTestNoTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("inactive test")
+}
+
+// filesTheme is a theme with a stylesheet, a font and an image of its own, plain names included.
+func filesTheme(t *testing.T, id string, shade uint8) module.Theme {
+	t.Helper()
+	var img bytes.Buffer
+	m := image.NewNRGBA(image.Rect(0, 0, 600, 400))
+	for i := range m.Pix {
+		m.Pix[i] = shade
+	}
+	if err := png.Encode(&img, m); err != nil {
+		t.Fatal(err)
+	}
+	return testTheme(t, id, map[string]string{
+		"theme.json": `{"id":"` + id + `","name":"` + id + `","version":"0.1.0",` +
+			`"presets":{"card":"fit 400x webp q75"}}`,
+		"assets/css/site.css":        "body{color:#" + strings.Repeat(id, 3) + "}",
+		"assets/fonts/f.woff2":       "font of " + id,
+		"assets/images/hero.png":     img.String(),
+		"assets/only-" + id + ".txt": "only " + id,
+	})
+}
+
+func TestAssetsOfEitherTheme(t *testing.T) {
+	ctx := context.Background()
+	a, _, _ := newApp(t, filesTheme(t, "a", 0x20), filesTheme(t, "b", 0xc0))
+	s := createSite(t, a, abHost, "a")
+	if err := a.buildAssets(); err != nil {
+		t.Fatal(err)
+	}
+	th := a.themes()["b"]
+	var urls []string // the fingerprinted addresses of b's files
+	for _, p := range []string{"css/site.css", "fonts/f.woff2"} {
+		u, ok := th.AssetURL(p)
+		if !ok {
+			t.Fatalf("b has no %s", p)
+		}
+		urls = append(urls, u)
+	}
+	img, err := a.themeImageURL(ctx, th, "images/hero.png", "card", 400)
+	if err != nil {
+		t.Fatal(err)
+	}
+	urls = append(urls, img)
+
+	get := func(target, ck string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", target, nil)
+		r.Host = abHost
+		r.Header.Set("User-Agent", browserUA)
+		if ck != "" {
+			r.Header.Set("Cookie", ck)
+		}
+		rec := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rec, r)
+		return rec
+	}
+	noTest := func(what string) {
+		t.Helper()
+		for _, u := range urls {
+			if rec := get(u, cookie("t1.b")); rec.Code != http.StatusNotFound {
+				t.Errorf("%s: %s = %d, want 404", what, u, rec.Code)
+			}
+		}
+		rec := get("/_assets/css/site.css", cookie("t1.b"))
+		if rec.Body.String() != "body{color:#aaa}" || rec.Header().Get("Cache-Control") != "public, max-age=300" ||
+			len(rec.Header().Values("Vary")) != 0 {
+			t.Errorf("%s: plain = %q %v", what, rec.Body, rec.Header())
+		}
+		if rec := get("/_assets/only-b.txt", ""); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: only-b = %d, want 404", what, rec.Code)
+		}
+	}
+	// either checks the fingerprinted files of b and the plain names; vary says whether plain answers vary.
+	either := func(what, ck, body string, vary bool) {
+		t.Helper()
+		for _, u := range urls {
+			rec := get(u, ck)
+			if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" ||
+				len(rec.Header().Values("Vary")) != 0 {
+				t.Errorf("%s: %s = %d %v", what, u, rec.Code, rec.Header())
+			}
+		}
+		want := []string(nil)
+		if vary {
+			want = []string{"Cookie"}
+		}
+		for target, text := range map[string]string{"/_assets/css/site.css": body, "/_assets/only-b.txt": "only b"} {
+			rec := get(target, ck)
+			if rec.Code != http.StatusOK || rec.Body.String() != text ||
+				rec.Header().Get("Cache-Control") != "public, max-age=300" || !slices.Equal(rec.Header().Values("Vary"), want) {
+				t.Errorf("%s: %s = %d %q %v, want %q, Vary %v", what, target, rec.Code, rec.Body, rec.Header(), text, want)
+			}
+		}
+		if rec := get("/_assets/css/none.css", ck); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: a file of neither = %d, want 404", what, rec.Code)
+		}
+	}
+
+	noTest("before a test")
+	if err := a.SaveThemeTest(ctx, s.ID, "t1", []site.Arm{{Theme: "b", Share: 50}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	either("draft", "", "body{color:#aaa}", false)
+	either("draft with a cookie", cookie("t1.b"), "body{color:#aaa}", false)
+	if err := a.StartThemeTest(ctx, s.ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	either("running", "", "body{color:#aaa}", true)
+	either("running, cookie b", cookie("t1.b"), "body{color:#bbb}", true)
 }

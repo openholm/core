@@ -7,6 +7,8 @@ import (
 	"image"
 	"image/png"
 	"net/http"
+	"openholm.com/core/site"
+	"openholm.com/core/theme"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -337,4 +339,58 @@ func TestThemeImageOverMaxSize(t *testing.T) {
 	if rec := get(a, "a.localhost", "/_assets/_img/card/400.00000000/images/huge.png.webp"); rec.Code != http.StatusNotFound {
 		t.Errorf("huge theme image = %d, want 404", rec.Code)
 	}
+}
+
+// cardTheme is a theme whose preset "card" has the given spec.
+func cardTheme(t *testing.T, id, spec string) module.Theme {
+	t.Helper()
+	return testTheme(t, id, map[string]string{
+		"theme.json": `{"id":"` + id + `","name":"` + id + `","version":"0.1.0","presets":{"card":"` + spec + `"}}`,
+	})
+}
+
+// cardURL is the address of the file through the preset spec under the name "card", at its primary size.
+func cardURL(t *testing.T, it media.Item, spec string) string {
+	t.Helper()
+	p, err := theme.ParsePreset(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return it.VariantURL("card", p, media.PrimarySize(p, it.Width, it.Height))
+}
+
+const (
+	cardA = "fill 800x500 webp q80"
+	cardB = "fill 400x400 webp q80"
+)
+
+func TestVariantsOfEitherTheme(t *testing.T) {
+	ctx := context.Background()
+	a, _, _ := newApp(t, cardTheme(t, "a", cardA), cardTheme(t, "b", cardB))
+	s := createSite(t, a, abHost, "a")
+	it := uploadPNG(t, a, s.ID, 1000, 800)
+	ua, ub := cardURL(t, it, cardA), cardURL(t, it, cardB)
+	if rec := get(a, abHost, ub); rec.Code != http.StatusNotFound {
+		t.Errorf("without a test: b's = %d, want 404", rec.Code)
+	}
+	check := func(what string) {
+		t.Helper()
+		for _, u := range []string{ua, ub} {
+			rec := get(a, abHost, u)
+			if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" {
+				t.Errorf("%s: %s = %d %v", what, u, rec.Code, rec.Header())
+			}
+		}
+		if u := cardURL(t, it, "fill 300x300 webp q80"); get(a, abHost, u).Code != http.StatusNotFound {
+			t.Errorf("%s: a size of neither, %s, is served", what, u)
+		}
+	}
+	if err := a.SaveThemeTest(ctx, s.ID, "t1", []site.Arm{{Theme: "b", Share: 50}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	check("draft")
+	if err := a.StartThemeTest(ctx, s.ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	check("running")
 }

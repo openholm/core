@@ -751,18 +751,31 @@ func (a *App) refreshAssets(t *theme.Theme) {
 	}
 }
 
-// serveAssets serves files from the request site's theme.
+// serveAssets serves files from the request site's theme, then from the other themes of its test: the first that has
+// the file answers.
 func (a *App) serveAssets(w http.ResponseWriter, r *http.Request) {
 	s, _ := site.FromContext(r.Context())
-	t := a.themes()[s.Theme]
-	if t == nil {
+	ts := a.themesOf(s)
+	if len(ts) == 0 {
 		http.NotFound(w, r)
 		return
 	}
-	a.refreshAssets(t)
 	if strings.HasPrefix(r.URL.Path, themeImagePrefix) {
-		a.serveThemeImage(w, r, t)
+		a.serveThemeImage(w, r, ts)
 		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/_assets")
+	var t *theme.Theme
+	for _, t = range ts {
+		a.refreshAssets(t)
+		if len(ts) == 1 || t.HasAsset(name) {
+			break
+		}
+	}
+	// In a running test the cookie picks the theme, so what a plain name gives depends on it: a shared cache must not
+	// give one visitor's file to another.
+	if a.testActive(s) && !t.HasBuilt(name) {
+		w.Header().Add("Vary", "Cookie")
 	}
 	http.StripPrefix("/_assets", t.Assets()).ServeHTTP(w, r)
 }

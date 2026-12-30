@@ -22,31 +22,47 @@ const CacheVariant = "public, max-age=31536000, immutable"
 // arbitrary size from a URL); anything else is 404. A variant that is not on disk is fetched from the bucket when it is
 // there and built otherwise, while the request waits.
 func (s *Store) ServeVariant(w http.ResponseWriter, r *http.Request, siteID int64, pid, preset, file string, presets map[string]theme.Preset) {
-	s.ServeVariantWith(w, r, siteID, pid, preset, file, presets, CacheVariant)
+	s.ServeVariantOf(w, r, siteID, pid, preset, file, []map[string]theme.Preset{presets})
+}
+
+// ServeVariantOf is ServeVariant for a site with several sets of presets, one per theme: the first set whose preset
+// gives exactly this file answers.
+func (s *Store) ServeVariantOf(w http.ResponseWriter, r *http.Request, siteID int64, pid, preset, file string,
+	sets []map[string]theme.Preset) {
+	s.serveVariant(w, r, siteID, pid, preset, file, sets, CacheVariant)
 }
 
 // ServeVariantWith is ServeVariant with another Cache-Control, for an address that does not carry the hash
 // (/favicon.ico). The ETag is the variant's either way.
 func (s *Store) ServeVariantWith(w http.ResponseWriter, r *http.Request, siteID int64, pid, preset, file string, presets map[string]theme.Preset, cacheControl string) {
+	s.serveVariant(w, r, siteID, pid, preset, file, []map[string]theme.Preset{presets}, cacheControl)
+}
+
+func (s *Store) serveVariant(w http.ResponseWriter, r *http.Request, siteID int64, pid, preset, file string,
+	sets []map[string]theme.Preset, cacheControl string) {
 	it, err := s.Get(r.Context(), siteID, pid)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		slog.ErrorContext(r.Context(), "media: serve variant", "pid", pid, "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	p, ok := presets[preset]
 	sizeStr, _, _ := strings.Cut(file, ".")
 	size, serr := strconv.Atoi(sizeStr)
-	if err != nil || it.Trashed() || !ok || serr != nil || strconv.Itoa(size) != sizeStr {
+	if err != nil || it.Trashed() || serr != nil || strconv.Itoa(size) != sizeStr {
 		http.NotFound(w, r)
 		return
 	}
-	v, err := s.variantFor(it, p, size)
-	if err != nil || filepath.Base(v.path) != file {
-		http.NotFound(w, r)
-		return
+	for _, presets := range sets {
+		p, ok := presets[preset]
+		if !ok {
+			continue
+		}
+		if v, err := s.variantFor(it, p, size); err == nil && filepath.Base(v.path) == file {
+			s.serveBuilt(w, r, it, v, http.Header{"Cache-Control": {cacheControl}})
+			return
+		}
 	}
-	s.serveBuilt(w, r, it, v, http.Header{"Cache-Control": {cacheControl}})
+	http.NotFound(w, r)
 }
 
 // ServeThumb writes the admin's thumbnail of it: the admin-thumb variant of an image, else the original. extra

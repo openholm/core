@@ -243,7 +243,7 @@ func (a *App) variantUploadJob(ctx context.Context, j jobs.Job) error {
 	if err != nil {
 		return err
 	}
-	n, err := a.media.UploadVariants(ctx, s.ID, pid, a.sitePresets(s.Theme))
+	n, err := a.media.UploadVariants(ctx, s.ID, pid, a.presetsFor(s.Themes()))
 	if n > 0 {
 		a.dropMediaPages(s.ID, pid)
 	}
@@ -337,8 +337,9 @@ func (a *App) purgeContentTrash(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// filePresets gives every preset of a site's theme, icons included, as the site is now. A site that is gone has none
-// (its files' variants go); another failure is an error, so the purge leaves those variants alone.
+// filePresets gives every preset of a site's themes (site.Site.Themes), icons included, as the site is now. A site
+// that is gone has none (its files' variants go); another failure is an error, so the purge leaves those variants
+// alone.
 func (a *App) filePresets(ctx context.Context, siteID int64) (map[string]theme.Preset, error) {
 	s, err := a.sites.ByID(ctx, siteID)
 	if errors.Is(err, site.ErrNotFound) {
@@ -347,5 +348,5 @@ func (a *App) filePresets(ctx context.Context, siteID int64) (map[string]theme.P
 	if err != nil {
 		return nil, err
 	}
-	return a.sitePresets(s.Theme), nil
+	return a.presetsFor(s.Themes()), nil
 }

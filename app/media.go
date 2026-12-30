@@ -79,10 +79,33 @@ func (a *App) serveMedia(w http.ResponseWriter, r *http.Request) {
 	a.media.ServeSite(w, r, s.ID, chi.URLParam(r, "pid"), name)
 }
 
-// serveVariant answers /_media/{pid}/v/{preset}/{file} on a site host with the presets of the site's theme.
+// serveVariant answers /_media/{pid}/v/{preset}/{file} on a site host with the presets of the site's theme, then
+// with those of the other themes of its test.
 func (a *App) serveVariant(w http.ResponseWriter, r *http.Request) {
 	s, _ := site.FromContext(r.Context())
-	a.media.ServeVariant(w, r, s.ID, chi.URLParam(r, "pid"), chi.URLParam(r, "preset"), chi.URLParam(r, "file"), a.sitePresets(s.Theme))
+	sets := []map[string]theme.Preset{a.sitePresets(s.Theme)}
+	for _, t := range a.themesOf(s) {
+		if t.Manifest.ID != s.Theme {
+			sets = append(sets, a.sitePresets(t.Manifest.ID))
+		}
+	}
+	a.media.ServeVariantOf(w, r, s.ID, chi.URLParam(r, "pid"), chi.URLParam(r, "preset"), chi.URLParam(r, "file"), sets)
+}
+
+// themesOf are the themes whose files the site serves: s.Theme first, then the others of its test (s.Themes); only
+// those in the build.
+func (a *App) themesOf(s site.Site) []*theme.Theme {
+	themes := a.themes()
+	var out []*theme.Theme
+	if t := themes[s.Theme]; t != nil {
+		out = append(out, t)
+	}
+	for _, id := range s.Themes() {
+		if t := themes[id]; t != nil && id != s.Theme {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // mergePresets puts together, once the themes are loaded, the presets of each theme's sites: the built-in ones,
@@ -113,6 +136,27 @@ func (a *App) sitePresets(themeID string) map[string]theme.Preset {
 	return a.basePresets
 }
 
+// presetsFor merges the presets of the themes ids (at least one), for what only needs the recipes: building ahead,
+// uploading and purging. The first theme keeps its names; a name another theme gives another recipe is added as
+// "<theme id>:<name>". The built-in names are the same in every theme and stay plain.
+func (a *App) presetsFor(ids []string) map[string]theme.Preset {
+	out := a.sitePresets(ids[0])
+	if len(ids) == 1 {
+		return out
+	}
+	out = maps.Clone(out)
+	for _, id := range ids[1:] {
+		for name, p := range a.themePresets[id] { // a theme that is not in the build has none
+			if have, ok := out[name]; !ok {
+				out[name] = p
+			} else if have != p {
+				out[id+":"+name] = p
+			}
+		}
+	}
+	return out
+}
+
 // buildPresets are the presets core.variants builds ahead for a file of the site: all of the site's but the icons,
 // which only the site icon needs (they are built when first asked for).
 func (a *App) buildPresets(ctx context.Context, siteID int64) map[string]theme.Preset {
@@ -122,8 +166,9 @@ func (a *App) buildPresets(ctx context.Context, siteID int64) map[string]theme.P
 		return nil
 	}
 	out := map[string]theme.Preset{}
-	for name, p := range a.sitePresets(s.Theme) {
-		if !strings.HasPrefix(name, "icon-") {
+	for name, p := range a.presetsFor(s.Themes()) {
+		// A name of presetsFor may carry a theme id before a colon.
+		if !strings.HasPrefix(name[strings.LastIndexByte(name, ':')+1:], "icon-") {
 			out[name] = p
 		}
 	}

@@ -72,6 +72,26 @@ func (t *Theme) AssetURL(p string) (string, bool) {
 
 func cleanAssetPath(p string) string { return strings.TrimPrefix(path.Clean("/"+p), "/") }
 
+// HasBuilt reports whether the build serves p, a path below /_assets/ with the prefix stripped, under its
+// fingerprinted name.
+func (t *Theme) HasBuilt(p string) bool {
+	b := t.assets.Load()
+	if b == nil {
+		return false
+	}
+	_, ok := b.served[cleanAssetPath(p)]
+	return ok
+}
+
+// HasAsset reports whether Assets has a file for p: a built one, or a plain file of the theme.
+func (t *Theme) HasAsset(p string) bool {
+	if t.HasBuilt(p) {
+		return true
+	}
+	st, err := fs.Stat(os.DirFS(filepath.Join(t.Dir, "assets")), cleanAssetPath(p))
+	return err == nil && !st.IsDir()
+}
+
 // assetSig tells whether anything under assets/ changed: the newest mtime and the number of files.
 type assetSig struct {
 	newest int64

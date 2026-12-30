@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"openholm.com/core/jobs"
 	"openholm.com/core/module"
 	"openholm.com/core/rendercache"
+	"openholm.com/core/site"
 )
 
 // fakeS3 is a bucket behind the S3 driver. refuse, when set, says whether a request is refused; it runs before it.
@@ -396,4 +398,55 @@ func TestScanQueuesUploads(t *testing.T) {
 	if err := a.variantUploadJob(ctx, jobs.Job{SiteID: s.ID, Payload: []byte(`{}`)}); err == nil || errors.Is(err, context.Canceled) {
 		t.Errorf("no pid: %v", err)
 	}
+}
+
+func TestBuildUploadAndPurgeTakeEveryTheme(t *testing.T) {
+	ctx := context.Background()
+	a, _ := s3App(t, cardTheme(t, "a", cardA), cardTheme(t, "b", cardB))
+	s := createSite(t, a, "ab.localhost", "a")
+	it := uploadPNG(t, a, s.ID, 1000, 800)
+	if err := a.SaveThemeTest(ctx, s.ID, "t1", []site.Arm{{Theme: "b", Share: 50}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.scanVariants(ctx, jobs.Job{}); err != nil {
+		t.Fatal(err)
+	}
+	if rs := jobRows(t, a, jobVariants); len(rs) != 1 || rs[0].Dedupe != it.PID {
+		t.Fatalf("variant rows = %+v, want one of %s", rs, it.PID)
+	}
+	run := jobs.Job{SiteID: s.ID, Payload: []byte(`{"pid":"` + it.PID + `"}`)}
+	if err := a.variantsJob(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.variantUploadJob(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	uploaded := func(spec string) bool {
+		t.Helper()
+		var n int
+		file := path.Base(cardURL(t, it, spec))
+		const count = `SELECT count(*) FROM core_media_variants WHERE name LIKE ?`
+		if err := a.db.QueryRow(count, "%/"+file).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n == 1
+	}
+	want := func(what string, inA, inB bool) {
+		t.Helper()
+		if gotA, gotB := uploaded(cardA), uploaded(cardB); gotA != inA || gotB != inB {
+			t.Errorf("%s: a's card recorded %v, b's %v, want %v and %v", what, gotA, gotB, inA, inB)
+		}
+	}
+	want("uploaded", true, true)
+	if err := a.purgeMedia(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want("purge during the test", true, true)
+	if err := a.DeleteThemeTest(ctx, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.purgeMedia(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want("purge after the draft", true, false)
 }
