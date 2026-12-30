@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"openholm.com/core/adminapi"
-	"openholm.com/core/db"
 	"openholm.com/core/events"
 	"openholm.com/core/site"
 	"openholm.com/core/theme"
@@ -88,57 +87,20 @@ func (a *App) themeList() []theme.Manifest {
 
 // SwitchTheme switches the site to the compiled theme id, at once: the modules in enable are
 // switched on first (with what they need), then the site's theme is set and theme.switched and site.changed drop
-// its render cache. A theme that is not in the build is site.ErrUnknownTheme; enable may only name modules the theme
-// requires that are off on the site, any other is refused with *adminapi.NotNeededError; a theme requiring
-// a module that is off on the site and not in enable is refused with *adminapi.ModulesOffError. A refusal changes
-// nothing. Content keeps the blocks of the old theme. by is the user.
+// its render cache. A theme that is not in the build is site.ErrUnknownTheme, a switch while a theme test runs
+// site.ErrTestRunning; enable may only name modules the theme requires that are off on the site, any other is refused
+// with *adminapi.NotNeededError; a theme requiring a module that is off on the site and not in enable is refused with
+// *adminapi.ModulesOffError. A refusal changes nothing. Content keeps the blocks of the old theme. by is the user.
 func (a *App) SwitchTheme(ctx context.Context, siteID int64, id string, enable []string, by int64) error {
-	a.switchMu.Lock()
-	defer a.switchMu.Unlock()
-	return db.Hold(ctx, a.db, switchLock(siteID), func() error {
-		a.freshSwitches()
-		t := a.themes()[id]
-		if t == nil {
+	return a.underSwitchLock(ctx, siteID, func(s site.Site) error {
+		if a.themes()[id] == nil {
 			return fmt.Errorf("theme %q is %w", id, site.ErrUnknownTheme)
 		}
-		s, err := a.sites.ByID(ctx, siteID)
-		if err != nil {
+		if s.Test != nil && s.Test.Running {
+			return site.ErrTestRunning
+		}
+		if err := a.switchOnThemeModules(ctx, siteID, []string{id}, enable, by); err != nil {
 			return err
-		}
-		// The modules the theme requires (not its optional ones) that are off on the site: the only ones enable may name
-		// and those it must name.
-		needed := map[string]bool{}
-		var off []string
-		for _, name := range slices.Sorted(maps.Keys(t.Manifest.Requires.Modules)) {
-			on, err := a.moduleOn(ctx, siteID, name)
-			if err != nil {
-				return err
-			}
-			if on {
-				continue
-			}
-			needed[name] = true
-			if !slices.Contains(enable, name) {
-				off = append(off, name)
-			}
-		}
-		var stray []string
-		for _, name := range enable {
-			if !needed[name] && !slices.Contains(stray, name) {
-				stray = append(stray, name)
-			}
-		}
-		if len(stray) > 0 {
-			slices.Sort(stray)
-			return &adminapi.NotNeededError{Modules: stray}
-		}
-		if len(off) > 0 {
-			return &adminapi.ModulesOffError{Modules: off}
-		}
-		for _, name := range enable {
-			if err := a.setModule(ctx, siteID, name, true, by); err != nil {
-				return err
-			}
 		}
 		if s.Theme == id {
 			return nil
@@ -150,4 +112,52 @@ func (a *App) SwitchTheme(ctx context.Context, siteID int64, id string, enable [
 		a.events.Publish(ctx, events.Event{Name: events.SiteChanged, SiteID: siteID})
 		return nil
 	})
+}
+
+// switchOnThemeModules switches on the modules in enable for a site that is to show the themes ids; the caller holds
+// the switch lock. enable may only name modules those themes require (not their optional ones) that are off on the
+// site, and must name them all; else nothing changes. A theme that is not in the build requires nothing.
+func (a *App) switchOnThemeModules(ctx context.Context, siteID int64, ids, enable []string, by int64) error {
+	required := map[string]bool{}
+	for _, id := range ids {
+		if t := a.themes()[id]; t != nil {
+			for name := range t.Manifest.Requires.Modules {
+				required[name] = true
+			}
+		}
+	}
+	needed := map[string]bool{}
+	var off []string
+	for _, name := range slices.Sorted(maps.Keys(required)) {
+		on, err := a.moduleOn(ctx, siteID, name)
+		if err != nil {
+			return err
+		}
+		if on {
+			continue
+		}
+		needed[name] = true
+		if !slices.Contains(enable, name) {
+			off = append(off, name)
+		}
+	}
+	var stray []string
+	for _, name := range enable {
+		if !needed[name] && !slices.Contains(stray, name) {
+			stray = append(stray, name)
+		}
+	}
+	if len(stray) > 0 {
+		slices.Sort(stray)
+		return &adminapi.NotNeededError{Modules: stray}
+	}
+	if len(off) > 0 {
+		return &adminapi.ModulesOffError{Modules: off}
+	}
+	for _, name := range enable {
+		if err := a.setModule(ctx, siteID, name, true, by); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -115,10 +115,18 @@ type Deps struct {
 	Modules   func(ctx context.Context, siteID int64) ([]ModuleOut, error)
 	SetModule func(ctx context.Context, siteID int64, module string, on bool, by int64) error
 	// SwitchTheme switches the site to a compiled theme after switching on the modules in enable, refusing an
-	// unknown theme (site.ErrUnknownTheme), a module in enable the theme does not require or that is on already
-	// (*NotNeededError) and a theme needing a module still off (*ModulesOffError); it announces the change (nil: no
-	// switch).
+	// unknown theme (site.ErrUnknownTheme), a running theme test (site.ErrTestRunning), a module in enable the theme
+	// does not require or that is on already (*NotNeededError) and a theme needing a module still off
+	// (*ModulesOffError); it announces the change (nil: no switch).
 	SwitchTheme func(ctx context.Context, siteID int64, theme string, enable []string, by int64) error
+	// SaveThemeTest stores the site's theme test as a draft (module.ValidationError with pointers inside the body,
+	// site.ErrTestRunning); StartThemeTest starts it, with SwitchTheme's refusals of modules (site.ErrNoTest,
+	// site.ErrTestRunning); StopThemeTest ends the running one and keeps a theme of it (site.ErrNoTest,
+	// site.ErrUnknownTheme); DeleteThemeTest removes a draft (site.ErrTestRunning). Nil: none.
+	SaveThemeTest   func(ctx context.Context, siteID int64, name string, arms []site.Arm, by int64) error
+	StartThemeTest  func(ctx context.Context, siteID int64, enable []string, by int64) error
+	StopThemeTest   func(ctx context.Context, siteID int64, keep string, by int64) error
+	DeleteThemeTest func(ctx context.Context, siteID int64) error
 	// StringsTable is the table of a site's public texts and their overrides, in one language ("": all; one the site
 	// lacks is ErrStringsLocale); PutStrings saves overrides, refusing
 	// bad entries with a module.ValidationError whose pointers are inside the body ({"strings": [...]}) (nil: none).
@@ -224,6 +232,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	registerMediaOps(api, d)
 	registerModulesOps(api, d)
 	registerThemeOps(api, d)
+	registerThemeTestOps(api, d)
 	registerStringsOps(api, d)
 	registerJobsOps(api, d)
 	registerTokensOps(api, d)

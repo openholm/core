@@ -43,12 +43,16 @@ type modulesOffInfo struct{ modules []string }
 
 func (modulesOffInfo) Error() string { return "modules off" }
 
-// ThemeState is the Theme section: the site's theme, the compiled themes and the active theme's settings group.
+// ThemeState is the Theme section: the site's theme, the compiled themes, the active theme's settings group and the
+// theme test.
 type ThemeState struct {
 	Current  ThemeOut          `json:"current"`
 	Themes   []ThemeOut        `json:"themes" nullable:"false" doc:"Every compiled theme, by id"`
 	Settings *SettingsGroupOut `json:"settings,omitempty" doc:"The active theme's settings; absent when it declares none. Saved with settings-put"`
 	Locales  []SiteLocaleOut   `json:"locales" nullable:"false" doc:"The site's languages, default first: the per-language theme fields (locales-list needs site.settings)"`
+	Test     *ThemeTestOut     `json:"test" doc:"The theme test, draft or running; null without one"`
+	// TestSettings are the settings of the test's themes, apart from the current one's in Settings.
+	TestSettings []SettingsGroupOut `json:"testSettings" nullable:"false" doc:"The settings of the test's themes that have any, in the test's order"`
 }
 
 // ThemeImpact says what a switch to another theme changes on the site.
@@ -129,7 +133,7 @@ func (d Deps) themeState(ctx context.Context, siteID int64) (ThemeState, error) 
 	}
 	all := d.themeManifests()
 	st := ThemeState{Themes: []ThemeOut{}, Current: ThemeOut{ID: s.Theme, Name: s.Theme, MissingModules: []string{}},
-		Locales: make([]SiteLocaleOut, len(s.Locales))}
+		Locales: make([]SiteLocaleOut, len(s.Locales)), TestSettings: []SettingsGroupOut{}}
 	for i, l := range s.Locales {
 		st.Locales[i] = SiteLocaleOut{Code: l.Code, Hidden: l.Hidden}
 	}
@@ -150,6 +154,21 @@ func (d Deps) themeState(ctx context.Context, siteID int64) (ThemeState, error) 
 				return ThemeState{}, err
 			}
 			st.Settings = &b
+		}
+	}
+	if s.Test != nil {
+		st.Test = themeTestOut(*s.Test, all)
+		for _, arm := range s.Test.Arms {
+			if d.Settings == nil {
+				break
+			}
+			if g, ok := d.Settings.Group(theme.SettingsGroup(arm.Theme)); ok {
+				b, err := settingsGroupBody(ctx, d, siteID, g)
+				if err != nil {
+					return ThemeState{}, err
+				}
+				st.TestSettings = append(st.TestSettings, b)
+			}
 		}
 	}
 	return st, nil
@@ -379,36 +398,25 @@ func registerThemeOps(api huma.API, d Deps) {
 		OperationID: "theme-put", Method: http.MethodPut, Path: "/sites/{site}/theme", Tags: tags,
 		Summary: "Switch the site to a compiled theme at once; the modules listed are switched on first, which needs " +
 			"modules.manage too (403) and only the theme's required modules that are off (422 modules_not_needed). Refused " +
-			"(422 modules_off) while the theme needs a module that is off and not listed. Content keeps the old theme's blocks",
+			"(422 modules_off) while the theme needs a module that is off and not listed, and (409 test_running) while a " +
+			"theme test runs. Content keeps the old theme's blocks",
 	}, func(ctx context.Context, in *putThemeIn) (*themeStateOut, error) {
 		u, _ := UserFrom(ctx)
 		st, _ := SiteFrom(ctx)
 		if d.SwitchTheme == nil {
 			return nil, problem(http.StatusNotFound, "not_found", "no such theme")
 		}
-		// Switching modules on is modules.manage's: themes.manage alone switches only themes.
-		if len(in.Body.EnableModules) > 0 {
-			can, err := userCan(ctx, d, u, st.ID, PermModules)
-			if err != nil {
-				return nil, fail(ctx, "can", err)
-			}
-			if !can {
-				return nil, problem(http.StatusForbidden, "forbidden", "switching modules on needs the right to manage modules")
-			}
+		if err := d.mayEnableModules(ctx, u, st.ID, in.Body.EnableModules); err != nil {
+			return nil, err
 		}
-		var off *ModulesOffError
-		var stray *NotNeededError
 		switch err := d.SwitchTheme(ctx, st.ID, in.Body.Theme, in.Body.EnableModules, u.ID); {
 		case errors.Is(err, site.ErrUnknownTheme):
 			return nil, problem(http.StatusUnprocessableEntity, "invalid_theme", "the theme cannot be used",
 				fieldErr("/theme", "no such theme"))
-		case errors.As(err, &stray):
-			return nil, problem(http.StatusUnprocessableEntity, "modules_not_needed", stray.Error(),
-				modulesOffInfo{stray.Modules}, fieldErr("/enableModules", stray.Error()))
-		case errors.As(err, &off):
-			return nil, problem(http.StatusUnprocessableEntity, "modules_off", off.Error(), modulesOffInfo{off.Modules})
+		case errors.Is(err, site.ErrTestRunning):
+			return nil, testRunningProblem()
 		case err != nil:
-			return nil, fail(ctx, "switch theme", err)
+			return nil, moduleRefusal(ctx, "switch theme", err)
 		}
 		out, err := d.themeState(ctx, st.ID)
 		if err != nil {
@@ -416,4 +424,34 @@ func registerThemeOps(api huma.API, d Deps) {
 		}
 		return &themeStateOut{Body: out}, nil
 	})
+}
+
+// mayEnableModules refuses switching modules on to a caller without modules.manage: themes.manage alone switches only
+// themes.
+func (d Deps) mayEnableModules(ctx context.Context, u auth.User, siteID int64, enable []string) error {
+	if len(enable) == 0 {
+		return nil
+	}
+	can, err := userCan(ctx, d, u, siteID, PermModules)
+	if err != nil {
+		return fail(ctx, "can", err)
+	}
+	if !can {
+		return problem(http.StatusForbidden, "forbidden", "switching modules on needs the right to manage modules")
+	}
+	return nil
+}
+
+// moduleRefusal answers a refusal of the modules a theme needs; any other err is a failure of what.
+func moduleRefusal(ctx context.Context, what string, err error) error {
+	var off *ModulesOffError
+	var stray *NotNeededError
+	switch {
+	case errors.As(err, &stray):
+		return problem(http.StatusUnprocessableEntity, "modules_not_needed", stray.Error(),
+			modulesOffInfo{stray.Modules}, fieldErr("/enableModules", stray.Error()))
+	case errors.As(err, &off):
+		return problem(http.StatusUnprocessableEntity, "modules_off", off.Error(), modulesOffInfo{off.Modules})
+	}
+	return fail(ctx, what, err)
 }

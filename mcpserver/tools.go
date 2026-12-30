@@ -331,7 +331,9 @@ var coreTools = []tool{
 		name: "get_theme",
 		desc: "Read a site's theme: the active one, the compiled themes (with the modules each needs that are off on " +
 			"the site) and the site's languages. settings is the active theme's settings group: its id, JSON Schema and " +
-			"saved values. Theme settings are saved with update_settings, using that group id.",
+			"saved values. Theme settings are saved with update_settings, using that group id. test is the theme test, draft " +
+			"or running (null without one): the other themes with their shares of the visitors in percent; testSettings " +
+			"are their settings groups. A test is set up, started and stopped in the admin only.",
 		input: object([]string{"site"}, siteArg), settings: true, run: passthrough("theme-get"),
 	},
 	{
@@ -351,7 +353,8 @@ var coreTools = []tool{
 			"Content keeps the old theme's blocks, but they stop showing on live pages until the old theme is switched back, " +
 			"and menu slots the new theme lacks stop showing. Call theme_impact " +
 			"first. The theme's own settings are a settings group, saved with update_settings. Refused while the theme " +
-			"needs modules that are off: list them in enableModules (only the modules it needs).",
+			"needs modules that are off: list them in enableModules (only the modules it needs). Refused while a theme test " +
+			"runs (test_running): the person stops it in the admin first.",
 		input: object([]string{"site", "theme"}, siteArg,
 			`"theme": {"type": "string", "description": "The theme id, from get_theme"}`,
 			`"enableModules": {"type": "array", "items": {"type": "string"}, "description": "Modules the theme needs that are off, to switch on first; this needs the right to manage modules"}`),

@@ -232,7 +232,8 @@ func checkRequires(id string, m theme.Manifest, versions map[string]string) []er
 	return out
 }
 
-// checkSiteThemes refuses a site whose theme is not in the build, one line per site, with the fix.
+// checkSiteThemes refuses a site whose theme is not in the build, one line per site, with the fix. A theme of a test
+// that is not in the build is only warned about: the site then shows its current theme alone (testActive).
 func (a *App) checkSiteThemes(ctx context.Context) error {
 	all, err := a.sites.List(ctx)
 	if err != nil {
@@ -245,11 +246,21 @@ func (a *App) checkSiteThemes(ctx context.Context) error {
 				"site %q (id %d) uses theme %q, which is not in the build — run: openholm site theme --site %d --theme <id>",
 				s.Name, s.ID, s.Theme, s.ID))
 		}
+		if s.Test == nil {
+			continue
+		}
+		for _, arm := range s.Test.Arms {
+			if a.themes()[arm.Theme] == nil {
+				slog.Warn("theme test uses a theme that is not in the build: only the current theme is shown",
+					"site", s.ID, "test", s.Test.Name, "theme", arm.Theme)
+			}
+		}
 	}
 	return errors.Join(problems...)
 }
 
-// siteTheme runs "site theme": it switches a site to a theme of the build, also while serve refuses to start.
+// siteTheme runs "site theme": it switches a site to a theme of the build, also while serve refuses to start. It is
+// the way out of a running theme test too: the switch ends it.
 func (a *App) siteTheme(ctx context.Context, args []string) error {
 	s, id, err := a.siteFlags(ctx, "site theme", "theme", args)
 	if err != nil {
@@ -269,6 +280,9 @@ func (a *App) siteTheme(ctx context.Context, args []string) error {
 		return err
 	}
 	a.cache.DropAll()
+	if s.Test != nil && s.Test.Running {
+		fmt.Fprintf(a.stdout, "site %d: theme test %q stopped\n", s.ID, s.Test.Name)
+	}
 	fmt.Fprintf(a.stdout, "site %d: theme %s\n", s.ID, id)
 	return nil
 }

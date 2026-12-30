@@ -125,13 +125,15 @@ func (a *App) moduleOn(ctx context.Context, siteID int64, name string) (bool, er
 	return state[name], nil
 }
 
-// moduleLock says what keeps the module on for a site on theme themeID: the theme's requires ("Needed by theme
-// Product"), else the first module on there (by module order) that requires it ("Needed by pages"). Optional
-// modules of the theme do not lock.
-func (a *App) moduleLock(themeID, name string, on map[string]bool) *adminapi.ModuleLock {
-	if t := a.themes()[themeID]; t != nil {
-		if _, ok := t.Manifest.Requires.Modules[name]; ok {
-			return &adminapi.ModuleLock{Kind: "theme", Name: cmp.Or(t.Manifest.Name, t.Manifest.ID)}
+// moduleLock says what keeps the module on for a site shown in themeIDs (its theme, and those of a running theme
+// test): the requires of one of them ("Needed by theme Product"), else the first module on there (by module order)
+// that requires it ("Needed by pages"). Optional modules of a theme do not lock.
+func (a *App) moduleLock(themeIDs []string, name string, on map[string]bool) *adminapi.ModuleLock {
+	for _, id := range themeIDs {
+		if t := a.themes()[id]; t != nil {
+			if _, ok := t.Manifest.Requires.Modules[name]; ok {
+				return &adminapi.ModuleLock{Kind: "theme", Name: cmp.Or(t.Manifest.Name, t.Manifest.ID)}
+			}
 		}
 	}
 	for _, m := range a.infos {
@@ -155,7 +157,7 @@ func (a *App) Modules(ctx context.Context, siteID int64) ([]adminapi.ModuleOut, 
 	out := make([]adminapi.ModuleOut, 0, len(a.infos))
 	for _, m := range a.infos {
 		out = append(out, adminapi.ModuleOut{Name: m.Name, Version: m.Version, Description: m.Description,
-			Enabled: on[m.Name], LockedBy: a.moduleLock(s.Theme, m.Name, on)})
+			Enabled: on[m.Name], LockedBy: a.moduleLock(shownThemes(s), m.Name, on)})
 	}
 	return out, nil
 }
@@ -228,7 +230,7 @@ func (a *App) setModule(ctx context.Context, siteID int64, name string, on bool,
 		if !state[name] {
 			return a.sites.SetModule(ctx, siteID, name, false, by)
 		}
-		if lock := a.moduleLock(s.Theme, name, state); lock != nil {
+		if lock := a.moduleLock(shownThemes(s), name, state); lock != nil {
 			return &adminapi.LockedError{By: *lock}
 		}
 		if err := a.sites.SetModule(ctx, siteID, name, false, by); err != nil {
@@ -291,20 +293,22 @@ func (a *App) enableThemeRequires(ctx context.Context, siteID int64, themeID str
 	return switched, nil
 }
 
-// fixSiteModules runs at start: it switches on, for every site, the modules its theme requires, and warns about each
-// module that stays off in effect though its switch is on (a module it needs is off).
+// fixSiteModules runs at start: it switches on, for every site, the modules its theme and the themes of a running test
+// require, and warns about each module that stays off in effect though its switch is on (a module it needs is off).
 func (a *App) fixSiteModules(ctx context.Context) error {
 	all, err := a.sites.List(ctx)
 	if err != nil {
 		return err
 	}
 	for _, s := range all {
-		switched, err := a.enableThemeRequires(ctx, s.ID, s.Theme, 0)
-		if err != nil {
-			return err
-		}
-		for _, name := range switched {
-			slog.Warn("module switched on for the site's theme", "site", s.ID, "theme", s.Theme, "module", name)
+		for _, id := range shownThemes(s) {
+			switched, err := a.enableThemeRequires(ctx, s.ID, id, 0)
+			if err != nil {
+				return err
+			}
+			for _, name := range switched {
+				slog.Warn("module switched on for the site's theme", "site", s.ID, "theme", id, "module", name)
+			}
 		}
 		raw, err := a.rawModuleStates(ctx, s.ID)
 		if err != nil {

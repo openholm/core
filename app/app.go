@@ -176,7 +176,7 @@ type App struct {
 	instances *instances.Registry
 	// indexMu orders the reference index's read-then-write updates, so the last one reads the newest entry.
 	indexMu sync.Mutex
-	// switchMu orders module switches and theme switches: each reads the site's switches, then writes.
+	// switchMu orders module switches, theme switches and theme tests: each reads the site, then writes.
 	switchMu sync.Mutex
 
 	stdin          io.Reader
@@ -650,6 +650,11 @@ func (a *App) adminDeps() adminapi.Deps {
 		Schedules:    a.schedules,
 		Scheduler:    a.jobs,
 		Mailer:       a.mailer,
+
+		SaveThemeTest:   a.SaveThemeTest,
+		StartThemeTest:  a.StartThemeTest,
+		StopThemeTest:   a.StopThemeTest,
+		DeleteThemeTest: a.DeleteThemeTest,
 	}
 }
 
