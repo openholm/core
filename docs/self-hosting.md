@@ -213,11 +213,14 @@ The server sets it on the first page a browser opens, **before any consent choic
 A visitor who blocks cookies may get another theme on every page.
 
 **Bots** get the current theme, no cookie and no test script: a request with an empty `User-Agent` or one that contains,
-in any case, `bot`, `crawl`, `spider`, `slurp`, `preview`, `facebookexternalhit`, `lighthouse` or `headless`. So do
-feeds, the sitemap, `HEAD` requests and a form sent without a cookie.
+in any case, `bot`, `crawl`, `spider`, `slurp`, `preview`, `facebookexternalhit`, `lighthouse` or `headless`.
 
-While a test runs, HTML pages carry `Vary: Cookie`, as do theme files asked by their plain (not fingerprinted) names. A
-cache of your own in front of Openholm must honour it, or leave these responses uncached.
+With a valid cookie, feeds, the sitemap and `HEAD` requests get the cookie's theme. Without one they get the current
+theme, as do a sent form and a `GET` whose `Accept` has no `text/html`; none of them sets a cookie.
+
+While a test runs, every response outside `/_` carries `Vary: Cookie` (pages, feeds, the sitemap, `robots.txt`), as do
+theme files under `/_assets/` asked by their plain (not fingerprinted) names. A cache of your own in front of Openholm
+must honour it, or leave these responses uncached.
 
 ### Counting the result
 
