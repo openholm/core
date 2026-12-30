@@ -421,10 +421,10 @@ func TestBuildUploadAndPurgeTakeEveryTheme(t *testing.T) {
 	if err := a.variantUploadJob(ctx, run); err != nil {
 		t.Fatal(err)
 	}
-	uploaded := func(spec string) bool {
+	uploaded := func(preset string) bool {
 		t.Helper()
 		var n int
-		file := path.Base(cardURL(t, it, spec))
+		file := path.Base(cardURL(t, it, preset))
 		const count = `SELECT count(*) FROM core_media_variants WHERE name LIKE ?`
 		if err := a.db.QueryRow(count, "%/"+file).Scan(&n); err != nil {
 			t.Fatal(err)

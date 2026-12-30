@@ -22,7 +22,7 @@ import (
 
 const (
 	browserUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) " +
-		"Chrome/140.0.0.0 Safari/537.36"
+		"Chrome/140.0 Safari/537.36"
 	scriptT1b = `<script>window.openholmThemeTest={"name":"t1","theme":"b"}</script>`
 	scriptT1a = `<script>window.openholmThemeTest={"name":"t1","theme":"a"}</script>`
 )
@@ -227,7 +227,7 @@ func TestBotsSeeTheCurrentTheme(t *testing.T) {
 	for _, ua := range []string{
 		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
 		"",
-		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0.0.0 Safari/537.36",
+		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/140.0 Safari/537.36",
 		"facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
 		"SomeCrawler/1.0", "Yahoo! Slurp", "Baiduspider", "Chrome-Lighthouse", "BingPreview/1.0b",
 	} {
