@@ -7,6 +7,7 @@ import type { ShellValue } from "../shell/context";
 import { ShellContext } from "../shell/context";
 import { manifestOf, meOf, siteA } from "../test/fixtures";
 import { json, mockApi, noContent, problem } from "../test/mockApi";
+import { setPhone } from "../test/phone";
 import { renderApp, renderTree } from "../test/renderApp";
 import { ToastProvider } from "../ui";
 import type { MediaItem } from "./api";
@@ -665,5 +666,68 @@ describe("nav badge", () => {
     expect(within(rail).queryByText("9")).toBeNull();
     expect(screen.queryByRole("link", { name: "Media · Missing alt 9" })).toBeNull();
     expect(await screen.findByRole("button", { name: "Missing alt 9" })).toBeTruthy();
+  });
+});
+
+describe("media filters on a phone", () => {
+  function onPhone(path = "/media") {
+    libraryApi(() => ({ items: [itemOf("a")] }));
+    setPhone(true);
+    return renderLibrary(path);
+  }
+  const openSheet = async (name = "Filters") => {
+    await userEvent.click(await screen.findByRole("button", { name }));
+    return screen.getByRole("dialog", { name: "Filters" });
+  };
+
+  it("keeps only the search and the filter button in the toolbar", async () => {
+    onPhone();
+    expect(await screen.findByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search files" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Type" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "View" })).toBeNull();
+  });
+
+  it("the sheet holds filters, order and view", async () => {
+    onPhone();
+    const sheet = within(await openSheet());
+    for (const name of ["Type", "Date", "Uploaded by", "Folder", "Tag", /Unused/, /Missing alt/, "Newest first", "Show results"]) {
+      expect(sheet.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(sheet.getByRole("radiogroup", { name: "View" })).toBeTruthy();
+  });
+
+  it("counts filters, not the search or the order; a date range is one", async () => {
+    onPhone("/media?q=a&sort=name&from=2026-12-01&to=2026-12-02&unused=1");
+    expect(await screen.findByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
+  });
+
+  it("clears the filters from the sheet and keeps the view", async () => {
+    const r = onPhone("/media?view=list");
+    const sheet = within(await openSheet());
+    expect(sheet.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    await userEvent.click(sheet.getByRole("button", { name: /Unused/ }));
+    await userEvent.click(sheet.getByRole("button", { name: "Clear filters" }));
+    expect(search(r).get("unused")).toBeNull();
+    expect(search(r).get("view")).toBe("list");
+    expect(screen.getByRole("button", { name: "Filters", hidden: true })).toBeTruthy();
+  });
+
+  it("picking an order keeps the sheet", async () => {
+    const r = onPhone();
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Newest first" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Oldest first" }));
+    expect(search(r).get("sort")).toBe("oldest");
+    expect(screen.getByRole("dialog", { name: "Filters" })).toBeTruthy();
+  });
+
+  it("widening with the sheet open brings the toolbar back", async () => {
+    onPhone();
+    await openSheet();
+    setPhone(false);
+    expect(screen.queryByRole("dialog", { name: "Filters" })).toBeNull();
+    expect(screen.getByRole("radiogroup", { name: "View" })).toBeTruthy();
+    expect(document.body.style.overflow).toBe("");
   });
 });

@@ -916,6 +916,53 @@ tr.trOn:focus-within {
     width: 100%;
   }
 
+  /* The search and the Filters button in one row; the rest stands in a column on its sheet. */
+  .phoneBar {
+    display: flex;
+    flex: 1;
+    gap: var(--openholm-space-8);
+    min-width: 0;
+  }
+
+  .phoneBar .search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .phoneBar > button {
+    gap: var(--openholm-space-4);
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--openholm-space-12);
+  }
+
+  /* A filter opens in place, under its chip. */
+  .sheet [role="dialog"] {
+    position: static;
+    margin-top: var(--openholm-space-8);
+    box-shadow: none;
+  }
+
+  .sheetGroup {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    align-items: flex-start;
+    gap: var(--openholm-space-8);
+    padding-top: var(--openholm-space-12);
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
+
+  .sheetLabel {
+    font-size: var(--openholm-font-size-13);
+    font-weight: var(--openholm-type-small-strong-weight);
+  }
+
   .group,
   .skeletons {
     grid-template-columns: repeat(2, minmax(0, 1fr));

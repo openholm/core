@@ -250,7 +250,7 @@ export function Library() {
             onEmpty={focusFiles}
           />
         ) : (
-          <Filters site={site.id} filters={filters} set={set} stats={stats.data} uploaders={uploaders} canManage={canManage} />
+          <Filters site={site.id} filters={filters} set={set} clear={clear} stats={stats.data} uploaders={uploaders} canManage={canManage} />
         )}
       </div>
       <div ref={body} className={styles.body}>
