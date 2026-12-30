@@ -752,3 +752,48 @@ describe("media filters on a phone", () => {
     expect(screen.getByRole("dialog", { name: "Date" })).toBeTruthy();
   });
 });
+
+describe("selected files on a phone", () => {
+  async function selected() {
+    const items = [itemOf("aaaaaaaaaaa1", { name: "a.jpg" }), itemOf("bbbbbbbbbbb2", { name: "b.jpg" })];
+    const { api } = libraryApi(() => ({ items }), {
+      "GET /sites/1/media/folders": () => json([{ id: 4, name: "Homelab", files: 2 }]),
+      "POST /sites/1/media/bulk": () => json({ done: 1, refused: 0, results: [{ pid: "aaaaaaaaaaa1", ok: true }] }),
+    });
+    setPhone(true);
+    renderLibrary();
+    const a = await screen.findByRole("option", { name: "a.jpg" });
+    act(() => a.focus());
+    await userEvent.keyboard(" ");
+    return { api, bar: within(screen.getByRole("toolbar", { name: "Selected files" })) };
+  }
+
+  it("starts with the close button, then count, Select all and the four actions", async () => {
+    const { bar } = await selected();
+    expect(bar.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Clear selection", "Select all 248", "Add tag", "Move to folder", "Download", "Delete…",
+    ]);
+    expect(bar.getByText("1 selected")).toBeTruthy();
+  });
+
+  it("opens the tags in a sheet and closes it on a new tag", async () => {
+    const { api, bar } = await selected();
+    await userEvent.click(bar.getByRole("button", { name: "Add tag" }));
+    const sheet = screen.getByRole("dialog", { name: "Add tag" });
+    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    await userEvent.type(within(sheet).getByRole("textbox", { name: "New tag" }), "homelab{Enter}");
+    await waitFor(() => expect(api.bodies["POST /sites/1/media/bulk"]).toEqual([{ action: "tag", pids: ["aaaaaaaaaaa1"], value: "homelab" }]));
+    expect(screen.queryByRole("dialog", { name: "Add tag" })).toBeNull();
+  });
+
+  it("opens the folders in a sheet; Escape closes it and keeps the selection", async () => {
+    const { bar } = await selected();
+    await userEvent.click(bar.getByRole("button", { name: "Move to folder" }));
+    const sheet = screen.getByRole("dialog", { name: "Move to folder" });
+    expect(sheet.getAttribute("aria-modal")).toBe("true");
+    expect(await within(sheet).findByRole("button", { name: /Homelab/ })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Move to folder" })).toBeNull();
+    expect(screen.getByText("1 selected")).toBeTruthy();
+  });
+});

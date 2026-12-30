@@ -1004,5 +1004,53 @@ tr.trOn:focus-within {
 
   .bulk {
     flex-wrap: wrap;
+    min-height: var(--openholm-size-control-md);
+    padding: 0;
+  }
+
+  .bulk .grow {
+    display: none;
+  }
+
+  /* Select all stands at the right end of the top row. */
+  .bulkN {
+    margin-right: auto;
+  }
+
+  .bulkNote {
+    flex-basis: 100%;
+    padding: 0 var(--openholm-space-12) var(--openholm-space-8);
+    white-space: normal;
+  }
+
+  /* The four actions take the section bar's place, under the thumb. */
+  .bulkActions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: calc(var(--openholm-z-menu) + 1);
+    display: flex;
+    box-sizing: border-box;
+    height: var(--openholm-bottom-bar, 62px);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--openholm-color-ink);
+  }
+
+  .bulkActions .barButton {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--openholm-space-4);
+    min-width: 0;
+    height: auto;
+    padding: 0 var(--openholm-space-4);
+    font-size: var(--openholm-font-size-11);
+    line-height: 14px;
+    text-align: center;
+  }
+
+  .sheetTitle {
+    padding: 0 10px var(--openholm-space-8);
   }
 }

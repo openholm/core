@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Download, FolderInput, Tag, Trash2, TriangleAlert, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useState } from "react";
 import { t } from "../i18n/t";
 import { IconButton, useToast } from "../ui";
+import { Sheet } from "../ui/Sheet";
+import { usePhone } from "../ui/usePhone";
 import type { MediaItem } from "./api";
 import { undoFailureText } from "./failure";
 import { GroupMenu } from "./GroupMenu";
@@ -34,10 +36,45 @@ interface Report {
   refused: BulkResult[];
 }
 
-// The selection bar: Select all · Add tag · Move to folder · Download · Delete…, for media.manage.
+// Add tag and Move to folder: a panel under the button; on a phone, where the button stands at the bottom, a sheet.
+function Panel({ label, icon, children }: { label: string; icon: ReactNode; children: (close: () => void) => ReactNode }) {
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
+  const trigger = (
+    <>
+      {icon}
+      {label}
+    </>
+  );
+  if (!phone) {
+    return (
+      <Popover label={label} triggerClass={styles.barButton ?? ""} trigger={trigger}>
+        {children}
+      </Popover>
+    );
+  }
+  const close = () => setOpen(false);
+  return (
+    <>
+      <button type="button" className={styles.barButton} aria-expanded={open} onClick={() => setOpen(true)}>
+        {trigger}
+      </button>
+      {open && (
+        <Sheet label={label} onClose={close}>
+          <b className={styles.sheetTitle}>{label}</b>
+          {children(close)}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// The selection bar: Select all · Add tag · Move to folder · Download · Delete…, for media.manage. A phone keeps the
+// count on top and puts the actions at the bottom, over the section bar.
 export function BulkBar({ site, selection, items, total, onSelectAll, selectingAll, onEmpty }: BulkBarProps) {
   const client = useQueryClient();
   const toast = useToast();
+  const phone = usePhone();
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
   const n = selection.pids.length;
@@ -134,89 +171,85 @@ export function BulkBar({ site, selection, items, total, onSelectAll, selectingA
       ? t("media.lib.bulk.inUse", { n: inUse, total: report.asked })
       : t("media.lib.bulk.notDone", { n: report.refused.length, total: report.asked });
 
+  const actions = (
+    <>
+      <Panel label={t("media.lib.bulk.addTag")} icon={<Tag size={14} aria-hidden="true" />}>
+        {(close) => (
+          <GroupMenu
+            site={site}
+            kind="tags"
+            onPick={(_, g) => {
+              close();
+              if (g) void tag(g.name);
+            }}
+            onCreate={(name) => {
+              close();
+              void tag(name);
+            }}
+          />
+        )}
+      </Panel>
+      <Panel label={t("media.lib.bulk.move")} icon={<FolderInput size={14} aria-hidden="true" />}>
+        {(close) => (
+          <GroupMenu
+            site={site}
+            kind="folders"
+            extra={[{ value: "none", label: t("media.lib.noFolder") }]}
+            onPick={(value, g) => {
+              close();
+              void move(value === "none" ? "" : value, g?.name ?? "");
+            }}
+            onCreate={(name) => {
+              close();
+              void moveToNew(name);
+            }}
+          />
+        )}
+      </Panel>
+      <button type="button" className={bar} onClick={download}>
+        <Download size={14} aria-hidden="true" />
+        {t("media.lib.bulk.download")}
+      </button>
+      <button type="button" className={bar} onClick={() => void remove()}>
+        <Trash2 size={14} aria-hidden="true" />
+        {t("media.lib.bulk.delete")}
+      </button>
+    </>
+  );
+
+  const clear = (
+    <IconButton
+      className={bar}
+      label={t("media.lib.bulk.clear")}
+      icon={<X size={14} />}
+      onClick={() => {
+        selection.clear();
+        onEmpty();
+      }}
+    />
+  );
+
   return (
     <div className={styles.bulkWrap}>
       <div role="toolbar" aria-label={t("media.lib.bulk.label")} aria-busy={busy || undefined} className={styles.bulk} onKeyDown={onKeyDown}>
-        <span className={`${styles.check} ${styles.checkOn} ${styles.checkBar}`} aria-hidden="true">
-          <Check size={12} />
-        </span>
+        {phone ? (
+          clear
+        ) : (
+          <span className={`${styles.check} ${styles.checkOn} ${styles.checkBar}`} aria-hidden="true">
+            <Check size={12} />
+          </span>
+        )}
         <b className={styles.bulkN}>{t("media.lib.bulk.selected", { n })}</b>
         {(total === undefined || n < total) && (
           <button type="button" className={bar} disabled={selectingAll} aria-busy={selectingAll || undefined} onClick={onSelectAll}>
             {total === undefined ? t("media.lib.bulk.selectAllAny") : t("media.lib.bulk.selectAll", { n: total })}
           </button>
         )}
-        <span className={styles.sepv} aria-hidden="true" />
-        <Popover
-          label={t("media.lib.bulk.addTag")}
-          triggerClass={bar}
-          trigger={
-            <>
-              <Tag size={14} aria-hidden="true" />
-              {t("media.lib.bulk.addTag")}
-            </>
-          }
-        >
-          {(close) => (
-            <GroupMenu
-              site={site}
-              kind="tags"
-              onPick={(_, g) => {
-                close();
-                if (g) void tag(g.name);
-              }}
-              onCreate={(name) => {
-                close();
-                void tag(name);
-              }}
-            />
-          )}
-        </Popover>
-        <Popover
-          label={t("media.lib.bulk.move")}
-          triggerClass={bar}
-          trigger={
-            <>
-              <FolderInput size={14} aria-hidden="true" />
-              {t("media.lib.bulk.move")}
-            </>
-          }
-        >
-          {(close) => (
-            <GroupMenu
-              site={site}
-              kind="folders"
-              extra={[{ value: "none", label: t("media.lib.noFolder") }]}
-              onPick={(value, g) => {
-                close();
-                void move(value === "none" ? "" : value, g?.name ?? "");
-              }}
-              onCreate={(name) => {
-                close();
-                void moveToNew(name);
-              }}
-            />
-          )}
-        </Popover>
-        <button type="button" className={bar} onClick={download}>
-          <Download size={14} aria-hidden="true" />
-          {t("media.lib.bulk.download")}
-        </button>
-        <button type="button" className={bar} onClick={() => void remove()}>
-          <Trash2 size={14} aria-hidden="true" />
-          {t("media.lib.bulk.delete")}
-        </button>
+        {!phone && <span className={styles.sepv} aria-hidden="true" />}
+        {phone ? <div className={styles.bulkActions}>{actions}</div> : actions}
         <span className={styles.grow} />
         {note && <span className={styles.bulkNote}>{note}</span>}
-        <IconButton
-          className={bar}
-          label={t("media.lib.bulk.clear")}
-          icon={<X size={14} />}
-          onClick={() => {
-            selection.clear();
-            onEmpty();
-          }}
-        />
+        {!phone && clear}
       </div>
       {report && (
         <ul className={styles.refused} aria-label={t(report.action === "delete" ? "media.lib.bulk.notDeleted" : "media.lib.bulk.notChanged")}>
