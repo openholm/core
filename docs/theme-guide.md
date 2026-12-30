@@ -174,6 +174,19 @@ The place of a block on the page may do three things only:
 - alternate the side of consecutive bands of one kind (the picture left, then right);
 - join running text to the page's opening right before it.
 
+### A text for one theme
+
+An editor can give a block's text another value for one theme (the block stores `themes` beside `data`). A template
+sees one plain value: the text of the theme being rendered, else the common one. Nothing in a template changes, and
+`Prepare` gets the same merged data. A text may therefore be present for your theme while the common field is empty, so
+test the field itself (`{{ with .eyebrow }}`).
+
+- A module block takes such a text in its top-level string fields marked `"x-openholm-text": true` or
+  `"x-openholm-theme-text": true` ([modules.md](modules.md#texts-for-one-theme)). Rich text, lists, links, numbers and
+  pictures are the same in every theme, and a theme's own blocks take none.
+- Cards of other pages, `llms.txt` and search use the common text; what a page works out from its rendered blocks (a
+  generated description, a reading time) follows the text it shows.
+
 ### 4.1 `supports`: the module blocks and fields the theme renders
 
 Every module block type renders on every theme: without an override it falls back to the module's default markup,

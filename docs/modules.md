@@ -356,6 +356,27 @@ has a certain value:
   is absent too: the template gets no `default`, so write the default case as the `else`.
 - Hidden text marked `x-openholm-text` still counts in the generated summaries, the word count and the reading time.
 
+## Texts for one theme
+
+A block of a module may hold a text of its own for single themes, beside its data:
+
+```json
+{"id": "k3v9x2ab", "type": "showcase",
+ "data": {"eyebrow": "Products I build", "title": "Software that ships"},
+ "themes": {"<theme id>": {"eyebrow": "$ whoami"}}}
+```
+
+- A field takes such a text when it is a top-level property of the block's data schema with `"type": "string"` and
+  `"x-openholm-text": true` or `"x-openholm-theme-text": true`. Use the second for a short line that must not count in
+  summaries, generated descriptions and reading times (an eyebrow).
+- The blocks module puts the texts of the rendered theme over the common ones before media, field marks and `Prepare`.
+  Code that reads stored blocks sees the common text.
+- A theme's own block type and a reference to a global block take none; the blocks inside a global block do.
+- A write that leaves `themes` out keeps the stored ones (same block id and type); `{}` or `null` removes them. An
+  empty text stands for the common one and is not stored.
+- A text is checked like the common value. An error stops a publish when the theme is the site's current one or in its
+  theme test, and the block and field show there; else it is a warning.
+
 ## Permission check in an API handler
 
 `adminapi.Can(ctx, perm)` tells whether the signed-in user of the request holds `perm` on the site of the request, for

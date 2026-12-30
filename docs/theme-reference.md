@@ -529,7 +529,7 @@ search engines), `canonical`, `socialTitle`, `socialDescription`, `image` (Socia
 | `.ID` | string | Stable block id, unique on the page. A block a global block places (module `globals`) has `<reference id>-<its own id>`: build DOM ids from it as from any other, and wrap it in `data-openholm-block` with it; the preview maps it to the reference. |
 | `.Type` | string | Block type, for example `paragraph`. |
 | `.Anchor` | string | Optional anchor, `^[a-z0-9]+(-[a-z0-9]+)*$`; empty when unset. |
-| `.Data` | `map[string]any` | The block's data; its shape depends on the type (below). |
+| `.Data` | `map[string]any` | The block's data; its shape depends on the type (below). A text the editor gave for the rendered theme is already in place of the common one ([theme guide](theme-guide.md#a-text-for-one-theme)). |
 | `.Preview` | bool | True when rendered for the admin preview; `renderBlock` then wraps the output itself. |
 
 Data of the built-in block types:
