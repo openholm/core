@@ -97,6 +97,10 @@ function signedIn({ test: initial = null, missing = [], impact = {}, routes = {}
   return {
     ...api,
     api,
+    // Someone else stops the test.
+    halt: () => {
+      now = null;
+    },
     run: () => {
       now = draftOf({ running: true, startedAt: new Date(2027, 0, 4, 10, 20).toISOString() });
     },
@@ -229,6 +233,7 @@ describe("theme test", () => {
     fireEvent.keyDown(within(stays).getByLabelText("Vantage"), { key: "Enter" });
     expect(api.count("POST /sites/1/theme/test/stop")).toBe(0);
     fireEvent.click(within(stays).getByLabelText("Vantage"));
+    await waitFor(() => expect(button(dialog, "Stop test").disabled).toBe(false));
     fireEvent.click(button(dialog, "Stop test"));
     await within(sec).findByRole("button", { name: "Set up a test" });
     expect(api.bodies["POST /sites/1/theme/test/stop"]).toEqual([{ theme: "b" }]);
@@ -281,5 +286,137 @@ describe("theme test", () => {
     const sec = await section();
     expect(within(sec).getByText("gone is not in this build: all visitors see the current theme.")).toBeTruthy();
     expect(button(sec, "Start test…").disabled).toBe(true);
+  });
+
+  const settingsTab = (name: string) =>
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Theme settings" })).getByRole("radio", { name }));
+  const accentValue = (label: RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
+  const discarded = "Your unsaved changes to the theme settings are discarded.";
+
+  test("a theme that left the test is not the open settings tab when it comes back", async () => {
+    signedIn({ test: draftOf() });
+    renderApp("/settings/theme");
+    await screen.findByRole("radiogroup", { name: "Theme settings" });
+    settingsTab("Vantage");
+    const sec = await section();
+    fireEvent.click(button(sec, "Remove"));
+    await within(sec).findByRole("button", { name: "Set up a test" });
+    type(screen.getByLabelText(/Accent colour/), "#111111");
+    fireEvent.click(button(sec, "Set up a test"));
+    type(within(sec).getByLabelText("Test name"), "again");
+    fireEvent.click(button(sec, "Save"));
+    await screen.findByRole("radiogroup", { name: "Theme settings" });
+    expect(accentValue(/Accent colour/)).toBe("#111111");
+  });
+
+  test("a draft edit does not come back after the test ran elsewhere", async () => {
+    const server = signedIn({
+      test: draftOf(),
+      routes: {
+        "PUT /sites/1/theme/test": () => (server.run(), problem(409, "test_running")),
+        "POST /sites/1/theme/test/stop": () => (server.halt(), problem(409, "no_test")),
+      },
+    });
+    renderApp("/settings/theme");
+    const sec = await section();
+    type(within(sec).getByLabelText("Test name"), "stale-edit");
+    fireEvent.click(button(sec, "Save"));
+    await within(sec).findByText("Running");
+    fireEvent.click(button(sec, "Stop test…"));
+    fireEvent.click(button(await screen.findByRole("dialog"), "Stop test"));
+    await within(sec).findByRole("button", { name: "Set up a test" });
+    expect(within(sec).queryByLabelText("Test name")).toBeNull();
+  });
+
+  test("a share takes digits only, and is sent as typed", async () => {
+    const { api } = signedIn();
+    renderApp("/settings/theme");
+    const sec = await section();
+    fireEvent.click(button(sec, "Set up a test"));
+    const share = within(sec).getByLabelText("Share, %") as HTMLInputElement;
+    type(share, "30.5");
+    type(share, "abc");
+    expect(share.value).toBe("50");
+    type(share, "200");
+    fireEvent.click(button(sec, "Save"));
+    await waitFor(() => expect(api.count("PUT /sites/1/theme/test")).toBe(1));
+    expect(api.bodies["PUT /sites/1/theme/test"]).toEqual([{ name: "", arms: [{ theme: "b", share: 200 }] }]);
+  });
+
+  test("a start refused for a module names only the themes that need it", async () => {
+    const two = [
+      { theme: "b", name: "Vantage", share: 30 },
+      { theme: "c", name: "Other", share: 30 },
+    ];
+    signedIn({
+      test: draftOf({ arms: two }),
+      missing: ["forms"],
+      routes: { "POST /sites/1/theme/test/start": () => problem(422, "modules_off", { modules: ["forms"] }) },
+    });
+    renderApp("/settings/theme");
+    const sec = await section();
+    fireEvent.click(button(sec, "Start test…"));
+    fireEvent.click(button(await screen.findByRole("dialog"), "Start test"));
+    const needs = "Vantage needs forms, which is off on this site.";
+    await waitFor(() => expect(within(sec).getAllByText(needs)).toHaveLength(2));
+  });
+
+  test("stop waits for the picked theme's pages, but not for a check that failed", async () => {
+    let answer: (r: Response) => void = () => {};
+    signedIn({
+      test: draftOf({ running: true, startedAt: new Date(2027, 0, 4, 10, 20).toISOString() }),
+      routes: { "GET /sites/1/theme/impact": () => new Promise<Response>((done) => (answer = done)) },
+    });
+    renderApp("/settings/theme");
+    const sec = await section();
+    fireEvent.click(button(sec, "Stop test…"));
+    const dialog = await screen.findByRole("dialog", { name: "Stop the test?" });
+    expect(button(dialog, "Stop test").disabled).toBe(false);
+    fireEvent.click(within(dialog).getByLabelText("Vantage"));
+    expect(button(dialog, "Stop test").disabled).toBe(true);
+    await waitFor(() => expect(answer.length).toBe(1));
+    answer(problem(404, "not_found"));
+    await within(dialog).findByRole("alert");
+    expect(button(dialog, "Stop test").disabled).toBe(false);
+  });
+
+  test("saving or removing a draft asks before it takes unsaved settings away", async () => {
+    const { api } = signedIn({ test: draftOf() });
+    renderApp("/settings/theme");
+    await screen.findByRole("radiogroup", { name: "Theme settings" });
+    settingsTab("Vantage");
+    type(screen.getByLabelText(/Vantage colour/), "#222222");
+    const sec = await section();
+    const answer = async (name: string) => {
+      const dialog = await screen.findByRole("dialog", { name: "Leave without saving?" });
+      fireEvent.click(button(dialog, name));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    };
+
+    fireEvent.click(button(sec, "Remove"));
+    await answer("Stay");
+    type(within(sec).getByLabelText(/^Theme/), "c");
+    fireEvent.click(button(sec, "Save"));
+    await answer("Stay");
+    expect(api.count("DELETE /sites/1/theme/test")).toBe(0);
+    expect(api.count("PUT /sites/1/theme/test")).toBe(0);
+    expect(accentValue(/Vantage colour/)).toBe("#222222");
+
+    fireEvent.click(button(sec, "Save"));
+    await answer("Leave");
+    await waitFor(() => expect(api.count("PUT /sites/1/theme/test")).toBe(1));
+  });
+
+  test("the stop dialog says which pick discards unsaved settings", async () => {
+    signedIn({ test: draftOf({ running: true, startedAt: new Date(2027, 0, 4, 10, 20).toISOString() }) });
+    renderApp("/settings/theme");
+    await screen.findByRole("radiogroup", { name: "Theme settings" });
+    settingsTab("Vantage");
+    type(screen.getByLabelText(/Vantage colour/), "#222222");
+    fireEvent.click(button(await section(), "Stop test…"));
+    const dialog = await screen.findByRole("dialog", { name: "Stop the test?" });
+    expect(within(dialog).getByText(discarded)).toBeTruthy();
+    fireEvent.click(within(dialog).getByLabelText("Vantage"));
+    expect(within(dialog).queryByText(discarded)).toBeNull();
   });
 });

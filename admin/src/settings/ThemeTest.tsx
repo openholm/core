@@ -8,7 +8,7 @@ import type { components } from "../api/schema";
 import { formatDateTime } from "../content/format";
 import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
-import { Button, IconButton, InlineAlert, Select, TextField, useConfirm, useToast } from "../ui";
+import { Button, IconButton, InlineAlert, Modal, Select, TextField, useConfirm, useToast } from "../ui";
 import styles from "./area.module.css";
 import { ImpactPages } from "./ImpactPages";
 
@@ -110,10 +110,15 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"save" | "start" | "stop" | "remove">();
   const [failed, setFailed] = useState<string>();
-  const stays = useRef("");
+  const [stopping, setStopping] = useState(false);
 
   const test = state.test ?? null;
   const running = test?.running === true;
+  // A running test has no draft: an edit made before it must not come back when it stops.
+  if (running && edit !== null) {
+    setEdit(null);
+    setErrors({});
+  }
   const cur = state.current;
   const others = state.themes.filter((th) => th.id !== cur.id);
   const saved = test ? draftFrom(test) : null;
@@ -167,7 +172,10 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
     }
     const off = err instanceof ApiError && err.status === 422 ? problem?.modules : undefined;
     if (off && off.length > 0) {
-      setFailed(t("theme.needs", { theme: armIds.map(nameOf).join(", "), module: off.join(", ") }));
+      const needing = armIds.filter((id) => themeOf(id)?.missingModules?.some((m) => off.includes(m)));
+      // None known to need them (the list here is older than the server's): name them all.
+      const names = (needing.length > 0 ? needing : armIds).map(nameOf).join(", ");
+      setFailed(t("theme.needs", { theme: names, module: off.join(", ") }));
     } else if (err instanceof ApiError && err.code === "test_running") {
       setFailed(t("themeTest.running409"));
     } else {
@@ -203,7 +211,8 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
   async function save(d: Draft) {
     if (!(await mayDrop([cur.id, ...d.arms.map((a) => a.theme)]))) return;
     await run("save", async () => {
-      const arms = d.arms.map((a) => ({ theme: a.theme, share: Math.trunc(Number(a.share)) || 0 }));
+      // The field takes digits only; an empty one is 0, which the server refuses at the field.
+      const arms = d.arms.map((a) => ({ theme: a.theme, share: Number(a.share) }));
       const params = { path: { site: site.id } };
       done(unwrap(await api.PUT("/sites/{site}/theme/test", { params, body: { name: d.name, arms } })));
     });
@@ -264,31 +273,8 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
     });
   }
 
-  async function stop(running: Test) {
-    stays.current = cur.id;
-    const choices = [
-      { id: cur.id, name: cur.name },
-      ...running.arms.filter((a) => themeOf(a.theme)).map((a) => ({ id: a.theme, name: a.name })),
-    ];
-    const ok = await confirm({
-      title: t("themeTest.stopTitle"),
-      message: (
-        <StopChoice
-          site={site.id}
-          current={cur.id}
-          choices={choices}
-          slots={manifest.menuSlots}
-          unsaved={unsaved}
-          onPick={(id) => {
-            stays.current = id;
-          }}
-        />
-      ),
-      confirmLabel: t("themeTest.stopConfirm"),
-      safeFocus: true, // visible outside: Enter never confirms
-    });
-    if (!ok) return;
-    const theme = stays.current;
+  async function stop(theme: string) {
+    setStopping(false);
     await run("stop", async () => {
       const params = { path: { site: site.id } };
       done(unwrap(await api.POST("/sites/{site}/theme/test/stop", { params, body: { theme } })));
@@ -337,7 +323,7 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
         <ShareBar shares={all} />
         {missingLines}
         <div>
-          <Button loading={busy === "stop"} disabled={busy !== undefined} onClick={() => void stop(test)}>
+          <Button loading={busy === "stop"} disabled={busy !== undefined} onClick={() => setStopping(true)}>
             {t("themeTest.stop")}
           </Button>
         </div>
@@ -408,7 +394,9 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
                   inputMode="numeric"
                   value={a.share}
                   readOnly={busy !== undefined}
-                  onChange={(e) => setArm(i, { share: e.target.value }, `/arms/${i}/share`)}
+                  onChange={(e) => {
+                    if (/^\d{0,3}$/.test(e.target.value)) setArm(i, { share: e.target.value }, `/arms/${i}/share`);
+                  }}
                 />
               </div>
               <IconButton
@@ -502,6 +490,20 @@ export function ThemeTest({ state, onState, unsaved, onDirty }: ThemeTestProps) 
         {body}
       </div>
       {dialog}
+      {stopping && running && test && (
+        <StopDialog
+          site={site.id}
+          current={cur.id}
+          choices={[
+            { id: cur.id, name: cur.name },
+            ...test.arms.filter((a) => themeOf(a.theme)).map((a) => ({ id: a.theme, name: a.name })),
+          ]}
+          slots={manifest.menuSlots}
+          unsaved={unsaved}
+          onClose={() => setStopping(false)}
+          onStop={(theme) => void stop(theme)}
+        />
+      )}
     </section>
   );
 }
@@ -517,42 +519,57 @@ function ShareBar({ shares }: { shares: number[] }) {
   );
 }
 
-interface StopChoiceProps {
+interface StopDialogProps {
   site: number;
   current: string;
   choices: { id: string; name: string }[];
   slots: MenuSlot[] | undefined;
   unsaved?: string;
-  onPick: (id: string) => void;
+  onClose: () => void;
+  onStop: (theme: string) => void;
 }
 
-// The stop dialog's body: which theme stays, and what goes out with it when it is not the current one.
-function StopChoice({ site, current, choices, slots, unsaved, onPick }: StopChoiceProps) {
+// Which theme stays, and what goes out with it when it is not the current one. Focus starts on Cancel and nothing is
+// a form: Enter never confirms. The button waits for the pages; a check that failed does not block stopping.
+function StopDialog({ site, current, choices, slots, unsaved, onClose, onStop }: StopDialogProps) {
   const [picked, setPicked] = useState(current);
+  const cancel = useRef<HTMLButtonElement>(null);
   const impact = useQuery({ ...impactQuery(site, picked), enabled: picked !== current, staleTime: 0 });
   const name = choices.find((c) => c.id === picked)?.name ?? picked;
   return (
-    <div className={styles.dialogBody}>
-      <fieldset className={styles.choices}>
-        <legend className={styles.goesOutLabel}>{t("themeTest.stopWhich")}</legend>
-        {choices.map((c) => (
-          <label key={c.id} className={styles.choice}>
-            <input
-              type="radio"
-              name="theme-stays"
-              checked={picked === c.id}
-              onChange={() => {
-                setPicked(c.id);
-                onPick(c.id);
-              }}
-            />
-            {c.name}
-          </label>
-        ))}
-      </fieldset>
-      {unsaved !== undefined && unsaved !== picked && <p className={styles.dialogText}>{t("theme.confirmDiscard")}</p>}
-      {picked !== current && impact.isError && <InlineAlert tone="error">{t("theme.impactFailed")}</InlineAlert>}
-      {picked !== current && impact.data && <GoesOut goes={switchLines(site, { name }, impact.data, slots)} />}
-    </div>
+    <Modal
+      open
+      title={t("themeTest.stopTitle")}
+      phone="dialog"
+      onClose={onClose}
+      initialFocus={cancel}
+      footer={
+        <>
+          <Button ref={cancel} onClick={onClose}>
+            {t("ui.cancel")}
+          </Button>
+          <Button variant="primary" disabled={picked !== current && impact.isFetching} onClick={() => onStop(picked)}>
+            {t("themeTest.stopConfirm")}
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.dialogBody}>
+        <fieldset className={styles.choices}>
+          <legend className={styles.goesOutLabel}>{t("themeTest.stopWhich")}</legend>
+          {choices.map((c) => (
+            <label key={c.id} className={styles.choice}>
+              <input type="radio" name="theme-stays" checked={picked === c.id} onChange={() => setPicked(c.id)} />
+              {c.name}
+            </label>
+          ))}
+        </fieldset>
+        {unsaved !== undefined && unsaved !== picked && (
+          <p className={styles.dialogText}>{t("theme.confirmDiscard")}</p>
+        )}
+        {picked !== current && impact.isError && <InlineAlert tone="error">{t("theme.impactFailed")}</InlineAlert>}
+        {picked !== current && impact.data && <GoesOut goes={switchLines(site, { name }, impact.data, slots)} />}
+      </div>
+    </Modal>
   );
 }

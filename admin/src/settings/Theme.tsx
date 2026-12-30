@@ -124,6 +124,8 @@ function ThemeSections({ state }: { state: State }) {
   // While a test is set up, the settings of every theme in it: one form at a time.
   const inTest = state.test ? [cur.id, ...state.test.arms.map((a) => a.theme)] : [];
   const tested = inTest.filter((id) => state.themes.some((th) => th.id === id));
+  // A theme that left the test is forgotten: coming back, it must not take the open form (and its edits) away.
+  if (tab !== undefined && !tested.includes(tab)) setTab(undefined);
   const shown = tab !== undefined && tested.includes(tab) ? tab : cur.id;
   const shownName = state.themes.find((th) => th.id === shown)?.name ?? shown;
   const group = shown === cur.id ? state.settings : state.testSettings?.find((g) => g.id === settingsGroup(shown));
