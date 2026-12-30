@@ -333,6 +333,105 @@
   line-height: 17px;
 }
 
+/* Theme test: a row per theme with its share, the split as a bar, what goes out per theme. */
+.testRow {
+  padding-top: var(--openholm-space-8);
+  padding-bottom: var(--openholm-space-8);
+  padding-right: var(--openholm-space-16);
+}
+
+/* A field's error under it must not move its neighbours. */
+.testRow:has(input) {
+  align-items: flex-start;
+}
+
+.testName {
+  max-width: 420px;
+}
+
+.testTheme {
+  flex: 1;
+  min-width: 0;
+}
+
+.testThemeName {
+  flex: 1;
+  font-weight: 600;
+}
+
+.testShare {
+  width: 96px;
+}
+
+/* Level with the inputs, below their labels. */
+.testRemove {
+  margin-top: calc(var(--openholm-type-small-strong-lh) + var(--openholm-space-4));
+  align-self: flex-start;
+}
+
+.shareBar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--openholm-radius-xs);
+  background: var(--openholm-color-sunken);
+}
+
+.shareBar span {
+  flex-basis: 0;
+  background: var(--openholm-color-accent);
+}
+
+.shareBar span:first-child {
+  background: var(--openholm-color-ink);
+}
+
+.shareBar span:nth-child(3) {
+  background: var(--openholm-color-warning);
+}
+
+.shareBar span:nth-child(4) {
+  background: var(--openholm-color-line-ctl);
+}
+
+.testImpact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-4);
+}
+
+.testImpact:empty {
+  display: none;
+}
+
+.testActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+}
+
+.themeTabs {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--openholm-space-8);
+  min-height: var(--openholm-size-control-md);
+  font-size: var(--openholm-type-body-size);
+}
+
 /* The confirm's "Goes out": a label, then one line per change. */
 .goesOut {
   display: flex;
@@ -620,6 +719,19 @@
     content: "";
     position: absolute;
     inset: -13px -12px;
+  }
+
+  /* A row stacks: the theme, then its share and the remove button. */
+  .testRow {
+    flex-wrap: wrap;
+  }
+
+  .testTheme {
+    flex-basis: 100%;
+  }
+
+  .testShare {
+    flex: 1;
   }
 
   .textsSearch {

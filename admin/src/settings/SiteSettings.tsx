@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { api } from "../api/client";
@@ -82,15 +83,17 @@ export interface GroupFormProps {
   locales: string[];
   hiddenLocales: string[];
   // Inside another screen (the Theme section): no page head; the section takes this title and note.
-  embedded?: { title: string; sub?: string };
+  embedded?: { title: string; sub?: string; top?: ReactNode };
   // After a save, instead of updating the settings list (theme groups are not in it).
   onSaved?: (group: Group) => void;
   // Told whether the form has unsaved edits, and false when it goes away.
   onDirty?: (dirty: boolean) => void;
+  // The screen around guards leaving itself (a router takes one blocker).
+  unguarded?: boolean;
 }
 
 // One settings group as a form with the save bar: Save makes it live at once.
-export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, onDirty }: GroupFormProps) {
+export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, onDirty, unguarded }: GroupFormProps) {
   const { site } = useShell();
   const client = useQueryClient();
   const toast = useToast();
@@ -102,7 +105,6 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
   const online = useOnline();
   const changes = countChanges(saved, draft);
   const dirty = changes > 0;
-  const { dialog } = useLeaveGuard(dirty);
   const onDirtyRef = useRef(onDirty);
   onDirtyRef.current = onDirty;
   useEffect(() => onDirtyRef.current?.(dirty), [dirty]);
@@ -185,6 +187,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
           {embedded?.sub && <span className={styles.secSub}>{embedded.sub}</span>}
         </div>
         <div className={styles.secBody}>
+          {embedded?.top}
           <SchemaForm
             schema={schema}
             value={draft}
@@ -200,7 +203,7 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
       {(dirty || state.kind !== "idle") && (
         <SaveBar what="settings" changes={changes} host={installation ? undefined : site.host} state={state} online={online} onDiscard={discard} onSave={requestSave} />
       )}
-      {dialog}
+      {!unguarded && <LeaveGuard dirty={dirty} />}
     </>
   );
   if (embedded) return body;
@@ -210,6 +213,11 @@ export function GroupForm({ group, locales, hiddenLocales, embedded, onSaved, on
       {body}
     </div>
   );
+}
+
+// The unsaved-changes question, for a form or for a screen with several of them.
+export function LeaveGuard({ dirty }: { dirty: boolean }) {
+  return useLeaveGuard(dirty).dialog;
 }
 
 // The label of the field an error pointer names ("/tagline/uk" → "Tagline · per language").
