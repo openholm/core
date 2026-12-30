@@ -730,4 +730,25 @@ describe("media filters on a phone", () => {
     expect(screen.getByRole("radiogroup", { name: "View" })).toBeTruthy();
     expect(document.body.style.overflow).toBe("");
   });
+
+  it("widening with the order menu open leaves the page scrollable", async () => {
+    onPhone();
+    const sheet = await openSheet();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Newest first" }));
+    setPhone(false);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  // The panel stands in the flow: closing it on press would move the column away from under the finger.
+  it("an open filter panel closes on the tap, not on the press", async () => {
+    onPhone();
+    const sheet = within(await openSheet());
+    await userEvent.click(sheet.getByRole("button", { name: "Type" }));
+    fireEvent.mouseDown(sheet.getByRole("button", { name: "Date" }));
+    expect(screen.getByRole("dialog", { name: "Type" })).toBeTruthy();
+    await userEvent.click(sheet.getByRole("button", { name: "Date" }));
+    expect(screen.queryByRole("dialog", { name: "Type" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Date" })).toBeTruthy();
+  });
 });

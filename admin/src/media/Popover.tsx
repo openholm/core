@@ -28,11 +28,13 @@ export function Popover({ label, trigger, triggerClass, triggerLabel, children, 
   useEffect(() => {
     if (!open) return;
     panel.current?.querySelector<HTMLElement>("input, button")?.focus();
-    const onDown = (e: MouseEvent) => {
+    // On click, not on press: in a phone's sheet the panel stands in the flow, and closing it on press would move the
+    // controls below it away from under the finger. Capture: the target is still in the page, whatever its handler does.
+    const onOutside = (e: MouseEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("click", onOutside, true);
+    return () => document.removeEventListener("click", onOutside, true);
   }, [open]);
 
   const close = () => {

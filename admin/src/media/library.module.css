@@ -948,6 +948,29 @@ tr.trOn:focus-within {
     box-shadow: none;
   }
 
+  /* A long folder, tag or person name is cut instead of pushing the sheet sideways. */
+  .sheet > * {
+    max-width: 100%;
+  }
+
+  .sheet .popWrap > button {
+    max-width: 100%;
+  }
+
+  .sheet .popWrap .n,
+  .sheet .groupName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The row keeps its Rename and Remove in view. */
+  .sheet .groupRow > .groupPick {
+    flex: 1;
+    min-width: 0;
+  }
+
   .sheetGroup {
     display: flex;
     flex-direction: column;

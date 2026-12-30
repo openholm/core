@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { lockScroll } from "./scrollLock";
 import styles from "./Sheet.module.css";
 import { useCloseWatcher } from "./useCloseWatcher";
 
@@ -30,13 +31,7 @@ export function Sheet({ label, onClose, children, role = "dialog", host }: Sheet
     };
   }, [role]);
 
-  useEffect(() => {
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-  }, []);
+  useEffect(() => lockScroll(), []);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape") {

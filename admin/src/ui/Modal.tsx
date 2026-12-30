@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { t } from "../i18n/t";
 import { IconButton } from "./Button";
+import { lockScroll } from "./scrollLock";
 import styles from "./Modal.module.css";
 import { useCloseWatcher } from "./useCloseWatcher";
 import { usePhone } from "./usePhone";
@@ -73,12 +74,11 @@ function ModalContent({ title, onClose, children, footer, initialFocus, dismissi
     const preferred = keep.current.initialFocus?.current;
     const first = Array.from(node?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).find((el) => el !== closeButton.current);
     (preferred ?? first ?? closeButton.current ?? node)?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockScroll();
     setOpenCount(openCount + 1);
     return () => {
       setOpenCount(openCount - 1);
-      document.body.style.overflow = overflow;
+      unlock();
       if (opener?.isConnected) opener.focus();
     };
   }, []);
