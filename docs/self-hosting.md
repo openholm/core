@@ -198,6 +198,54 @@ installation key `throttle.key` (in `core_secrets`). The forms flood guard keeps
 of sign-in failures and the last 75 minutes of form senders, all hashed. This is pseudonymisation: the key lives in the
 same database.
 
+## Theme test
+
+A running theme test (Settings → Theme, on SQLite and PostgreSQL alike) shows each visitor one of the site's themes and
+remembers the choice in a cookie:
+
+| | |
+|---|---|
+| Name | `openholm_theme` |
+| Value | `<test name>.<theme id>`. No id of the visitor, no personal data. |
+| Lifetime | 90 days, host only, `Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure` except on a dev host (`localhost`). |
+
+The server sets it on the first page a browser opens, **before any consent choice**: say so in the site's privacy text.
+A visitor who blocks cookies may get another theme on every page.
+
+**Bots** get the current theme, no cookie and no test script: a request with an empty `User-Agent` or one that contains,
+in any case, `bot`, `crawl`, `spider`, `slurp`, `preview`, `facebookexternalhit`, `lighthouse` or `headless`. So do
+feeds, the sitemap, `HEAD` requests and a form sent without a cookie.
+
+While a test runs, HTML pages carry `Vary: Cookie`, as do theme files asked by their plain (not fingerprinted) names. A
+cache of your own in front of Openholm must honour it, or leave these responses uncached.
+
+### Counting the result
+
+Openholm counts nothing. A page a visitor in the test gets, where the analytics snippet goes, carries
+`<script>window.openholmThemeTest={"name":"…","theme":"…"}</script>` directly before it. Paste the recipe below into
+Settings → Analytics, after the `init` call of your analytics. It is written for an analytics SDK with a `track` call,
+here `HA`; it counts a view, a click on a release download and a sent form:
+
+```html
+<script>
+(function () {
+  var t = window.openholmThemeTest;
+  if (!t) return;
+  var p = { test: t.name, theme: t.theme };
+  HA.track("theme_test_view", p);
+  addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="/releases/download/"]');
+    if (a) HA.track("theme_test_download", p);
+  }, true);
+  if (new URLSearchParams(location.search).has("sent")) HA.track("theme_test_form", p);
+})();
+</script>
+```
+
+Per theme, the result is the unique visitors with the goal divided by the unique visitors with `theme_test_view`, both
+grouped by `test` and `theme`. Only visitors who accepted analytics count: in an anonymous mode the SDK sends page views
+without properties.
+
 ## Deploying a release
 
 A pipeline that migrates as a step of its own:

@@ -793,6 +793,11 @@ and never kept, and so is a preview.
 Public HTML answers with `Cache-Control: no-cache` and a strong `ETag`; a browser that sends it back in
 `If-None-Match` gets `304 Not Modified` without a body. Previews answer `Cache-Control: no-store`.
 
+While a theme test runs ([theme-guide.md](theme-guide.md#10-theme-test)), pages are kept per theme of the test: a
+visitor in the test gets the page of their theme, with the test's script before the analytics snippet, and everybody
+else (a bot, a feed reader) the page of the current theme without it. Public HTML then also carries `Vary: Cookie`, and
+saving, starting or stopping a test drops the site's pages in every copy.
+
 A template needs nothing for this. Use `cached` for a costly part repeated on every page (footer, menus, JSON-LD).
 
 ## Deprecations

@@ -381,3 +381,28 @@ A theme that does not load at all (a template parse error such as an unknown fun
   theme's changelog. `theme check` shows deprecated uses of core and module names as warnings; fix them before the next
   major.
 - A change to the contract in [theme-reference.md](theme-reference.md) goes in the same commit as the code.
+
+## 10. Theme test
+
+A site's owner can show a share of the visitors another theme (Settings → Theme, "Theme test"): one to three themes
+beside the current one, each with a share. A visitor keeps the theme they got. A theme needs no code to take part.
+
+**What is swapped.** Everything the site's theme selects: templates, theme strings, theme settings, menu slots, which
+blocks and fields are shown (`supports`) and image presets. The test does not swap content: page titles, descriptions,
+addresses, menus' items and media are the same in every theme. Text overrides of the Texts screen belong to the site and
+apply to every theme of the test.
+
+**Link files through the asset helpers.** A theme for a test links its files through the asset helpers: `asset`,
+`assetTag`, `assetPreloads`, and `url()` in CSS. They give fingerprinted addresses, and those load from the right theme
+even when the request carries no test cookie (cookies blocked, a preview, an image proxy). A plain name such as
+`/_assets/css/site.css` that two tested themes both have comes from the current theme then.
+
+**Plain names across themes.** Use one preset name for one purpose. Two themes may give a preset name different sizes:
+both are built and kept. Give blocks, settings and menu slots names that mean the same thing in every theme.
+
+**Before the start.** The admin lists what each theme would not show, and the preview renders any draft in any theme of
+the test (`/_preview/<token>?theme=<id>`; a theme outside the test is ignored). While a test is set up, the editor
+offers what any of its themes shows.
+
+What the visitor's cookie holds, what bots get and how the result is counted:
+[self-hosting.md](self-hosting.md#theme-test).
