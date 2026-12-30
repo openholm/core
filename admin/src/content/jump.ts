@@ -17,13 +17,12 @@ export function fieldAt(root: HTMLElement | null, pointer: string): HTMLElement 
 }
 
 // "Go to" of the publish checklist: the block in the canvas, else the field carrying that pointer (data-pointer),
-// else the first marked field on the screen. On a phone a block opens on its screen, at the field; a text for a theme
-// is focused on a desktop too.
-export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>, phone = false) {
+// else the first marked field on the screen. A block's form opens at the field (on a phone, on the block's own screen).
+export function jumpTo(pointer: string, blocks: unknown[], root: HTMLElement | null, canvas: RefObject<CanvasHandle | null>) {
   const at = blockIndexOf(pointer);
   const id = at >= 0 ? blockId(blocks[at]) : undefined;
   if (id !== undefined) {
-    canvas.current?.select(id, themeFieldIn(pointer) ?? (phone ? fieldIn(pointer) : undefined));
+    canvas.current?.select(id, themeFieldIn(pointer) ?? fieldIn(pointer));
     return;
   }
   const fields = [...(root?.querySelectorAll<HTMLElement>("[data-pointer]") ?? [])];

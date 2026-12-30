@@ -41,7 +41,8 @@ export function ThemeTextForm({ schema, data, themes, siteThemes, usedBy, errors
   const [asked, setAsked] = useState<string>();
   if (focus !== asked) {
     setAsked(focus);
-    if (focus?.startsWith("/themes/")) setTab(ALL);
+    // A field asked for shows under All themes: the common ones are not on a theme's tab, a theme's text has its row there.
+    if (focus !== undefined) setTab(ALL);
   }
   const root = resolveSchema(schema, schema) ?? {};
   const fields = themeTextFields(root);

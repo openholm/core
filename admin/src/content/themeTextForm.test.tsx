@@ -1,9 +1,12 @@
 import type { Editor } from "@tiptap/core";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SchemaForm } from "../forms/SchemaForm";
+import { entryOf, manifestOf, meOf } from "../test/fixtures";
+import { json, mockApi } from "../test/mockApi";
+import { renderApp } from "../test/renderApp";
 import type { FieldErrors, Schema } from "../forms/SchemaForm";
 import { Canvas } from "./canvas/Canvas";
 import type { CanvasHandle } from "./canvas/Canvas";
@@ -12,6 +15,7 @@ import { unshownPointers, validateDraft } from "./draft";
 import { jumpTo } from "./jump";
 import { ThemeTextForm } from "./ThemeTextForm";
 
+const ONE = "/sites/1/collections/pages/entries/e1";
 const text = { type: "string", maxLength: 80, "x-openholm-text": true };
 const schema: Schema = {
   type: "object",
@@ -193,7 +197,7 @@ const last = (onChange: ReturnType<typeof vi.fn>) => (onChange.mock.lastCall![0]
 describe("theme texts in the canvas", () => {
   it.each([false, true])("Go to focuses the row (phone: %s)", async (phone) => {
     const { ref, container } = canvas([hero], phone);
-    act(() => jumpTo("/blocks/0/themes/console/eyebrow", [hero], container, ref, phone));
+    act(() => jumpTo("/blocks/0/themes/console/eyebrow", [hero], container, ref));
     await vi.waitFor(() => expect(document.activeElement).toBe(input("Eyebrow, Only in Console")));
   });
 
@@ -209,16 +213,67 @@ describe("theme texts in the canvas", () => {
     });
     expect(last(onChange)).toEqual(hero);
   });
+});
 
-  it("sends an empty themes, not none, when the last text goes, so the server drops what it stored", async () => {
+// The editor on a page with one hero, its saves recorded.
+function editor() {
+  let version = 1;
+  const block = { id: "c000000001", type: "hero", data: { title: "Software" } };
+  return mockApi({
+    "GET /auth/state": () => json({ hasUsers: true, signedIn: true }),
+    "GET /me": () => json(meOf()),
+    "GET /sites/1/manifest": () => {
+      const m = manifestOf(1);
+      m.site.themes = both;
+      (m.collections["pages"] as { blocks: unknown }).blocks = { hero: defs["hero"] };
+      return json(m);
+    },
+    [`GET ${ONE}`]: () => json(entryOf({ blocks: [block] })),
+    [`PATCH ${ONE}`]: async (req) => json(entryOf({ ...((await req.clone().json()) as object), version: `v${++version}` })),
+    [`PUT ${ONE}`]: async (req) => json(entryOf({ ...((await req.clone().json()) as object), version: `v${++version}` })),
+  });
+}
+
+describe("theme texts and the save", () => {
+  it("after an undo sends an empty themes, so the server drops the text it stored", async () => {
+    const api = editor();
+    const sent = () => [...(api.bodies[`PUT ${ONE}`] ?? []), ...(api.bodies[`PATCH ${ONE}`] ?? [])].map((b) => (b as { blocks: Record<string, unknown>[] }).blocks[0]!["themes"]);
+    renderApp("/c/pages/e1");
     const user = userEvent.setup();
-    const { onChange, editor } = canvas([{ id: "e00000001", type: "hero", data: { title: "Software" } }]);
-    await user.click(screen.getByText("Software"));
-    await user.click(screen.getByRole("radio", { name: "Console" }));
-    await user.type(input("Eyebrow"), "$");
+    await user.click((await screen.findAllByText("Software"))[0]!);
+    await screen.findByRole("radio", { name: "Vantage" });
+    await user.type(input(/^Title/), "!");
+    await waitFor(() => expect(sent()).toHaveLength(1), { timeout: 5000 });
+    await user.click(screen.getByRole("radio", { name: "Vantage" }));
+    await user.type(input("Eyebrow"), "V");
+    await waitFor(() => expect(sent().at(-1)).toEqual({ vantage: { eyebrow: "V" } }), { timeout: 5000 });
+    const canvas = editorOf(screen.getByRole("textbox", { name: "Page content" }));
     act(() => {
-      editor.commands.undo();
+      canvas.commands.undo();
+      canvas.commands.undo();
     });
-    expect(last(onChange)["themes"]).toEqual({});
+    await waitFor(() => expect(sent()).toHaveLength(3), { timeout: 5000 });
+    expect(sent()[2]).toEqual({});
+  }, 20000);
+});
+
+describe("a form open on a theme's tab", () => {
+  it("goes back to All themes for a common field asked for", async () => {
+    const user = userEvent.setup();
+    const props = { schema, data, themes: undefined, siteThemes: both, usedBy: () => undefined, errors: {}, pointer: "/blocks/2", readOnly: false, onData: () => {}, onThemes: () => {} };
+    const { rerender } = render(<ThemeTextForm {...props} />);
+    await user.click(screen.getByRole("radio", { name: "Console" }));
+    rerender(<ThemeTextForm {...props} focus="/title" />);
+    expect(screen.getByRole("radio", { name: "All themes" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("is left by Go to on a desktop, which lands on the common field", async () => {
+    const user = userEvent.setup();
+    const { ref, container } = canvas([hero]);
+    await user.click(screen.getByText("Software"));
+    await user.click(screen.getByRole("radio", { name: "Vantage" }));
+    act(() => jumpTo("/blocks/0/data/title", [hero], container, ref));
+    await vi.waitFor(() => expect(document.activeElement).toBe(input(/^Title/)));
+    expect((document.activeElement as HTMLElement).dataset["pointer"]).toBe("/blocks/0/data/title");
   });
 });

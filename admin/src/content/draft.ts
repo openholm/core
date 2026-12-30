@@ -349,6 +349,14 @@ export function unshownPointers(errors: FieldErrors, d: Draft, fieldsSchema: unk
   return Object.keys(errors).filter((p) => !shown.has(p));
 }
 
+// The blocks to save against the server's copy. A block sent without the themes key keeps what the server has, so where
+// that has texts and ours no key (an undo took the key away) it goes as {}: the editor shows none, so none stay.
+export function clearedThemes(blocks: unknown[], server: unknown): unknown[] {
+  const themed = new Set((Array.isArray(server) ? server : []).filter((b) => Object.keys(blockThemes(b) ?? {}).length > 0).map(blockId));
+  themed.delete(undefined);
+  return blocks.map((b) => (isObject(b) && !("themes" in b) && themed.has(blockId(b)) ? { ...b, themes: {} } : b));
+}
+
 // The block ids of the server's copy (same blocks, same order), so the next save sends the same ids.
 export function adoptIds(sent: unknown[], saved: unknown): unknown[] {
   if (!Array.isArray(saved) || saved.length !== sent.length) return sent;

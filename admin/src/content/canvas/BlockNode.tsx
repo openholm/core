@@ -143,14 +143,6 @@ function detach({ editor, node, getPos }: NodeViewProps, defs: Record<string, Bl
   view.focus();
 }
 
-// Writes a card's texts for themes. None left is {}, not null: a block saved without the key keeps what the server has.
-// So a card that had none gets {} outside the history first, and undo goes back to that.
-function setThemes({ editor, node, getPos, updateAttributes }: NodeViewProps, themes: ThemeTexts | undefined) {
-  const at = getPos();
-  if (node.attrs["themes"] === null && typeof at === "number") editor.view.dispatch(editor.state.tr.setNodeAttribute(at, "themes", {}).setMeta("addToHistory", false));
-  updateAttributes({ themes: themes ?? {} });
-}
-
 // A structured block inside the text, drawn by BlockCard: click or Enter opens its schema form.
 export function CardView(props: NodeViewProps) {
   const ctx = useContext(CanvasContext);
@@ -226,7 +218,7 @@ export function CardView(props: NodeViewProps) {
         themes={themes ?? undefined}
         siteThemes={ctx.siteThemes}
         unusedBy={def?.unusedBy}
-        onThemes={def && !def.themeOwn ? (next) => setThemes(props, next) : undefined}
+        onThemes={def && !def.themeOwn ? (next: ThemeTexts | undefined) => updateAttributes({ themes: next ?? {} }) : undefined}
         focus={ctx.focus !== null && ctx.focus.id === id ? ctx.focus.field : undefined}
         onFocused={ctx.focused}
         host={ctx.phone ? ctx.phone.host : undefined}

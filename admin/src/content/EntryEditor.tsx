@@ -34,7 +34,7 @@ import { DeleteEntryDialog, existingLanguages, liftText, needsConfirm, trashesLi
 import { DocHead } from "./DocHead";
 import { coverField, coverPid, DocPanel, DocRail } from "./DocPanel";
 import type { BlockDef, Draft, PatternDef, StarterDef, UnavailableDef, UnsupportedDef } from "./draft";
-import { adoptIds, blockId, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
+import { adoptIds, blockId, clearedThemes, blockIndexOf, blockType, docFields, isObject, labelOfBlock, payloadOf, pruneErrors, seedDraft, slugify, snapshotOf, unshownPointers, validateDraft, withoutShared } from "./draft";
 import { EditorHeader } from "./EditorHeader";
 import type { EditorHeaderProps } from "./EditorHeader";
 import type { Pick, Place } from "./canvas/insert";
@@ -595,7 +595,9 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
         return;
       }
       const altsBefore = altSignature(JSON.parse(baseRef.current.snapshot));
-      const saved = await outside.during(() => onFreshVersion((v) => calls.update(entry.id, withoutShared(payloadOf(sent, hasBlocks), unshared), v), fresher));
+      const server = (JSON.parse(baseRef.current.server) as Partial<Draft>).blocks;
+      const body = payloadOf({ ...sent, blocks: clearedThemes(sent.blocks, server) }, hasBlocks);
+      const saved = await outside.during(() => onFreshVersion((v) => calls.update(entry.id, withoutShared(body, unshared), v), fresher));
       // A filled alt (or another file) moves the library's Missing alt numbers and the menu's badge.
       if (altSignature(payloadOf(sent)) !== altsBefore) void refreshLibrary(client, site.id);
       // Block ids the server gave are kept, so the next save sends the same blocks.
@@ -786,7 +788,7 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
     return type !== undefined && Object.hasOwn(defs, type) && hasForm(defs[type]) && !isTextBlock(block, defs);
   };
   function goTo(pointer: string) {
-    const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas, phone);
+    const jump = () => jumpTo(pointer, draftRef.current.blocks, root.current, canvas);
     if (phone) {
       // A block with a form takes the place of the screen shown now.
       if (opensForm(pointer)) return jump();
