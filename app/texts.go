@@ -174,8 +174,9 @@ func siteLocales(s site.Site) []string {
 	return out
 }
 
-// shipped is the message of key in locale from the current theme, else a module or the core, else another theme of
-// the site; no language fallback.
+// shipped is the message of key in locale from the current theme, else a module or the core; no language fallback.
+// Another theme of the site answers only for a key none of those has in any language: its translation of one they
+// have is not what visitors of the current theme see.
 func (a *App) shipped(ths []*theme.Theme, locale, key string) (theme.Message, bool) {
 	if m, ok := ths[0].Message(locale, key); ok {
 		return m, true
@@ -183,12 +184,30 @@ func (a *App) shipped(ths []*theme.Theme, locale, key string) (theme.Message, bo
 	if m, ok := a.publicStrings[locale][key]; ok {
 		return m, true
 	}
+	if len(ths) == 1 || a.ownKey(ths[0], key) {
+		return theme.Message{}, false
+	}
 	for _, th := range ths[1:] {
 		if m, ok := th.Message(locale, key); ok {
 			return m, true
 		}
 	}
 	return theme.Message{}, false
+}
+
+// ownKey reports whether the theme th, a module or the core ships key in some language.
+func (a *App) ownKey(th *theme.Theme, key string) bool {
+	for _, loc := range th.Locales() {
+		if _, ok := th.Message(loc, key); ok {
+			return true
+		}
+	}
+	for _, table := range a.publicStrings {
+		if _, ok := table[key]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // pluralKey reports whether key has plural forms in any language: as the current theme, a module or the core ship it,

@@ -890,6 +890,12 @@ func abManifestEnv(t *testing.T) *collEnv {
 			return out
 		}
 	}, func(_ *bun.DB, d *Deps) {
+		d.Starters = func(id string) []theme.Starter {
+			return []theme.Starter{{ID: "start-" + id, Type: "pages.page", Blocks: json.RawMessage(`[]`)}}
+		}
+		d.Patterns = func(id string) []theme.Pattern {
+			return []theme.Pattern{{ID: "pattern-" + id, Blocks: json.RawMessage(`[{"type":"hero"}]`)}}
+		}
 		d.Themes = func() []theme.Manifest {
 			return []theme.Manifest{{ID: "b", Name: "B", Supports: b}, {ID: "c"},
 				{ID: "default", Name: "A", Supports: a}}
@@ -960,7 +966,8 @@ func TestManifestOfATest(t *testing.T) {
 	for _, running := range []bool{false, true} {
 		c.abTest(running)
 		_, m := c.rawManifest()
-		if want := []ManifestTheme{{ID: "default", Name: "A"}, {ID: "b", Name: "B"}}; !slices.Equal(m.Site.Themes, want) {
+		want := []ManifestTheme{{ID: "default", Name: "A"}, {ID: "b", Name: "B"}}
+		if !slices.Equal(m.Site.Themes, want) {
 			t.Errorf("running %v: themes = %+v", running, m.Site.Themes)
 		}
 		pg := m.Collections["pages.page"]
@@ -984,8 +991,11 @@ func TestManifestOfATest(t *testing.T) {
 		if got := slices.Sorted(maps.Keys(pg.UnavailableBlocks)); !slices.Equal(got, []string{"gone"}) {
 			t.Errorf("running %v: unavailable = %v", running, got)
 		}
-		if len(pg.Starters) != 1 {
+		if len(pg.Starters) != 1 || pg.Starters[0].ID != "start-default" {
 			t.Errorf("running %v: starters = %+v, want the first theme's", running, pg.Starters)
+		}
+		if len(pg.Patterns) != 1 || pg.Patterns[0].ID != "pattern-default" {
+			t.Errorf("running %v: patterns = %+v, want the first theme's", running, pg.Patterns)
 		}
 	}
 
@@ -1001,8 +1011,9 @@ func TestMenuSlotsOfATest(t *testing.T) {
 	c := abManifestEnv(t)
 	editor := withCookie(c.cookies["editor"])
 	put := func() int {
-		return c.do("PUT", fmt.Sprintf("/sites/%d/menus/promo", c.s1.ID), map[string]any{"items": []any{
-			map[string]any{"id": -1, "kind": "link", "url": "/x", "labels": map[string]string{"en": "X"}}}}, editor).Code
+		item := map[string]any{"id": -1, "kind": "link", "url": "/x", "labels": map[string]string{"en": "X"}}
+		path := fmt.Sprintf("/sites/%d/menus/promo", c.s1.ID)
+		return c.do("PUT", path, map[string]any{"items": []any{item}}, editor).Code
 	}
 	if code := put(); code != 404 {
 		t.Errorf("promo without a test = %d, want 404", code)

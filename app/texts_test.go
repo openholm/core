@@ -373,13 +373,18 @@ func TestStringsTableOneLocale(t *testing.T) {
 }
 
 func TestStringsOfATest(t *testing.T) {
-	one := testTheme(t, "a", map[string]string{"i18n/en.json": `{"shared.key": "A shared", "shared.n": "A count"}`})
+	one := testTheme(t, "a", map[string]string{"i18n/en.json": `{"shared.key": "A shared", "shared.n": "A count",
+		"shared.en": "A en"}`})
 	two := testTheme(t, "b", map[string]string{"i18n/en.json": `{"b.only": "B only", "shared.key": "B shared",
 		"forms.send": "B send", "shared.n": {"one": "{{.Count}} b", "other": "{{.Count}} bs"},
-		"b.n": {"one": "{{.Count}} x", "other": "{{.Count}} xs"}}`})
+		"b.n": {"one": "{{.Count}} x", "other": "{{.Count}} xs"}}`,
+		"i18n/uk.json": `{"shared.en": "B uk", "forms.only_en": "B uk", "b.only": "B uk only"}`})
 	a, _, _ := newApp(t, textMod(), one, two)
 	s := createSite(t, a, "t.localhost", "a")
 	ctx := context.Background()
+	if err := a.AddLocale(ctx, s.ID, "uk"); err != nil {
+		t.Fatal(err)
+	}
 	save := str("en", "b.only", `"Mine"`)
 	if err := a.putStrings(ctx, s.ID, []adminapi.StringIn{save}, 0); err == nil {
 		t.Fatal("saved a key of a theme the site does not use")
@@ -402,6 +407,15 @@ func TestStringsOfATest(t *testing.T) {
 		if l := k.Langs["en"]; k.Source != c.source || k.Plural != c.plural || string(l.Default) != c.def || l.Missing {
 			t.Errorf("%s = %s, plural %v, default %s, missing %v", c.key, k.Source, k.Plural, l.Default, l.Missing)
 		}
+	}
+	// Another theme's translation is not what the current theme's visitors see: they get the default language's text.
+	for key, def := range map[string]string{"shared.en": `"A en"`, "forms.only_en": `"Only in English"`} {
+		if l := tableKey(t, out, key).Langs["uk"]; string(l.Default) != def || l.From != "en" || !l.Missing {
+			t.Errorf("%s uk = default %s from %q, missing %v", key, l.Default, l.From, l.Missing)
+		}
+	}
+	if l := tableKey(t, out, "b.only").Langs["uk"]; string(l.Default) != `"B uk only"` || l.Missing {
+		t.Errorf("b.only uk = default %s, missing %v", l.Default, l.Missing)
 	}
 	mustPut(t, a, s.ID, save)
 	if got := string(tableKey(t, table(t, a, s.ID), "b.only").Langs["en"].Override); got != `"Mine"` {

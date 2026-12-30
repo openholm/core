@@ -10,7 +10,8 @@ import (
 // Advice about a valid value is not a schema error the old theme hid.
 func TestHiddenErrorsSkipAdvice(t *testing.T) {
 	view := ManifestCollection{Fields: json.RawMessage(`{"type":"object","properties":{"summary":{"type":"string"}}}`)}
-	cur := ManifestCollection{Fields: json.RawMessage(`{"type":"object","properties":{"summary":{"x-openholm-unused":true}}}`)}
+	cur := ManifestCollection{Fields: json.RawMessage(
+		`{"type":"object","properties":{"summary":{"x-openholm-unused":true}}}`)}
 	advice := module.FieldError{Pointer: "/fields/summary", Message: "x", Advice: true}
 	hidden := module.FieldError{Pointer: "/fields/summary", Message: "x"}
 	for _, c := range []struct {

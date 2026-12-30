@@ -147,13 +147,15 @@ func TestImpactKeepsHiddenErrors(t *testing.T) {
 		}
 		return out
 	}
-	paragraph, hero := json.RawMessage(`[{"type":"paragraph","data":{}}]`), json.RawMessage(`[{"type":"hero","data":{}}]`)
+	paragraph := json.RawMessage(`[{"type":"paragraph","data":{}}]`)
+	hero := json.RawMessage(`[{"type":"hero","data":{}}]`)
 	entry := func(id, doc string, blocks json.RawMessage) module.Entry {
 		return module.Entry{ID: id, DocID: doc, SiteID: 2, Locale: "en", Status: "draft", Blocks: blocks}
 	}
 	entries := []module.Entry{entry("e1", "d1", paragraph), entry("e2", "d2", paragraph), entry("e3", "d3", hero),
 		entry("e4", "d4", paragraph)}
-	hidden := [][]module.FieldError{bad("/fields/summary"), bad("/blocks/0/data/note"), bad("/blocks/0/data/title"), nil}
+	hidden := [][]module.FieldError{bad("/fields/summary"), bad("/blocks/0/data/note"), bad("/blocks/0/data/title"),
+		nil}
 	for i := range entries {
 		entries[i].Warnings = hidden[i]
 	}
@@ -161,15 +163,19 @@ func TestImpactKeepsHiddenErrors(t *testing.T) {
 	parts := supportsParts(t)
 	def := pagesDef(module.CollectionPerms{Edit: "pages.edit"})
 	def.Impl, def.TitleField = themedColl{entries: entries}, "title"
-	def.Fields = json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"},"summary":{"type":"string"},"intro":{"type":"string"}}}`)
+	def.Fields = json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"},` +
+		`"summary":{"type":"string"},"intro":{"type":"string"}}}`)
 	def.Blocks = func(string) map[string]module.BlockSchema {
 		return map[string]module.BlockSchema{
-			"paragraph": {Label: "Paragraph", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"},"note":{"type":"string"}}}`)},
-			"hero":      {Label: "Hero", Schema: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"}}}`)},
+			"paragraph": {Label: "Paragraph", Schema: json.RawMessage(
+				`{"type":"object","properties":{"text":{"type":"string"},"note":{"type":"string"}}}`)},
+			"hero": {Label: "Hero", Schema: json.RawMessage(
+				`{"type":"object","properties":{"title":{"type":"string"}}}`)},
 		}
 	}
 	parts[1] = siteMod{name: "pages", requires: map[string]string{"content": ">=0.1.0"}, fn: func(r module.Registrar) {
-		r.Permission(module.Permission{ID: "pages.edit", Label: "Edit pages", Group: "Pages", Defaults: []string{"editor"}})
+		r.Permission(module.Permission{ID: "pages.edit", Label: "Edit pages", Group: "Pages",
+			Defaults: []string{"editor"}})
 		r.Collection(def)
 	}}
 	e := newAdminEnv(t, parts...)
