@@ -529,12 +529,13 @@ interface StopDialogProps {
   onStop: (theme: string) => void;
 }
 
-// Which theme stays, and what goes out with it when it is not the current one. Focus starts on Cancel and nothing is
-// a form: Enter never confirms. The button waits for the pages; a check that failed does not block stopping.
+// Which theme stays, and what goes out with it, the current one too: a test lets the content hold blocks only an arm
+// shows. Focus starts on Cancel and nothing is a form: Enter never confirms. The button waits for the pages; a check
+// that failed does not block stopping.
 function StopDialog({ site, current, choices, slots, unsaved, onClose, onStop }: StopDialogProps) {
   const [picked, setPicked] = useState(current);
   const cancel = useRef<HTMLButtonElement>(null);
-  const impact = useQuery({ ...impactQuery(site, picked), enabled: picked !== current, staleTime: 0 });
+  const impact = useQuery({ ...impactQuery(site, picked), staleTime: 0 });
   const name = choices.find((c) => c.id === picked)?.name ?? picked;
   return (
     <Modal
@@ -548,7 +549,7 @@ function StopDialog({ site, current, choices, slots, unsaved, onClose, onStop }:
           <Button ref={cancel} onClick={onClose}>
             {t("ui.cancel")}
           </Button>
-          <Button variant="primary" disabled={picked !== current && impact.isFetching} onClick={() => onStop(picked)}>
+          <Button variant="primary" disabled={impact.isFetching} onClick={() => onStop(picked)}>
             {t("themeTest.stopConfirm")}
           </Button>
         </>
@@ -567,8 +568,8 @@ function StopDialog({ site, current, choices, slots, unsaved, onClose, onStop }:
         {unsaved !== undefined && unsaved !== picked && (
           <p className={styles.dialogText}>{t("theme.confirmDiscard")}</p>
         )}
-        {picked !== current && impact.isError && <InlineAlert tone="error">{t("theme.impactFailed")}</InlineAlert>}
-        {picked !== current && impact.data && <GoesOut goes={switchLines(site, { name }, impact.data, slots)} />}
+        {impact.isError && <InlineAlert tone="error">{t("theme.impactFailed")}</InlineAlert>}
+        {impact.data && <GoesOut goes={switchLines(site, { name }, impact.data, slots)} />}
       </div>
     </Modal>
   );

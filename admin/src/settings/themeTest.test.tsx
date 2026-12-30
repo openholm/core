@@ -323,7 +323,9 @@ describe("theme test", () => {
     fireEvent.click(button(sec, "Save"));
     await within(sec).findByText("Running");
     fireEvent.click(button(sec, "Stop test…"));
-    fireEvent.click(button(await screen.findByRole("dialog"), "Stop test"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(button(dialog, "Stop test").disabled).toBe(false));
+    fireEvent.click(button(dialog, "Stop test"));
     await within(sec).findByRole("button", { name: "Set up a test" });
     expect(within(sec).queryByLabelText("Test name")).toBeNull();
   });
@@ -362,22 +364,45 @@ describe("theme test", () => {
   });
 
   test("stop waits for the picked theme's pages, but not for a check that failed", async () => {
+    const asked: string[] = [];
     let answer: (r: Response) => void = () => {};
     signedIn({
       test: draftOf({ running: true, startedAt: new Date(2027, 0, 4, 10, 20).toISOString() }),
-      routes: { "GET /sites/1/theme/impact": () => new Promise<Response>((done) => (answer = done)) },
+      routes: {
+        "GET /sites/1/theme/impact": (req) =>
+          new Promise<Response>((done) => {
+            asked.push(new URL(req.url).searchParams.get("to")!);
+            answer = done;
+          }),
+      },
     });
     renderApp("/settings/theme");
     const sec = await section();
     fireEvent.click(button(sec, "Stop test…"));
     const dialog = await screen.findByRole("dialog", { name: "Stop the test?" });
-    expect(button(dialog, "Stop test").disabled).toBe(false);
-    fireEvent.click(within(dialog).getByLabelText("Vantage"));
     expect(button(dialog, "Stop test").disabled).toBe(true);
-    await waitFor(() => expect(answer.length).toBe(1));
+    await waitFor(() => expect(asked).toEqual(["default"]));
     answer(problem(404, "not_found"));
     await within(dialog).findByRole("alert");
     expect(button(dialog, "Stop test").disabled).toBe(false);
+    fireEvent.click(within(dialog).getByLabelText("Vantage"));
+    expect(button(dialog, "Stop test").disabled).toBe(true);
+    await waitFor(() => expect(asked).toEqual(["default", "b"]));
+    answer(problem(404, "not_found"));
+    await within(dialog).findByRole("alert");
+    expect(button(dialog, "Stop test").disabled).toBe(false);
+  });
+
+  test("the stop dialog lists what the current theme does not show", async () => {
+    signedIn({
+      test: draftOf({ running: true, startedAt: new Date(2027, 0, 4, 10, 20).toISOString() }),
+      impact: { pagesWithUnavailableBlocks: 2 },
+    });
+    renderApp("/settings/theme");
+    fireEvent.click(button(await section(), "Stop test…"));
+    const dialog = await screen.findByRole("dialog", { name: "Stop the test?" });
+    const line = "2 pages use blocks Console lacks: they stay in the content but are not shown.";
+    expect(await within(dialog).findByText(line)).toBeTruthy();
   });
 
   test("saving or removing a draft asks before it takes unsaved settings away", async () => {
