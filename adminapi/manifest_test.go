@@ -1007,6 +1007,20 @@ func TestManifestOfATest(t *testing.T) {
 	}
 }
 
+// A theme of the test the build lacks is not listed: the preview could not show it.
+func TestManifestThemesSkipMissing(t *testing.T) {
+	c := abManifestEnv(t)
+	arms := []site.Arm{{Theme: "gone", Share: 10}, {Theme: "b", Share: 10}}
+	if err := c.sites.SaveTest(context.Background(), c.s1.ID, "x", arms, 0); err != nil {
+		t.Fatal(err)
+	}
+	_, m := c.rawManifest()
+	want := []ManifestTheme{{ID: "default", Name: "A"}, {ID: "b", Name: "B"}}
+	if !slices.Equal(m.Site.Themes, want) {
+		t.Errorf("themes = %+v, want %+v", m.Site.Themes, want)
+	}
+}
+
 func TestMenuSlotsOfATest(t *testing.T) {
 	c := abManifestEnv(t)
 	editor := withCookie(c.cookies["editor"])

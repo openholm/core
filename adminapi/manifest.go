@@ -126,8 +126,8 @@ type ManifestSite struct {
 	EditorListItems int      `json:"editorListItems" doc:"How many list items the editor shows under a closed block card (setting general.editorListItems); 0: all, 5 when unset"`
 	URLMode         string   `json:"urlMode" enum:"unprefixed,prefixed" doc:"Whether every language has a prefix in addresses (prefixed) or only the other languages (unprefixed)"`
 	EditLocales     []string `json:"editLocales" nullable:"false" doc:"The languages this user may change on the site; empty: all of them (an owner always)"`
-	// Themes are Site.Themes with their names.
-	Themes []ManifestTheme `json:"themes" nullable:"false" doc:"The current theme first, then those of a theme test"`
+	// Themes are testedThemes with their names.
+	Themes []ManifestTheme `json:"themes" nullable:"false" doc:"The current theme first, then those of a theme test the build holds"`
 }
 
 // ManifestTheme names a compiled theme.
@@ -392,7 +392,7 @@ func registerManifestOps(api huma.API, d Deps) {
 		m.Site = ManifestSite{ID: st.ID, Name: st.Name, DefaultLocale: st.DefaultLocale, Hosts: hosts, TimeZone: "UTC", URLMode: string(st.URLMode),
 			EditLocales: []string{}, Themes: []ManifestTheme{}}
 		all := d.themeManifests()
-		for _, id := range st.Themes() {
+		for _, id := range d.testedThemes(st) {
 			m.Site.Themes = append(m.Site.Themes, ManifestTheme{ID: id, Name: cmp.Or(all[id].Name, id)})
 		}
 		if !u.IsOwner {
