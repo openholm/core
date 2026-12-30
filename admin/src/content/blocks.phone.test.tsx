@@ -281,6 +281,19 @@ describe("Add block on a phone", () => {
     expect(within(dialog).getByText("No block called “headzz”.")).toBeTruthy();
   });
 
+  it("says which theme shows a block, there and on the Blocks screen", async () => {
+    serve({}, (m) => {
+      Object.assign(m.collections.pages.blocks.hero, { onlyIn: ["Vantage"] });
+      return m;
+    });
+    await open();
+    expect(names(await openBlocks())).toContain("HeroOnly in VantageBig sale");
+    await user.click(within(screen.getByRole("dialog", { name: "Blocks" })).getByRole("button", { name: "Add block" }));
+    const dialog = await addScreen();
+    expect(within(dialog).getByRole("button", { name: /^Hero/ }).textContent).toBe("HeroOnly in Vantage");
+    expect(within(dialog).getByRole("button", { name: "Heading" }).textContent).toBe("Heading");
+  });
+
   it("Patterns holds the theme's patterns and the site's global blocks", async () => {
     serve({}, withPatterns, globals);
     await open();

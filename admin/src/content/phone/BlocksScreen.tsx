@@ -90,6 +90,7 @@ export function BlocksScreen({ rows, canUndo, scroll, onBack, onShow, onMove, on
             <li key={row.key} data-key={row.key} className={styles.row}>
               <button type="button" className={styles.show} onClick={() => onShow(row.index)}>
                 <span className={styles.name}>{row.name}</span>
+                {row.onlyIn && <span className={styles.onlyIn}>{row.onlyIn}</span>}
                 {row.line !== "" && row.line !== null && <span className={styles.line}>{row.line}</span>}
               </button>
               {row.movable && arrow(row, -1)}

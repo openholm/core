@@ -13,6 +13,7 @@ import { PhotoLandingContext } from "../../media/landing";
 import { BlockNameContext, PendingUploadContext } from "../../media/scope";
 import { BlockCard } from "../BlockCard";
 import type { BlockDef, UnavailableDef, UnsupportedDef } from "../draft";
+import { onlyInNote } from "../draft";
 import type { CanvasGlobals } from "../globals";
 import styles from "./canvas.module.css";
 import { blockIcon } from "./blockIcons";
@@ -179,6 +180,7 @@ export function CardView(props: NodeViewProps) {
           defs={ctx.defs}
           selected={selected}
           readOnly={ctx.readOnly}
+          onlyIn={onlyInNote(def)}
           note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
           menu={ctx.readOnly || ctx.phone ? undefined : cardMenu(props, true, ctx)}
           onEdit={g && edit ? () => edit(g) : undefined}
@@ -206,6 +208,7 @@ export function CardView(props: NodeViewProps) {
         pointer={`/blocks/${index}/data`}
         invalid={hasErrors(ctx.errors, index)}
         selected={selected}
+        onlyIn={onlyInNote(def)}
         note={id === ctx.marked ? t("editor.selectedInPreview") : undefined}
         readOnly={ctx.readOnly}
         menu={ctx.readOnly || ctx.phone ? undefined : cardMenu(props, def === undefined, ctx)}

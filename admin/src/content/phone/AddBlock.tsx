@@ -70,6 +70,7 @@ export function AddBlock({ items, rows, site, onPick, onBack }: AddBlockProps) {
                 <button type="button" className={styles.item} onClick={() => pick({ kind: "block", item })}>
                   {blockIcon(item.icon, 20)}
                   {item.label}
+                  {item.onlyIn && <span className={styles.onlyIn}>{item.onlyIn}</span>}
                 </button>
               </li>
             ))}

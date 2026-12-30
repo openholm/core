@@ -91,6 +91,7 @@ function renderCanvas(
     unsupported?: Record<string, UnsupportedDef>;
     site?: number;
     rows?: { limit: number };
+    marked?: string;
   } = {},
 ) {
   const ref = createRef<CanvasHandle>();
@@ -103,6 +104,7 @@ function renderCanvas(
       unsupported={props.unsupported}
       site={props.site}
       rows={props.rows}
+      marked={props.marked}
       starters={props.starters}
       errors={props.errors ?? {}}
       readOnly={props.readOnly ?? false}
@@ -865,6 +867,42 @@ describe("block cards", () => {
     renderCanvas([{ id: "a00000003", type: "pricing", data: {} }], vi.fn(), { unavailable: { pricing: { theme: "x", themeName: "X", label: "Pricing" } } });
     await card("Pricing");
     expect(screen.queryByRole("button", { name: "Block menu" })).toBeNull();
+  });
+});
+
+describe("a block only some tested themes show", () => {
+  const onlyIn = { ...defs, hero: { ...defs["hero"]!, onlyIn: ["Vantage", "Console"] } };
+  const hero = { id: "a00000001", type: "hero", data: { title: "Hi" } };
+  const card = (name: string) => screen.findByRole("region", { name });
+
+  it("its card says so after the name, beside Selected in preview", async () => {
+    renderCanvas([hero], vi.fn(), { defs: onlyIn, marked: hero.id });
+    const el = await card("Hero");
+    const name = within(el).getByText("Hero");
+    expect(name.nextElementSibling?.textContent).toBe("Only in Vantage, Console");
+    expect(within(el).getByText("Selected in preview")).toBeTruthy();
+  });
+
+  it("a global block's card says so too", async () => {
+    const global = { label: "Global block", kind: "global" as const, onlyIn: ["Vantage"], schema: { type: "object" } };
+    renderCanvas([{ id: "a00000002", type: "global", data: { doc: "g1" } }], vi.fn(), { defs: { ...defs, global } });
+    expect(within(await card("Global block")).getByText("Only in Vantage")).toBeTruthy();
+  });
+
+  it("the / menu says so", () => {
+    const { editor } = renderCanvas([], vi.fn(), { defs: onlyIn });
+    act(() => {
+      editor.chain().focus("end").insertContent("/he").run();
+    });
+    const list = screen.getByRole("listbox", { name: "Insert a block" });
+    const options = within(list).getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Heading#", "HeroOnly in Vantage, Console"]);
+  });
+
+  it("a type every theme shows has no such text", async () => {
+    renderCanvas([hero]);
+    await card("Hero");
+    expect(screen.queryByText(/^Only in/)).toBeNull();
   });
 });
 

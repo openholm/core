@@ -29,6 +29,12 @@ describe("blockRows", () => {
     ]);
   });
 
+  it("a type only some tested themes show says which; others have none", () => {
+    const some = { ...defs, hero: { ...defs["hero"]!, onlyIn: ["Vantage", "Console"] } };
+    const made = blockRows([{ id: "c000000001", type: "hero", data: {} }, p("x")], some, locked);
+    expect(made.map((r) => r.onlyIn)).toEqual(["Only in Vantage, Console", undefined]);
+  });
+
   it("a global block shows its title; it cannot be duplicated", () => {
     const g = { id: "g000000001", type: "global", data: { doc: "g1" } };
     expect(rows([g], globals([{ doc: "g1", title: "Delivery" }]))[0]).toMatchObject({ name: "Global block", line: "Delivery", duplicate: false, movable: true });

@@ -61,6 +61,17 @@
   line-height: 20px;
 }
 
+.onlyIn {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+.item .onlyIn {
+  margin-left: auto;
+  text-align: right;
+}
+
 .line {
   overflow: hidden;
   color: var(--openholm-color-text-3);

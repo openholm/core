@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId } from "react";
 import { t, tOr } from "../../i18n/t";
 import { Segmented } from "../../ui";
 import type { BlockDef, PatternDef } from "../draft";
+import { onlyInNote } from "../draft";
 import type { GlobalItem } from "../globals";
 import { patternSummary } from "../globals";
 import { blockIcon } from "./blockIcons";
@@ -22,6 +23,8 @@ export interface SlashItem {
   // The block type's icon name and "/" menu group (manifest).
   icon?: string;
   group: SlashGroup;
+  // Which tested themes show the type, when not all do.
+  onlyIn?: string;
 }
 
 export interface SlashSection {
@@ -58,7 +61,7 @@ export function slashItems(defs: Record<string, BlockDef>): SlashItem[] {
     const kind = textKindOf(type, defs);
     // The list block has an entry for each style.
     // A text block without a declared group stays with the text.
-    const look = { icon: def.icon, group: def.group ?? (kind ? "text" : "sections") } as const;
+    const look = { icon: def.icon, group: def.group ?? (kind ? "text" : "sections"), onlyIn: onlyInNote(def) } as const;
     if (kind === "list") {
       return [
         { type, style: "bullet", label: t("editor.list.bullet"), hint: LIST_HINTS.bullet, ...look },
@@ -182,6 +185,7 @@ export function SlashMenu({ sections, query, active, top, left, onPick, onHover,
         <span className={styles.slashLabel}>
           {matchParts(it.label, query).map((p, n) => (p.hit ? <b key={n}>{p.text}</b> : <Fragment key={n}>{p.text}</Fragment>))}
         </span>
+        {it.onlyIn && <span className={styles.slashOnlyIn}>{it.onlyIn}</span>}
         {it.hint ? <kbd className={styles.slashHint}>{it.hint}</kbd> : on && (
             <kbd className={styles.slashHint} aria-hidden="true">
               ↵

@@ -581,6 +581,7 @@
   "editor.block.deleteTitle": "Delete this block?",
   "editor.block.deleteBody": "The {block} block is removed from the draft. Undo brings it back.",
   "editor.selectedInPreview": "Selected in preview",
+  "editor.onlyIn": "Only in {themes}",
   "preview.modes": "Editor view",
   "preview.mode.edit": "Edit",
   "preview.mode.split": "Split",

@@ -21,6 +21,13 @@ export interface BlockDef {
   group?: "text" | "media" | "sections";
   // "global": the block places a global block (data {doc}); it is not in the "/" menu's Blocks list.
   kind?: "global";
+  // The tested themes that show the type, set while a theme test runs and not all of them do.
+  onlyIn?: string[];
+}
+
+// "Only in Vantage" for such a type, else undefined.
+export function onlyInNote(def: BlockDef | undefined): string | undefined {
+  return def?.onlyIn?.length ? t("editor.onlyIn", { themes: def.onlyIn.join(", ") }) : undefined;
 }
 
 // A block type of a theme the site no longer uses (the manifest's unavailableBlocks): kept, shown locked.

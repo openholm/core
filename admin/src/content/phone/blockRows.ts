@@ -4,7 +4,7 @@ import { summaryOf } from "../canvas/BlockNode";
 import { textKindOf } from "../canvas/convert";
 import { textOf } from "../canvas/cardSummary";
 import type { BlockDef } from "../draft";
-import { blockId, blockType } from "../draft";
+import { blockId, blockType, onlyInNote } from "../draft";
 import type { CanvasGlobals } from "../globals";
 
 // A block as a line of the Blocks screen.
@@ -14,6 +14,8 @@ export interface BlockRow {
   id?: string;
   key: string;
   name: string;
+  // Which tested themes show the type, when not all do.
+  onlyIn?: string;
   line: ReactNode;
   // False: Delete is the only thing to do with it.
   movable: boolean;
@@ -48,6 +50,7 @@ export function blockRows(blocks: unknown[], defs: Record<string, BlockDef>, loc
       ...(id !== undefined ? { id } : {}),
       key: id ?? `#${index}`,
       name,
+      onlyIn: onlyInNote(def),
       line,
       movable,
       up: movable && index > 0,

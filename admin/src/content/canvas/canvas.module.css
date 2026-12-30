@@ -397,6 +397,11 @@
   min-width: 0;
 }
 
+.slashOnlyIn {
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+}
+
 .slashLabel b {
   font-weight: 700;
 }

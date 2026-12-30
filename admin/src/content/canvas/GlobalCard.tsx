@@ -18,6 +18,8 @@ export interface GlobalCardProps {
   defs: Record<string, BlockDef>;
   selected: boolean;
   readOnly: boolean;
+  // Which tested themes show the block, when not all do.
+  onlyIn?: string;
   // A word after the name, e.g. "Selected in preview".
   note?: string;
   menu?: MenuItem[];
@@ -40,7 +42,8 @@ function blockLine(block: unknown, defs: Record<string, BlockDef>): { label: str
 
 // The card of a block that places a global block on the page: its name, its blocks (read only: they are edited in
 // the global block), how many pages show it, Edit global block and Detach.
-export function GlobalCard({ global: g, label, defs, selected, readOnly, note, menu, onEdit, onDetach }: GlobalCardProps) {
+export function GlobalCard(props: GlobalCardProps) {
+  const { global: g, label, defs, selected, readOnly, onlyIn, note, menu, onEdit, onDetach } = props;
   const blocks = g?.blocks ?? [];
   const sub: ReactNode = g ? [patternSummary(blocks, defs), `${t("editor.global.card")} · ${usedOn(g.uses)}`].filter(Boolean).join(" · ") : "";
   return (
@@ -50,6 +53,7 @@ export function GlobalCard({ global: g, label, defs, selected, readOnly, note, m
         <div className={cardStyles.text}>
           <div className={cardStyles.line}>
             <span className={cardStyles.name}>{g?.title ?? label}</span>
+            {onlyIn && <span className={cardStyles.note}>{onlyIn}</span>}
             {note && <span className={cardStyles.marked}>{note}</span>}
             {g?.draftChanged && <span className={styles.patChip}>{t("editor.global.unpublished")}</span>}
           </div>

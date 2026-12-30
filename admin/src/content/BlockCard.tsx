@@ -32,6 +32,8 @@ export interface BlockCardProps {
   pointer: string;
   invalid: boolean;
   selected: boolean;
+  // Which tested themes show the block, when not all do.
+  onlyIn?: string;
   // A word after the name, e.g. "Selected in preview".
   note?: string;
   readOnly: boolean;
@@ -94,7 +96,7 @@ function RowText({ id, value }: { id: string; value: RowValue }) {
 
 // A structured block inside the canvas: icon, name and summary line, ⋯ menu; a click
 // opens the block's schema form inline, Collapse closes it.
-export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, note, readOnly, menu, onChange, rows, focus, onFocused, host }: BlockCardProps) {
+export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, onlyIn, note, readOnly, menu, onChange, rows, focus, onFocused, host }: BlockCardProps) {
   const locked = schema === undefined;
   const expandable = open !== undefined;
   const hasSummary = summary !== "" && summary !== null && summary !== undefined;
@@ -146,6 +148,7 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
         <div className={styles.text}>
           <div className={styles.line}>
             <span className={styles.name}>{label}</span>
+            {onlyIn && <span className={styles.note}>{onlyIn}</span>}
             {note && <span className={styles.marked}>{note}</span>}
             {locked && <span className={styles.note}>{t("editor.blockUnavailable")}</span>}
           </div>
