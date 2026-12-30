@@ -60,9 +60,14 @@ func (s *Store) InvalidateLocal() {
 	s.mu.Unlock()
 }
 
-// cloneSite copies the slice a Site carries, so a caller cannot change the cached value.
+// cloneSite copies what a Site points to, so a caller cannot change the cached value.
 func cloneSite(st Site) Site {
 	st.Locales = slices.Clone(st.Locales)
+	if st.Test != nil {
+		t := *st.Test
+		t.Arms = slices.Clone(t.Arms)
+		st.Test = &t
+	}
 	return st
 }
 
@@ -205,7 +210,7 @@ func (s *Store) List(ctx context.Context) ([]Site, error) {
 	return out, nil
 }
 
-// withLocales fills st.Locales in the site's order.
+// withLocales fills st.Locales in the site's order, and st.Test.
 func (s *Store) withLocales(ctx context.Context, st *Site) error {
 	rows, err := s.db.QueryContext(ctx,
 		"SELECT locale, hidden FROM core_site_locales WHERE site_id = ? ORDER BY position, locale", st.ID)
@@ -221,7 +226,11 @@ func (s *Store) withLocales(ctx context.Context, st *Site) error {
 		}
 		st.Locales = append(st.Locales, l)
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	return s.withTest(ctx, st)
 }
 
 // AddLocale adds a shown language at the end of the site's list. The code must be a short language tag
@@ -270,20 +279,27 @@ func (s *Store) SetLocaleHidden(ctx context.Context, siteID int64, code string, 
 	return nil
 }
 
-// SetTheme switches the site to the theme themeID. Whether the theme is in the build is the caller's check.
+// SetTheme switches the site to the theme themeID and settles its theme test: a running one ends, a draft loses the
+// arm that became the theme. Whether the theme is in the build is the caller's check.
 func (s *Store) SetTheme(ctx context.Context, siteID int64, themeID string) error {
 	defer s.Invalidate() // after the commit, whatever the outcome
 	if themeID == "" {
 		return errors.New("site: Theme is required")
 	}
-	res, err := s.db.ExecContext(ctx, "UPDATE core_sites SET theme = ? WHERE id = ?", themeID, siteID)
-	if err != nil {
+	err := s.db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		res, err := tx.ExecContext(ctx, "UPDATE core_sites SET theme = ? WHERE id = ?", themeID, siteID)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return settleTest(ctx, tx, siteID, themeID)
+	})
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("site: set theme: %w", err)
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return err
 }
 
 // SetURLMode switches the site to mode (ErrInvalidURLMode if it is neither unprefixed nor prefixed). Nothing

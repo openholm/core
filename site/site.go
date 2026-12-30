@@ -26,12 +26,13 @@ func (m URLMode) Valid() bool { return m == URLUnprefixed || m == URLPrefixed }
 type Site struct {
 	ID            int64
 	Name          string
-	DefaultLocale string   // e.g. "en"
-	Theme         string   // theme id, e.g. "default"
-	Host          string   // a host of the site: the one looked up, else the primary one
-	PrimaryHost   string   // the host absolute URLs use; other hosts redirect to it
-	Locales       []Locale // the site's languages in their order, the default included
-	URLMode       URLMode  // always set by the store: URLUnprefixed or URLPrefixed
+	DefaultLocale string     // e.g. "en"
+	Theme         string     // theme id, e.g. "default"
+	Host          string     // a host of the site: the one looked up, else the primary one
+	PrimaryHost   string     // the host absolute URLs use; other hosts redirect to it
+	Locales       []Locale   // the site's languages in their order, the default included
+	URLMode       URLMode    // always set by the store: URLUnprefixed or URLPrefixed
+	Test          *ThemeTest // nil: none
 }
 
 // CreateInput describes a new site with its first host.
