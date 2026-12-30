@@ -392,12 +392,24 @@
   color: var(--openholm-color-text-2);
 }
 
-.slashLabel {
+/* The name and, beside it, "Only in …": the note goes under the name when the row has no room for both. */
+.slashText {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--openholm-space-8);
   min-width: 0;
+  padding: var(--openholm-space-4) 0;
+}
+
+.slashLabel {
+  flex: 1 0 auto;
+  max-width: 100%;
 }
 
 .slashOnlyIn {
+  min-width: 0;
   color: var(--openholm-color-text-3);
   font-size: var(--openholm-type-meta-size);
 }

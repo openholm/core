@@ -203,7 +203,7 @@ export function PreviewFrame({
   return (
     <div className={styles.preview}>
       {!phone && (
-        <div className={styles.bar}>
+        <div className={themeSelect ? `${styles.bar} ${styles.barWithTheme}` : styles.bar}>
           <DeviceToggle value={device} onChange={setDevice} />
           {themeSelect}
           <span className={styles.url}>{shown}</span>

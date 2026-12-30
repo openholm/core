@@ -91,6 +91,7 @@
   flex-direction: column;
   height: 100%;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .bar {
@@ -141,6 +142,21 @@
   height: var(--openholm-size-control-sm);
   padding: 0 var(--openholm-space-6);
   font-size: var(--openholm-type-small-size);
+}
+
+/* A narrow panel has no room for it beside the address and the buttons: it takes a second row of the toolbar. */
+@container (max-width: 560px) {
+  .barWithTheme {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: var(--openholm-space-6);
+  }
+
+  .bar .theme {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 
 /* On a phone it has its own row above the page. */

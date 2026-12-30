@@ -182,10 +182,14 @@ export function SlashMenu({ sections, query, active, top, left, onPick, onHover,
         onClick={() => onPick(it)}
       >
         <span className={styles.slashIcon}>{blockIcon(it.icon, 14)}</span>
-        <span className={styles.slashLabel}>
-          {matchParts(it.label, query).map((p, n) => (p.hit ? <b key={n}>{p.text}</b> : <Fragment key={n}>{p.text}</Fragment>))}
+        <span className={styles.slashText}>
+          <span className={styles.slashLabel}>
+            {matchParts(it.label, query).map((p, n) =>
+              p.hit ? <b key={n}>{p.text}</b> : <Fragment key={n}>{p.text}</Fragment>,
+            )}
+          </span>
+          {it.onlyIn && <span className={styles.slashOnlyIn}>{it.onlyIn}</span>}
         </span>
-        {it.onlyIn && <span className={styles.slashOnlyIn}>{it.onlyIn}</span>}
         {it.hint ? <kbd className={styles.slashHint}>{it.hint}</kbd> : on && (
             <kbd className={styles.slashHint} aria-hidden="true">
               ↵
