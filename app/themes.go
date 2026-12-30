@@ -276,13 +276,17 @@ func (a *App) siteTheme(ctx context.Context, args []string) error {
 	for _, name := range switched {
 		fmt.Fprintf(a.stdout, "site %d: module %s on\n", s.ID, name)
 	}
-	if err := a.sites.SetTheme(ctx, s.ID, id); err != nil {
-		return err
-	}
-	a.cache.DropAll()
-	if s.Test != nil && s.Test.Running {
-		fmt.Fprintf(a.stdout, "site %d: theme test %q stopped\n", s.ID, s.Test.Name)
-	}
-	fmt.Fprintf(a.stdout, "site %d: theme %s\n", s.ID, id)
-	return nil
+	// Under the lock, so that a test saved or started meanwhile by a running server is settled with this theme. The
+	// lock is not reentrant: enableThemeRequires takes and releases its own.
+	return a.underSwitchLock(ctx, s.ID, func(s site.Site) error {
+		if err := a.sites.SetTheme(ctx, s.ID, id); err != nil {
+			return err
+		}
+		a.cache.DropAll()
+		if s.Test != nil && s.Test.Running {
+			fmt.Fprintf(a.stdout, "site %d: theme test %q stopped\n", s.ID, s.Test.Name)
+		}
+		fmt.Fprintf(a.stdout, "site %d: theme %s\n", s.ID, id)
+		return nil
+	})
 }

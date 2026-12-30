@@ -2,8 +2,10 @@ package adminapi
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,6 +38,10 @@ func newThemeTestEnv(t *testing.T) *themeTestEnv {
 		d.DeleteThemeTest = func(context.Context, int64) error { return x.err }
 		d.SwitchTheme = func(context.Context, int64, string, []string, int64) error { return x.err }
 	})
+	if err := x.settings.Define(module.SettingsGroup{ID: theme.SettingsGroup("b"), Label: "Bee", Perm: PermThemes,
+		Schema: json.RawMessage(`{"type":"object","properties":{"accent":{"type":"string","default":"#112233"}}}`)}); err != nil {
+		t.Fatal(err)
+	}
 	x.s = x.site("t.example")
 	x.user("owner@example.test", true)
 	x.owner = x.signIn("owner@example.test", goodPw)
@@ -168,6 +174,11 @@ func TestThemeTestInThemeState(t *testing.T) {
 	if test := out.Test; test == nil || test.Name != "autumn" || test.Running || test.StartedAt != "" ||
 		!slices.Equal(test.Arms, want) || !slices.Equal(test.NotInBuild, []string{"gone"}) {
 		t.Errorf("draft = %+v", out.Test)
+	}
+	// Only the theme with settings has a group.
+	if g := out.TestSettings; len(g) != 1 || g[0].ID != theme.SettingsGroup("b") || g[0].Label != "Bee" ||
+		!strings.Contains(string(g[0].Value), "#112233") {
+		t.Errorf("testSettings = %+v", g)
 	}
 	at := time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)
 	if err := x.sites.StartTest(ctx, x.s.ID, at, 0); err != nil {
