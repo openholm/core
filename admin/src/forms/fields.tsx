@@ -41,6 +41,8 @@ export interface Ctx {
   shared?: { locale: string; href?: string };
   // The numbers (from 1) of the list items around a node, the outermost first; none outside a list.
   path?: number[];
+  // Drawn under a field of the form itself (SchemaFormProps.under).
+  under?: (name: string) => ReactNode;
 }
 
 // Deepest schema nesting rendered; guards recursive $refs.
@@ -648,12 +650,21 @@ function ObjectNode({ ctx, schema, value, onChange, pointer, depth, bare, label,
         }}
       />
     );
-    return lock ? (
+    const field = lock ? (
       <SharedLock key={name} locale={lock.locale} href={lock.href}>
         {node}
       </SharedLock>
     ) : (
       node
+    );
+    // Wrapped whether or not there is something to draw, so the field keeps its focus when that changes.
+    return depth === 0 && ctx.under ? (
+      <div key={name}>
+        {field}
+        {ctx.under(name)}
+      </div>
+    ) : (
+      field
     );
   });
 

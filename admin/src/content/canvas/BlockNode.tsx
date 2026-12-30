@@ -12,7 +12,7 @@ import { galleryCount } from "../../media/MediaGallery";
 import { PhotoLandingContext } from "../../media/landing";
 import { BlockNameContext, PendingUploadContext } from "../../media/scope";
 import { BlockCard } from "../BlockCard";
-import type { BlockDef, UnavailableDef, UnsupportedDef } from "../draft";
+import type { BlockDef, ThemeTexts, UnavailableDef, UnsupportedDef } from "../draft";
 import { onlyInNote } from "../draft";
 import type { CanvasGlobals } from "../globals";
 import styles from "./canvas.module.css";
@@ -34,6 +34,8 @@ export interface CanvasCtx {
   unsupported: Record<string, UnsupportedDef>;
   errors: FieldErrors;
   readOnly: boolean;
+  // The themes the site is prepared for, for the texts for single themes; empty: only stored ones get tabs.
+  siteThemes: { id: string; name: string }[];
   // Ids of the cards shown expanded.
   open: ReadonlySet<string>;
   toggle: (id: string) => void;
@@ -60,7 +62,7 @@ export function hasForm(def: BlockDef | undefined): boolean {
   return def !== undefined && def.kind !== "global" && Object.keys(propertiesOf(def.schema)).length > 0;
 }
 
-export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {}, saveGlobalAt: () => undefined, phone: null });
+export const CanvasContext = createContext<CanvasCtx>({ defs: {}, unavailable: {}, unsupported: {}, errors: {}, readOnly: true, siteThemes: [], open: new Set(), toggle: () => {}, marked: null, pendingOf: () => null, rows: null, focus: null, focused: () => {}, saveGlobalAt: () => undefined, phone: null });
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -141,12 +143,20 @@ function detach({ editor, node, getPos }: NodeViewProps, defs: Record<string, Bl
   view.focus();
 }
 
+// Writes a card's texts for themes. None left is {}, not null: a block saved without the key keeps what the server has.
+// So a card that had none gets {} outside the history first, and undo goes back to that.
+function setThemes({ editor, node, getPos, updateAttributes }: NodeViewProps, themes: ThemeTexts | undefined) {
+  const at = getPos();
+  if (node.attrs["themes"] === null && typeof at === "number") editor.view.dispatch(editor.state.tr.setNodeAttribute(at, "themes", {}).setMeta("addToHistory", false));
+  updateAttributes({ themes: themes ?? {} });
+}
+
 // A structured block inside the text, drawn by BlockCard: click or Enter opens its schema form.
 export function CardView(props: NodeViewProps) {
   const ctx = useContext(CanvasContext);
   const landing = useContext(PhotoLandingContext);
   const { node, selected, updateAttributes } = props;
-  const { id, type, data, raw } = node.attrs as { id: unknown; type: unknown; data: unknown; raw: unknown };
+  const { id, type, data, raw, themes } = node.attrs as { id: unknown; type: unknown; data: unknown; raw: unknown; themes: ThemeTexts | null };
   const index = indexOf(props);
   // Redrawn when blocks move around it, so the ⋯ menu's Move up / Move down stay right.
   useEditorState({ editor: props.editor, selector: ({ editor }) => `${editor.state.doc.childCount}:${indexOf(props)}` });
@@ -213,6 +223,10 @@ export function CardView(props: NodeViewProps) {
         readOnly={ctx.readOnly}
         menu={ctx.readOnly || ctx.phone ? undefined : cardMenu(props, def === undefined, ctx)}
         onChange={(v) => updateAttributes({ data: v })}
+        themes={themes ?? undefined}
+        siteThemes={ctx.siteThemes}
+        unusedBy={def?.unusedBy}
+        onThemes={def && !def.themeOwn ? (next) => setThemes(props, next) : undefined}
         focus={ctx.focus !== null && ctx.focus.id === id ? ctx.focus.field : undefined}
         onFocused={ctx.focused}
         host={ctx.phone ? ctx.phone.host : undefined}

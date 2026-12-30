@@ -1,0 +1,60 @@
+.stack,
+.theme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-12);
+}
+
+.theme {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* Many themes: the strip scrolls sideways. */
+.strip {
+  overflow-x: auto;
+  white-space: nowrap;
+  /* Room for the focus ring, which the scroll box would cut. */
+  padding: 3px;
+  margin: -3px;
+}
+
+.note {
+  margin: 0;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  gap: var(--openholm-space-8);
+  align-items: center;
+  margin-top: var(--openholm-space-8);
+}
+
+.only {
+  overflow-wrap: anywhere;
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-size);
+}
+
+.error {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: var(--openholm-color-error);
+  font-size: var(--openholm-type-small-size);
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .only,
+  .error {
+    grid-column: 1 / -1;
+  }
+}

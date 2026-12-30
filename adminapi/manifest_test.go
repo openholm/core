@@ -1007,6 +1007,50 @@ func TestManifestOfATest(t *testing.T) {
 	}
 }
 
+// While a test runs a block says which of its theme texts each theme does not use, and a theme's own type that it
+// takes none.
+func TestManifestUnusedByTheme(t *testing.T) {
+	list := func(names ...string) theme.FieldList { return theme.FieldList{Names: names} }
+	a := &theme.Supports{Blocks: map[string]theme.FieldList{"hero": list("title")}}
+	b := &theme.Supports{Blocks: map[string]theme.FieldList{"hero": list("title", "lead"), "quote": list()}}
+	const text = `{"type":"string","x-openholm-text":true}`
+	hero := json.RawMessage(`{"type":"object","properties":{"title":` + text + `,"lead":` + text +
+		`,"eyebrow":{"type":"string","x-openholm-theme-text":true},"note":{"type":"string"}}}`)
+	quote := json.RawMessage(`{"type":"object","properties":{"by":` + text + `}}`)
+	c := newCollEnvFull(t, collPerms, func(def *module.CollectionDef) {
+		def.Blocks = func(th string) map[string]module.BlockSchema {
+			out := map[string]module.BlockSchema{"hero": {Label: "Hero", Schema: hero}, "quote": {Label: "Quote", Schema: quote}}
+			if th == "b" {
+				out["card"] = module.BlockSchema{Label: "Card", Schema: quote}
+			}
+			return out
+		}
+	}, func(_ *bun.DB, d *Deps) {
+		d.Themes = func() []theme.Manifest {
+			return []theme.Manifest{{ID: "b", Name: "B", Supports: b}, {ID: "default", Name: "A", Supports: a}}
+		}
+	})
+	_, m := c.rawManifest()
+	blocks := m.Collections["pages.page"].Blocks
+	if blocks["hero"].UnusedBy != nil {
+		t.Errorf("unusedBy without a test = %v", blocks["hero"].UnusedBy)
+	}
+	c.abTest(false)
+	_, m = c.rawManifest()
+	blocks = m.Collections["pages.page"].Blocks
+	for typ, want := range map[string]map[string][]string{
+		"hero":  {"default": {"eyebrow", "lead"}, "b": {"eyebrow"}},
+		"quote": {"default": {"by"}, "b": {"by"}},
+	} {
+		if got := blocks[typ].UnusedBy; !maps.EqualFunc(got, want, slices.Equal[[]string]) {
+			t.Errorf("%s unusedBy = %v, want %v", typ, got, want)
+		}
+	}
+	if !blocks["card"].ThemeOwn || blocks["hero"].ThemeOwn {
+		t.Errorf("themeOwn: card %v, hero %v", blocks["card"].ThemeOwn, blocks["hero"].ThemeOwn)
+	}
+}
+
 // A theme of the test the build lacks is not listed: the preview could not show it.
 func TestManifestThemesSkipMissing(t *testing.T) {
 	c := abManifestEnv(t)

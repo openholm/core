@@ -90,6 +90,8 @@ export interface CanvasProps {
   patterns?: PatternDef[];
   // The site's global blocks (the Patterns tab, reference cards, Save as global block); undefined: none.
   globals?: CanvasGlobals;
+  // The themes the site is prepared for, the current one first (manifest site.themes).
+  siteThemes?: { id: string; name: string }[];
   // Keyed by pointer into the entry (/blocks/2/data/title).
   errors: FieldErrors;
   readOnly: boolean;
@@ -226,8 +228,10 @@ function slashAt(editor: Editor): Slash | null {
   return m ? { from: $from.start(), to: $from.pos, query: m[1] ?? "" } : null;
 }
 
+const NO_THEMES: { id: string; name: string }[] = [];
+
 // One TipTap document for the whole entry body: one top-level node per block.
-export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, patterns = NO_PATTERNS, globals, errors, readOnly, onChange, onBlock, marked = null, site, rows, phone, ref }: CanvasProps) {
+export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNSUPPORTED, starters = NO_STARTERS, patterns = NO_PATTERNS, globals, siteThemes = NO_THEMES, errors, readOnly, onChange, onBlock, marked = null, site, rows, phone, ref }: CanvasProps) {
   const lockedTypes: Locked = useMemo(() => ({ ...unavailable, ...unsupported }), [unavailable, unsupported]);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -557,8 +561,8 @@ export function Canvas({ initial, defs, unavailable = NONE, unsupported = NO_UNS
     [onPhone, openBlock, phoneField, focus],
   );
   const ctx: CanvasCtx = useMemo(
-    () => ({ defs, unavailable, unsupported, errors, readOnly, open: openCards, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus: focusCard, focused, globals, saveGlobalAt: (index: number) => saveGlobalAtRef.current(index), phone: onPhone ? { host } : null }),
-    [defs, unavailable, unsupported, errors, readOnly, openCards, toggle, marked, pendingOf, rowLimit, focusCard, focused, globals, onPhone, host],
+    () => ({ defs, unavailable, unsupported, errors, readOnly, siteThemes, open: openCards, toggle, marked, pendingOf, rows: rowLimit === undefined ? null : { limit: rowLimit }, focus: focusCard, focused, globals, saveGlobalAt: (index: number) => saveGlobalAtRef.current(index), phone: onPhone ? { host } : null }),
+    [defs, unavailable, unsupported, errors, readOnly, siteThemes, openCards, toggle, marked, pendingOf, rowLimit, focusCard, focused, globals, onPhone, host],
   );
 
   if (!editor || !ui) return null;

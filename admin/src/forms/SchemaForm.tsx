@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Node } from "./fields";
 import styles from "./forms.module.css";
 import type { Schema } from "./resolve";
@@ -22,18 +23,20 @@ export interface SchemaFormProps {
   hiddenLocales?: string[];
   // A translation's form: its top-level "x-openholm-shared" fields are shown disabled, edited in locale (at href).
   shared?: { locale: string; href?: string };
+  // Drawn under a field of the form itself (a block's texts for single themes).
+  under?: (name: string) => ReactNode;
 }
 
 const NO_ERRORS: FieldErrors = {};
 
 // Renders the subset of JSON Schema the modules use; anything else becomes a read-only JSON box.
-export function SchemaForm({ schema, value, onChange, errors = NO_ERRORS, pointer = "", readOnly = false, locales, hiddenLocales, shared }: SchemaFormProps) {
+export function SchemaForm({ schema, value, onChange, errors = NO_ERRORS, pointer = "", readOnly = false, locales, hiddenLocales, shared, under }: SchemaFormProps) {
   const root = resolveSchema(schema, schema) ?? {};
   return (
     // A disabled fieldset also disables every button and input inside it.
     <fieldset className={styles.form} disabled={readOnly}>
       <Node
-        ctx={{ root: schema, errors, readOnly, locales, hiddenLocales, shared }}
+        ctx={{ root: schema, errors, readOnly, locales, hiddenLocales, shared, under }}
         schema={root}
         name=""
         value={value}

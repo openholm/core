@@ -6,6 +6,9 @@ import { SchemaForm } from "../forms/SchemaForm";
 import type { FieldErrors, Schema } from "../forms/SchemaForm";
 import { t } from "../i18n/t";
 import type { MenuItem } from "../ui";
+import { themeTextFields } from "./draft";
+import type { ThemeTexts } from "./draft";
+import { ThemeTextForm } from "./ThemeTextForm";
 import { Button, Menu } from "../ui";
 import { useFormNames } from "../forms-builder/api";
 import { MediaLine } from "../media/MediaField";
@@ -40,10 +43,16 @@ export interface BlockCardProps {
   // The ⋯ block menu; undefined: no menu (read-only, or nothing to do).
   menu?: MenuItem[];
   onChange: (data: unknown) => void;
+  // The block's texts for single themes and what the form needs for them; without onThemes it offers none.
+  themes?: ThemeTexts;
+  siteThemes?: { id: string; name: string }[];
+  unusedBy?: Record<string, string[]>;
+  onThemes?: (themes: ThemeTexts | undefined) => void;
   // The field rows under the closed card (Edit mode); undefined: none.
   rows?: FieldRow[];
-  // A field asked for from outside (a click in the preview), as a pointer inside the data: focused once the form is on
-  // screen, then reported by onFocused. A field the form does not have is left alone.
+  // A field asked for from outside (a click in the preview), as a pointer inside the data, or "/themes/…" for a text of
+  // one theme: focused once the form is on screen, then reported by onFocused. A field the form does not have is left
+  // alone.
   focus?: string;
   onFocused?: () => void;
   // A phone: the open form is drawn into this element (the block's own screen) and the card stays closed in the text;
@@ -96,7 +105,7 @@ function RowText({ id, value }: { id: string; value: RowValue }) {
 
 // A structured block inside the canvas: icon, name and summary line, ⋯ menu; a click
 // opens the block's schema form inline, Collapse closes it.
-export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, onlyIn, note, readOnly, menu, onChange, rows, focus, onFocused, host }: BlockCardProps) {
+export function BlockCard({ label, icon, schema, data, summary, open, onToggle, errors, pointer, invalid, selected, onlyIn, note, readOnly, menu, onChange, themes, siteThemes = [], unusedBy, onThemes, rows, focus, onFocused, host }: BlockCardProps) {
   const locked = schema === undefined;
   const expandable = open !== undefined;
   const hasSummary = summary !== "" && summary !== null && summary !== undefined;
@@ -115,7 +124,8 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
   }, [open, target]);
   useEffect(() => {
     if (!open || focus === undefined) return;
-    const el = fieldAt(body.current, `${pointer}${focus}`);
+    const base = focus.startsWith("/themes/") ? pointer.replace(/\/data$/, "") : pointer;
+    const el = fieldAt(body.current, `${base}${focus}`);
     el?.focus();
     el?.scrollIntoView?.({ block: "center" });
     onFocused?.();
@@ -136,7 +146,23 @@ export function BlockCard({ label, icon, schema, data, summary, open, onToggle, 
   }, [phone]);
   const form = open && schema && (
     <div ref={body} className={phone ? undefined : styles.body}>
-      <SchemaForm schema={schema} value={data} onChange={onChange} errors={errors} pointer={pointer} readOnly={readOnly} />
+      {onThemes ? (
+        <ThemeTextForm
+          schema={schema}
+          data={data}
+          themes={themes}
+          siteThemes={siteThemes}
+          usedBy={(theme) => (siteThemes.some((s) => s.id === theme) ? themeTextFields(schema).filter((n) => !unusedBy?.[theme]?.includes(n)) : undefined)}
+          errors={errors}
+          pointer={pointer.replace(/\/data$/, "")}
+          readOnly={readOnly}
+          onData={onChange}
+          onThemes={onThemes}
+          focus={focus}
+        />
+      ) : (
+        <SchemaForm schema={schema} value={data} onChange={onChange} errors={errors} pointer={pointer} readOnly={readOnly} />
+      )}
     </div>
   );
   // What the card in the text shows: on a phone always the closed look.

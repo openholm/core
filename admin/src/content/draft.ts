@@ -24,6 +24,10 @@ export interface BlockDef {
   kind?: "global";
   // The tested themes that show the type, set while a theme test runs and not all of them do.
   onlyIn?: string[];
+  // Theme id to the text fields that tested theme does not use, set while a theme test runs.
+  unusedBy?: Record<string, string[]>;
+  // A block type of the theme: it takes no text for a theme.
+  themeOwn?: boolean;
 }
 
 // "Only in Vantage" for such a type, else undefined.
@@ -247,6 +251,24 @@ export function slugify(title: string, max = 80): string {
   return max > 0 && out.length > max ? out.slice(0, max).replace(/-+$/, "") : out;
 }
 
+// The problems of a block's texts for themes, as pointers inside them ("/console/eyebrow"): a text is checked as the
+// common value would be; an empty one stands for it.
+function themeErrors(def: BlockDef, data: unknown, themes: ThemeTexts | undefined): FieldErrors {
+  const out: FieldErrors = {};
+  if (def.themeOwn || !themes || !isObject(data)) return out;
+  const fields = themeTextFields(def.schema as Schema);
+  for (const [theme, texts] of Object.entries(themes)) {
+    const own = Object.entries(texts).filter(([name, text]) => text !== "" && fields.includes(name));
+    if (own.length === 0) continue;
+    const errors = validate(def.schema as Schema, { ...data, ...Object.fromEntries(own) });
+    for (const [name] of own) {
+      const message = errors[`/${name}`];
+      if (message !== undefined) out[`/${theme}/${name}`] = message;
+    }
+  }
+  return out;
+}
+
 // Browser-side mirror of the server's checks, keyed by pointer into the saved document. home: the type holds the home
 // page, so an empty address names "home".
 export function validateDraft(d: Draft, fieldsSchema: unknown, defs: Record<string, BlockDef>, slugLocked: boolean, home = false): FieldErrors {
@@ -261,7 +283,10 @@ export function validateDraft(d: Draft, fieldsSchema: unknown, defs: Record<stri
   add("/fields", validate(fieldsSchema as Schema, d.fields));
   d.blocks.forEach((block, i) => {
     const def = defOf(defs, block);
-    if (def) add(`/blocks/${i}/data`, validate(def.schema as Schema, blockData(block)));
+    if (!def) return;
+    const data = blockData(block);
+    add(`/blocks/${i}/data`, validate(def.schema as Schema, data));
+    add(`/blocks/${i}/themes`, themeErrors(def, data, blockThemes(block)));
   });
   return out;
 }
@@ -316,6 +341,10 @@ export function unshownPointers(errors: FieldErrors, d: Draft, fieldsSchema: unk
     const def = defOf(defs, block);
     if (!def || isTextBlock(block, defs)) return;
     for (const p of shownPointers(def.schema as Schema, blockData(block), errors, `/blocks/${i}/data`)) shown.add(p);
+    // The form's rows for theme texts.
+    const fields = def.themeOwn ? [] : themeTextFields(def.schema as Schema);
+    for (const [theme, texts] of Object.entries(blockThemes(block) ?? {}))
+      for (const name of Object.keys(texts)) if (fields.includes(name)) shown.add(`/blocks/${i}/themes/${theme}/${name}`);
   });
   return Object.keys(errors).filter((p) => !shown.has(p));
 }

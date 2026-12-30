@@ -189,6 +189,11 @@ type ManifestBlock struct {
 	Kind   string          `json:"kind,omitempty" enum:"global" doc:"global: the block places a global block (data {doc}); not in the slash menu's Blocks list. Absent: an ordinary block"`
 	// OnlyIn is set while the site has a theme test and only some of its themes show the block.
 	OnlyIn []string `json:"onlyIn,omitempty" doc:"The tested themes that show it, when not all do"`
+	// UnusedBy is set while the site has a theme test: the text fields a tested theme would not show, so the form
+	// offers it no text of its own for them.
+	UnusedBy map[string][]string `json:"unusedBy,omitempty" doc:"Theme id to the block's text fields it does not use, during a theme test"`
+	// ThemeOwn: a theme's own block type, which takes no texts for single themes.
+	ThemeOwn bool `json:"themeOwn,omitempty" doc:"A block type the site's theme declares; it takes no text for a theme"`
 }
 
 // ManifestPerms says what the user may do with a collection on the site.
@@ -542,6 +547,9 @@ func (d Deps) siteCollection(def module.CollectionDef, themes []string, allowed 
 		}
 	}
 	for typ, b := range blocks {
+		if !b.ThemeOwn {
+			b.UnusedBy = unusedTexts(all, themes, views, typ, b.Schema)
+		}
 		b.Schema = module.MarkUnused(b.Schema, unused[typ])
 		if len(shownIn[typ]) < len(themes) {
 			b.OnlyIn = shownIn[typ]
@@ -551,6 +559,50 @@ func (d Deps) siteCollection(def module.CollectionDef, themes []string, allowed 
 	}
 	c.Blocks, c.UnsupportedBlocks = blocks, unsupported
 	return c
+}
+
+// unusedTexts names, per theme of themes, the text fields of block type typ it would not show: all of them when it
+// does not render the type, else those its supports leave out. Nil when every theme shows every one.
+func unusedTexts(all map[string]theme.Manifest, themes []string, views []ManifestCollection, typ string,
+	schema json.RawMessage) map[string][]string {
+	texts := textFields(schema)
+	out := map[string][]string{}
+	for i, id := range themes {
+		names := texts
+		if _, shown := views[i].Blocks[typ]; shown {
+			names = both(texts, module.UnusedBlockFields(all[id].Supports, typ, schema))
+		}
+		if len(names) > 0 {
+			out[id] = names
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// textFields are the top-level data properties of a block schema that take a text for a theme, sorted: the strings
+// marked "x-openholm-text" or "x-openholm-theme-text".
+func textFields(schema json.RawMessage) []string {
+	var s struct {
+		Properties map[string]struct {
+			Type      any  `json:"type"`
+			Text      bool `json:"x-openholm-text"`
+			ThemeText bool `json:"x-openholm-theme-text"`
+		} `json:"properties"`
+	}
+	if json.Unmarshal(schema, &s) != nil {
+		return nil
+	}
+	var out []string
+	for name, p := range s.Properties {
+		if p.Type == "string" && (p.Text || p.ThemeText) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // both are the names of a that b holds too.
@@ -700,10 +752,7 @@ func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Sup
 	}
 	c.Fields = module.MarkUnused(c.Fields, module.UnusedTypeFields(sup, def.Type, c.Fields, def.TitleField))
 	if def.Blocks != nil {
-		var modBlocks map[string]module.BlockSchema // the modules' block types: those of a site with no theme
-		if sup != nil {
-			modBlocks = def.Blocks("")
-		}
+		modBlocks := def.Blocks("") // the modules' block types: those of a site with no theme
 		for name, b := range def.Blocks(themeID) {
 			_, fromModule := modBlocks[name]
 			if fromModule && b.Kind != module.BlockKindGlobal && !module.BlockSupported(sup, name) {
@@ -717,7 +766,8 @@ func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Sup
 			if fromModule {
 				schema = module.MarkUnused(schema, module.UnusedBlockFields(sup, name, schema))
 			}
-			c.Blocks[name] = ManifestBlock{Label: b.Label, Schema: schema, Icon: b.Icon, Group: b.Group, Kind: b.Kind}
+			c.Blocks[name] = ManifestBlock{Label: b.Label, Schema: schema, Icon: b.Icon, Group: b.Group, Kind: b.Kind,
+				ThemeOwn: !fromModule}
 		}
 	}
 	return c

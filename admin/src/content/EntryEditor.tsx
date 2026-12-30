@@ -941,7 +941,7 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
       {unshown.length > 0 && <UnshownErrors ref={listed} pointers={unshown} errors={errors} blocks={draft.blocks} defs={defs} unavailable={locked} />}
       {hasBlocks && (
         <section aria-label={t("editor.blocks")}>
-          <Canvas ref={canvas} initial={initial.blocks} defs={defs} unavailable={unavailable} unsupported={unsupported} starters={starters} patterns={patterns} globals={canvasGlobals} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} phone={canvasPhone} />
+          <Canvas ref={canvas} initial={initial.blocks} defs={defs} siteThemes={manifest.site.themes} unavailable={unavailable} unsupported={unsupported} starters={starters} patterns={patterns} globals={canvasGlobals} errors={errors} readOnly={readOnly} onChange={setBlocks} onBlock={view.setSelected} marked={view.fromPreview} site={site.id} rows={view.mode === "edit" ? { limit: manifest.site.editorListItems ?? 5 } : undefined} phone={canvasPhone} />
         </section>
       )}
     </>
