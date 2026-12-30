@@ -102,7 +102,8 @@ var coreTools = []tool{
 		desc: "Get one content type of a site: the JSON Schema of its fields and the blocks its entries may hold, each " +
 			"with the JSON Schema of its data, and its title field. Read it before create_draft or update_draft: fields " +
 			"and blocks must match it. A media field holds a file of the library by its pid, as the schema says. Fields, " +
-			"block types and block fields the site's theme does not use are left out; a save keeps their stored values.",
+			"block types and block fields the site's theme does not use are left out; a save keeps their stored values. A " +
+			"block text field marked x-openholm-text or x-openholm-theme-text can differ per theme (a block's themes).",
 		input: object([]string{"site", "type"}, siteArg, typeArg), run: getSchema,
 	},
 	{
@@ -152,7 +153,8 @@ var coreTools = []tool{
 		desc: "Replace an entry's draft: slug, fields and blocks at once, so send all of them, not only what changes. " +
 			"Pass the version from your last get_entry or save; when someone saved in between the call fails with " +
 			"conflict: read the entry again with get_entry and redo your change. A published entry stays live as it " +
-			"was until its draft is published.",
+			"was until its draft is published. A block may hold themes: texts for one theme. Leave the key out to keep " +
+			"them, send {} to remove them.",
 		input: object([]string{"site", "type", "id", "slug", "version"}, siteArg, typeArg, idArg, slugArg, fieldsArg,
 			blocksArg, versionArg),
 		hint: entryHint, run: passthrough("entries-update"),

@@ -218,7 +218,8 @@ func blocksOf(raw json.RawMessage, types map[string]ManifestUnavailableBlock) []
 
 // shownBy reports whether the warning at pointer is a schema error inside a value the theme of view (a collection as
 // manifestCollection gives it for that theme) shows: an entry field it uses, or a block it renders, outside its data
-// properties it does not use. The "not shown" notes of whole blocks (pointer "/blocks/<i>") are not schema errors.
+// properties it does not use; a block's text for a theme ("/blocks/<i>/themes/<theme>/<field>") only when that theme
+// is view's. The "not shown" notes of whole blocks (pointer "/blocks/<i>") are not schema errors.
 func shownBy(view ManifestCollection, blocksJSON json.RawMessage, pointer string) bool {
 	tok := strings.Split(strings.TrimPrefix(pointer, "/"), "/")
 	for i := range tok {
@@ -247,6 +248,9 @@ func shownBy(view ManifestCollection, blocksJSON json.RawMessage, pointer string
 		b, ok := view.Blocks[bs[at].Type]
 		if !ok {
 			return false // not rendered by that theme either
+		}
+		if len(tok) > 3 && tok[2] == "themes" {
+			return tok[3] == view.theme && (len(tok) < 5 || used(b.Schema, tok[4]))
 		}
 		return len(tok) < 4 || tok[2] != "data" || used(b.Schema, tok[3])
 	}

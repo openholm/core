@@ -12,6 +12,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { inlineMarks } from "../../forms/inline/marks";
 import type { BlockDef } from "../draft";
+import { isThemeTexts } from "../draft";
 import { CardView, CodeView, QuoteView } from "./BlockNode";
 import type { ListStyle } from "./convert";
 import { headingLevels, LIST_NODE, newBlockId, textKindOf } from "./convert";
@@ -28,6 +29,8 @@ function blockAttrs(): Record<string, Attribute> {
       renderHTML: (a) => (typeof a["id"] === "string" ? { "data-block-id": a["id"] } : {}),
     },
     anchor: { default: null, keepOnSplit: false, rendered: false, parseHTML: () => null },
+    // The block's texts for single themes (ThemeTexts); only a card's travel through a copy.
+    themes: { default: null, keepOnSplit: false, rendered: false, parseHTML: () => null },
   };
 }
 
@@ -246,7 +249,7 @@ function liftItem(editor: Editor): boolean {
   const parts: PMNode[] = [];
   if (before.size > 0) parts.push(list.type.create(list.attrs, before));
   const carried = before.size === 0 && after.size === 0;
-  const paragraph = schema.nodes["paragraph"]!.create(carried ? { id: list.attrs["id"], anchor: list.attrs["anchor"] } : null, $from.parent.content);
+  const paragraph = schema.nodes["paragraph"]!.create(carried ? { id: list.attrs["id"], anchor: list.attrs["anchor"], themes: list.attrs["themes"] } : null, $from.parent.content);
   const caret = parts.reduce((n, p) => n + p.nodeSize, 0) + 1;
   parts.push(paragraph);
   if (after.size > 0) {
@@ -344,7 +347,7 @@ const OpenholmBlock = Node.create<{ onOpen: (id: string) => void; types: Readonl
             const v = JSON.parse(el.getAttribute("data-openholm-block") ?? "") as Record<string, unknown>;
             const type = v["type"];
             if (typeof type !== "string" || !this.options.types.has(type)) return false;
-            return { type, data: v["data"] ?? null, raw: null };
+            return { type, data: v["data"] ?? null, themes: isThemeTexts(v["themes"]) ? v["themes"] : null, raw: null };
           } catch {
             return false;
           }
@@ -353,8 +356,8 @@ const OpenholmBlock = Node.create<{ onOpen: (id: string) => void; types: Readonl
     ];
   },
   renderHTML({ node, HTMLAttributes }) {
-    const { type, data, raw } = node.attrs;
-    return ["div", { ...HTMLAttributes, "data-openholm-block": JSON.stringify({ type, data, raw }) }];
+    const { type, data, themes, raw } = node.attrs;
+    return ["div", { ...HTMLAttributes, "data-openholm-block": JSON.stringify({ type, data, themes: themes ?? undefined, raw }) }];
   },
   addKeyboardShortcuts() {
     return {
@@ -418,6 +421,11 @@ const BlockIds = Extension.create({
           const freshIds = new Set(duplicates("id", oldState.doc, state.doc, mapping));
           state.doc.forEach((node, pos) => {
             if (!isRaw(node) && (typeof node.attrs["id"] !== "string" || freshIds.has(pos))) tr.setNodeAttribute(pos, "id", newBlockId());
+          });
+          // A split copies the texts for themes to both parts: the one with the new id gives them up. A card is never
+          // split, so a pasted or duplicated one keeps its own.
+          state.doc.forEach((node, pos) => {
+            if (freshIds.has(pos) && node.type.name !== "openholmBlock" && node.attrs["themes"] !== null) tr.setNodeAttribute(pos, "themes", null);
           });
           for (const pos of duplicates("anchor", oldState.doc, state.doc, mapping)) tr.setNodeAttribute(pos, "anchor", null);
           return tr.docChanged ? tr : null;

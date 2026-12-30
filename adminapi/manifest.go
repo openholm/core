@@ -202,6 +202,7 @@ type ManifestPerms struct {
 
 // ManifestCollection is an editable type the user may open.
 type ManifestCollection struct {
+	theme      string                   // the theme the collection is told for (manifestCollection)
 	Label      string                   `json:"label"`
 	Kind       string                   `json:"kind" doc:"A tag for the admin to pick a screen (\"taxonomy\"); empty for a generic type"`
 	TitleField string                   `json:"titleField"`
@@ -682,6 +683,7 @@ func settingsItems(ctx context.Context, d Deps, u auth.User, siteID int64) ([]mo
 func manifestCollection(def module.CollectionDef, themeID string, sup *theme.Supports, allowed map[string]bool) ManifestCollection {
 	has := func(id string) bool { return id != "" && allowed[id] }
 	c := ManifestCollection{
+		theme: themeID,
 		Label: def.Label, Kind: def.Kind, TitleField: def.TitleField, DescriptionField: def.DescriptionField, FixedSlugs: append([]string{}, def.FixedSlugs...),
 		Fields: def.Fields, Blocks: map[string]ManifestBlock{}, UnavailableBlocks: map[string]ManifestUnavailableBlock{},
 		UnsupportedBlocks: map[string]ManifestUnsupportedBlock{}, Starters: []ManifestStarter{}, Patterns: []ManifestPattern{},

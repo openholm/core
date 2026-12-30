@@ -1,7 +1,8 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Span } from "../../forms/inline/spans";
 import { inlineToSpans, isSpanList, spansToInline } from "../../forms/inline/spans";
-import type { BlockDef } from "../draft";
+import type { BlockDef, ThemeTexts } from "../draft";
+import { isThemeTexts } from "../draft";
 
 // Block types the canvas edits as text, and the canvas node each one becomes.
 export type TextKind = "paragraph" | "heading" | "quote" | "code" | "list";
@@ -82,12 +83,14 @@ function fitsText(kind: TextKind, data: unknown, def: BlockDef | undefined): dat
   }
 }
 
-// A block in the stored shape: an object with a string type, data, and optional string id and anchor.
+// A block in the stored shape: an object with a string type, data, and optional string id and anchor and texts for
+// themes.
 function parts(block: unknown) {
-  if (!isObject(block) || !onlyKeys(block, ["id", "type", "data", "anchor"]) || !("data" in block)) return null;
-  const { id, type, data, anchor } = block;
+  if (!isObject(block) || !onlyKeys(block, ["id", "type", "data", "anchor", "themes"]) || !("data" in block)) return null;
+  const { id, type, data, anchor, themes } = block;
   if (typeof type !== "string" || !optionalString(id) || !optionalString(anchor)) return null;
-  return { id: (id as string | undefined) ?? null, type, data, anchor: (anchor as string | undefined) ?? null };
+  if ("themes" in block && !isThemeTexts(themes)) return null;
+  return { id: (id as string | undefined) ?? null, type, data, anchor: (anchor as string | undefined) ?? null, themes: themes as ThemeTexts | undefined };
 }
 
 // True when the canvas shows the block as text (not as a card).
@@ -103,9 +106,11 @@ function blockToNode(block: unknown, defs: Record<string, BlockDef>): JSONConten
   // Anything off the stored shape is kept whole and shown as a locked card.
   if (!p) return { type: "openholmBlock", attrs: { raw: structuredClone(block) } };
   const { id, type, data, anchor } = p;
+  // The attribute is set only for a block that has texts for themes.
+  const themes = p.themes ? { themes: structuredClone(p.themes) } : {};
   const kind = textKindOf(type, defs);
   if (!kind || !fitsText(kind, data, defs[type])) {
-    return { type: "openholmBlock", attrs: { id, type, data: structuredClone(data), anchor } };
+    return { type: "openholmBlock", attrs: { id, type, data: structuredClone(data), anchor, ...themes } };
   }
   if (kind === "list") {
     const items = (data["items"] as { spans: Span[] }[]).map((it) => {
@@ -113,11 +118,11 @@ function blockToNode(block: unknown, defs: Record<string, BlockDef>): JSONConten
       return content.length > 0 ? { type: "listItem", content } : { type: "listItem" };
     });
     // A numbered list keeps the start it had, if any; a new one from "1. " has none.
-    const attrs = data["style"] === "number" ? { id, anchor, start: data["start"] ?? null } : { id, anchor };
+    const attrs = data["style"] === "number" ? { id, anchor, ...themes, start: data["start"] ?? null } : { id, anchor, ...themes };
     return { type: LIST_NODE[data["style"] as ListStyle], attrs, content: items };
   }
   const withContent = (attrs: Record<string, unknown>, content: JSONContent[]): JSONContent =>
-    content.length > 0 ? { type: TEXT_NODE[kind], attrs: { id, anchor, ...attrs }, content } : { type: TEXT_NODE[kind], attrs: { id, anchor, ...attrs } };
+    content.length > 0 ? { type: TEXT_NODE[kind], attrs: { id, anchor, ...themes, ...attrs }, content } : { type: TEXT_NODE[kind], attrs: { id, anchor, ...themes, ...attrs } };
   switch (kind) {
     case "paragraph":
       return withContent({}, spansToInline(data["spans"] as never));
@@ -183,6 +188,7 @@ function nodeToBlock(node: JSONContent): unknown {
   if (typeof attrs["id"] === "string") block["id"] = attrs["id"];
   block["type"] = type;
   block["data"] = data;
+  if (attrs["themes"] !== undefined && attrs["themes"] !== null) block["themes"] = structuredClone(attrs["themes"]);
   if (typeof attrs["anchor"] === "string") block["anchor"] = attrs["anchor"];
   return block;
 }

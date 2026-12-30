@@ -37,7 +37,7 @@ type EntryOut struct {
 	Status    string          `json:"status" enum:"draft,published,missing" doc:"missing: a list row of a document with no entry in this language (id is empty)"`
 	Title     string          `json:"title"`
 	Fields    json.RawMessage `json:"fields,omitempty" doc:"Any JSON; its schema is the collection's, see the manifest"`
-	Blocks    json.RawMessage `json:"blocks,omitempty" doc:"Any JSON; a list of {id, type, data, anchor?}"`
+	Blocks    json.RawMessage `json:"blocks,omitempty" doc:"Any JSON; a list of {id, type, data, anchor?, themes?}. themes holds texts for one theme: theme id -> field -> text; leave it out to keep them, send {} to remove them"`
 	Live      *LiveOut        `json:"live" doc:"The published copy; null when the entry is not live"`
 	Changed   bool            `json:"changed" doc:"Live, and the draft differs from the live copy"`
 	Issues    []IssueOut      `json:"issues" doc:"Problems of the draft: its schema's, and its files' (missing alt text, a deleted file); publishing is refused while there are any. Empty in lists"`

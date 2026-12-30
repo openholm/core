@@ -1,4 +1,5 @@
 import { shownPointers } from "../forms/fields";
+import { orderedNames } from "../forms/labels";
 import { tokens } from "../forms/pointer";
 import type { FieldErrors, Schema } from "../forms/SchemaForm";
 import { validate } from "../forms/validate";
@@ -72,6 +73,27 @@ export function blockType(block: unknown): string | undefined {
 
 export function blockData(block: unknown): unknown {
   return isObject(block) ? block["data"] : undefined;
+}
+
+// A block's texts for single themes: theme id -> field -> text.
+export type ThemeTexts = Record<string, Record<string, string>>;
+
+export function isThemeTexts(v: unknown): v is ThemeTexts {
+  return isObject(v) && Object.values(v).every((texts) => isObject(texts) && Object.values(texts).every((s) => typeof s === "string"));
+}
+
+export function blockThemes(block: unknown): ThemeTexts | undefined {
+  const themes = isObject(block) ? block["themes"] : undefined;
+  return isThemeTexts(themes) ? themes : undefined;
+}
+
+// The top-level text fields that take a text for a theme, in form order (orderedNames).
+export function themeTextFields(schema: Schema): string[] {
+  const props = isObject(schema["properties"]) ? schema["properties"] : {};
+  return orderedNames(schema).filter((name) => {
+    const p = props[name];
+    return isObject(p) && p["type"] === "string" && (p["x-openholm-text"] === true || p["x-openholm-theme-text"] === true);
+  });
 }
 
 export function blockId(block: unknown): string | undefined {

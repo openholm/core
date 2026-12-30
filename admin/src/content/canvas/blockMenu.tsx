@@ -30,6 +30,7 @@ export function duplicateBlock(ed: Editor, index: number) {
   // The copy gets a new id (from the id plugin) and no anchor: an anchor names one place on the page.
   const attrs: Record<string, unknown> = { ...node.attrs, id: null, anchor: null };
   if ("data" in attrs) attrs["data"] = structuredClone(attrs["data"]);
+  attrs["themes"] = structuredClone(attrs["themes"]);
   view.dispatch(state.tr.insert(at, node.type.create(attrs, node.content, node.marks)));
 }
 

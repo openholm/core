@@ -10,7 +10,8 @@ import type { Span } from "../../forms/inline/spans";
 import { docToSpans, spansToDoc } from "../../forms/inline/spans";
 import { codeSchema, dividerSchema, headingSchema, heroSchema, listSchema, paragraphSchema, quoteSchema } from "../../test/schemas";
 import type { BlockDef, StarterDef, UnavailableDef, UnsupportedDef } from "../draft";
-import { pruneErrors, seedDraft } from "../draft";
+import { pruneErrors, seedDraft, themeTextFields } from "../draft";
+import { duplicateBlock } from "./blockMenu";
 import { Canvas } from "./Canvas";
 import type { CanvasHandle } from "./Canvas";
 import { blocksToDoc, docToBlocks, headingLevels, isTextBlock, newBlockId } from "./convert";
@@ -1083,5 +1084,80 @@ describe("draft helpers", () => {
   it("seeds blocks in the canvas shape", () => {
     const d = seedDraft({ slug: "a", fields: {}, blocks: [{ data: { spans: [{ text: "x" }] }, type: "paragraph", id: "aaaaaa1" }] } as never, defs);
     expect(JSON.stringify(d.blocks)).toBe('[{"id":"aaaaaa1","type":"paragraph","data":{"spans":[{"text":"x"}]}}]');
+  });
+});
+
+describe("texts for a theme", () => {
+  const themes = { console: { eyebrow: "$ whoami" } };
+  const themed: unknown[] = [
+    { id: "e00000001", type: "hero", data: { title: "Hello" }, themes, anchor: "top" },
+    { id: "p00000001", type: "paragraph", data: { spans: [{ text: "Hello world" }] }, themes },
+    { id: "l00000001", type: "list", data: { style: "bullet", items: [{ spans: [{ text: "One" }] }] }, themes },
+  ];
+
+  it("come back from the canvas as they went in", () => {
+    expect(docToBlocks(blocksToDoc(themed, defs))).toEqual(themed);
+    const { editor } = renderCanvas(themed);
+    expect(blocksOf(editor)).toEqual(themed);
+    expect(editor.getJSON().content?.map((n) => n.type)).toEqual(["openholmBlock", "paragraph", "bulletList"]);
+    const plain = [{ id: "e00000001", type: "hero", data: { title: "Hello" } }];
+    expect(Object.keys(docToBlocks(blocksToDoc(plain, defs))[0] as object)).toEqual(["id", "type", "data"]);
+  });
+
+  it("of a wrong shape keep the block whole", () => {
+    for (const bad of [5, [], { console: "x" }, { console: { eyebrow: 1 } }, null]) {
+      const blocks = [{ id: "e00000001", type: "hero", data: { title: "Hello" }, themes: bad }];
+      expect(blocksToDoc(blocks, defs).content?.[0]?.attrs?.["raw"]).toEqual(blocks[0]);
+      expect(docToBlocks(blocksToDoc(blocks, defs))).toEqual(blocks);
+    }
+  });
+
+  it("go with a duplicate, as a copy of their own", () => {
+    const { editor } = renderCanvas([themed[0]]);
+    act(() => duplicateBlock(editor, 0));
+    const [one, copy] = blocksOf(editor) as { id: string; themes: unknown }[];
+    expect(copy!.id).not.toBe(one!.id);
+    expect(copy!.themes).toEqual(themes);
+    expect(copy!.themes).not.toBe(one!.themes);
+  });
+
+  it("go with a card copied to another page", () => {
+    const from = renderCanvas([themed[0]]).editor;
+    const html = from.view.serializeForClipboard(from.state.doc.slice(0, from.state.doc.content.size)).dom.innerHTML;
+    cleanup();
+    const to = renderCanvas([]).editor;
+    act(() => {
+      to.commands.setContent(html);
+    });
+    const [pasted] = blocksOf(to) as Record<string, unknown>[];
+    expect(pasted).toEqual({ id: expect.any(String), type: "hero", data: { title: "Hello" }, themes });
+  });
+
+  it("stay with the part of a split paragraph that keeps the id", () => {
+    const { editor, onChange } = renderCanvas([themed[1]]);
+    act(() => {
+      editor.chain().setTextSelection(6).splitBlock().run();
+    });
+    const blocks = onChange.mock.lastCall![0] as Record<string, unknown>[];
+    expect(blocks).toEqual([
+      { id: "p00000001", type: "paragraph", data: { spans: [{ text: "Hello" }] }, themes },
+      { id: expect.stringMatching(ID), type: "paragraph", data: { spans: [{ text: " world" }] } },
+    ]);
+  });
+
+  it("are offered for the marked top-level strings, in form order", () => {
+    const text = { type: "string", "x-openholm-text": true };
+    expect(themeTextFields({
+      type: "object",
+      "x-openholm-order": ["title"],
+      properties: {
+        eyebrow: { type: "string", "x-openholm-theme-text": true },
+        title: text,
+        note: { type: "string" },
+        items: { type: "array", "x-openholm-text": true },
+      },
+    })).toEqual(["title", "eyebrow"]);
+    expect(themeTextFields({ type: "object", properties: { note: { type: "string" } } })).toEqual([]);
+    expect(themeTextFields({})).toEqual([]);
   });
 });

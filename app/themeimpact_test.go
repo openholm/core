@@ -208,3 +208,32 @@ func TestImpactKeepsHiddenErrors(t *testing.T) {
 	}
 	check("running")
 }
+
+// A text for one theme (a block's themes) is listed for the theme it is written for and for no other.
+func TestImpactNamesAThemeText(t *testing.T) {
+	text := func(id, doc, theme string) module.Entry {
+		return module.Entry{ID: id, DocID: doc, SiteID: 2, Locale: "en", Status: "draft",
+			Blocks:   json.RawMessage(`[{"type":"hero","data":{}}]`),
+			Warnings: []module.FieldError{{Pointer: "/blocks/0/themes/" + theme + "/title", Message: "bad"}}}
+	}
+	parts := supportsParts(t)
+	def := pagesDef(module.CollectionPerms{Edit: "pages.edit"})
+	def.Impl, def.TitleField = themedColl{entries: []module.Entry{text("e1", "d1", "default")}}, "title"
+	def.Fields = json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"}}}`)
+	def.Blocks = func(string) map[string]module.BlockSchema {
+		return map[string]module.BlockSchema{"hero": {Label: "Hero", Schema: json.RawMessage(
+			`{"type":"object","properties":{"title":{"type":"string"}}}`)}}
+	}
+	parts[1] = siteMod{name: "pages", requires: map[string]string{"content": ">=0.1.0"}, fn: func(r module.Registrar) {
+		r.Permission(module.Permission{ID: "pages.edit", Label: "Edit pages", Group: "Pages",
+			Defaults: []string{"editor"}})
+		r.Collection(def)
+	}}
+	parts = append(parts, testTheme(t, "third", map[string]string{
+		"theme.json": `{"id":"third","name":"Third","version":"0.1.0"}`}))
+	e := newAdminEnv(t, parts...)
+	s := createSite(t, e.a, "s.localhost", "sample")
+	wantPages(t, "to the text's theme", themeImpactOf(t, e, "owner", s, "default").HiddenErrorPages,
+		[]adminapi.ImpactPage{{Type: "pages.page", Doc: "d1", Entry: "e1", Locale: "en", Items: []string{"Hero (block 1)"}}})
+	wantPages(t, "to another theme", themeImpactOf(t, e, "owner", s, "third").HiddenErrorPages, nil)
+}
