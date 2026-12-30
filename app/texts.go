@@ -109,10 +109,21 @@ func (a *App) subscribeTexts() {
 // keyInfo says who ships a key: "theme", "module" (with the module), "core" or "unused".
 type keyInfo struct{ source, module string }
 
-// knownKeys are the keys of the site's theme, of its modules that are on and of the core.
-func (a *App) knownKeys(ctx context.Context, siteID int64, th *theme.Theme) (map[string]keyInfo, error) {
+// siteThemes are the themes of s.Themes in their order, the current one first; nil for one the build lacks.
+func (a *App) siteThemes(s site.Site) []*theme.Theme {
+	all := a.themes()
+	var out []*theme.Theme
+	for _, id := range s.Themes() {
+		out = append(out, all[id])
+	}
+	return out
+}
+
+// knownKeys are the keys of the site's themes (siteThemes), of its modules that are on and of the core. A key a module
+// or the core ships too is theirs, unless the current theme ships it.
+func (a *App) knownKeys(ctx context.Context, siteID int64, ths []*theme.Theme) (map[string]keyInfo, error) {
 	known := map[string]keyInfo{}
-	for _, k := range th.Keys() {
+	for _, k := range ths[0].Keys() {
 		known[k] = keyInfo{source: "theme"}
 	}
 	on := map[string]bool{}
@@ -142,6 +153,13 @@ func (a *App) knownKeys(ctx context.Context, siteID int64, th *theme.Theme) (map
 			}
 		}
 	}
+	for _, th := range ths[1:] {
+		for _, k := range th.Keys() {
+			if _, ok := known[k]; !ok {
+				known[k] = keyInfo{source: "theme"}
+			}
+		}
+	}
 	return known, nil
 }
 
@@ -156,28 +174,48 @@ func siteLocales(s site.Site) []string {
 	return out
 }
 
-// shipped is the message of key in locale from the theme, else a module or the core; no fallback.
-func (a *App) shipped(th *theme.Theme, locale, key string) (theme.Message, bool) {
-	if m, ok := th.Message(locale, key); ok {
+// shipped is the message of key in locale from the current theme, else a module or the core, else another theme of
+// the site; no language fallback.
+func (a *App) shipped(ths []*theme.Theme, locale, key string) (theme.Message, bool) {
+	if m, ok := ths[0].Message(locale, key); ok {
 		return m, true
 	}
-	m, ok := a.publicStrings[locale][key]
-	return m, ok
+	if m, ok := a.publicStrings[locale][key]; ok {
+		return m, true
+	}
+	for _, th := range ths[1:] {
+		if m, ok := th.Message(locale, key); ok {
+			return m, true
+		}
+	}
+	return theme.Message{}, false
 }
 
-// pluralKey reports whether the theme, a module or the core ships key with plural forms in any language.
-func (a *App) pluralKey(th *theme.Theme, key string) bool {
-	for _, loc := range th.Locales() {
-		if m, ok := th.Message(loc, key); ok && m.Plural() {
-			return true
+// pluralKey reports whether key has plural forms in any language: as the current theme, a module or the core ship it,
+// and for a key none of them has, as the first other theme of the site that does.
+func (a *App) pluralKey(ths []*theme.Theme, key string) bool {
+	// of reports whether th ships key, and with plural forms in some language.
+	of := func(th *theme.Theme) (has, plural bool) {
+		for _, loc := range th.Locales() {
+			if m, ok := th.Message(loc, key); ok {
+				has, plural = true, plural || m.Plural()
+			}
 		}
+		return has, plural
 	}
+	has, plural := of(ths[0])
 	for _, table := range a.publicStrings {
-		if m, ok := table[key]; ok && m.Plural() {
-			return true
+		if m, ok := table[key]; ok {
+			has, plural = true, plural || m.Plural()
 		}
 	}
-	return false
+	for _, th := range ths[1:] {
+		if has {
+			break
+		}
+		has, plural = of(th)
+	}
+	return plural
 }
 
 // stringsTable is the admin's table of the site's public texts.
@@ -186,8 +224,8 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 	if err != nil {
 		return adminapi.StringsOut{}, err
 	}
-	th := a.themes()[s.Theme]
-	known, err := a.knownKeys(ctx, siteID, th)
+	ths := a.siteThemes(s)
+	known, err := a.knownKeys(ctx, siteID, ths)
 	if err != nil {
 		return adminapi.StringsOut{}, err
 	}
@@ -210,7 +248,7 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 		overs[r.Key][r.Locale] = r
 	}
 	out := adminapi.StringsOut{Theme: s.Theme, Locales: locales, Keys: make([]adminapi.StringKeyOut, 0, len(known))}
-	if th != nil {
+	if th := ths[0]; th != nil {
 		out.Theme = cmp.Or(th.Manifest.Name, s.Theme)
 	}
 	for key, info := range known {
@@ -222,12 +260,12 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 				}
 			}
 		} else {
-			k.Plural = a.pluralKey(th, key)
+			k.Plural = a.pluralKey(ths, key)
 		}
 		for _, loc := range locales {
 			var l adminapi.StringLangOut
 			if info.source != "unused" {
-				_, has := a.shipped(th, loc, key)
+				_, has := a.shipped(ths, loc, key)
 				l.Missing = !has
 				for _, from := range []string{loc, s.DefaultLocale} {
 					// In the default language the site's own text comes first, as on the page.
@@ -235,7 +273,7 @@ func (a *App) stringsTable(ctx context.Context, siteID int64) (adminapi.StringsO
 						l.Default, l.From = r.Value, from
 						break
 					}
-					if m, ok := a.shipped(th, from, key); ok {
+					if m, ok := a.shipped(ths, from, key); ok {
 						l.Default, _ = json.Marshal(m)
 						if from != loc {
 							l.From = from
@@ -267,8 +305,8 @@ func (a *App) putStrings(ctx context.Context, siteID int64, in []adminapi.String
 	if err != nil {
 		return err
 	}
-	th := a.themes()[s.Theme]
-	known, err := a.knownKeys(ctx, siteID, th)
+	ths := a.siteThemes(s)
+	known, err := a.knownKeys(ctx, siteID, ths)
 	if err != nil {
 		return err
 	}
@@ -320,7 +358,7 @@ func (a *App) putStrings(ctx context.Context, siteID int64, in []adminapi.String
 			refuse(i, "text", err.Error())
 			continue
 		}
-		if msg := checkText(m, a.pluralKey(th, e.Key), e.Locale); msg != "" {
+		if msg := checkText(m, a.pluralKey(ths, e.Key), e.Locale); msg != "" {
 			refuse(i, "text", msg)
 			continue
 		}

@@ -10,6 +10,7 @@ import (
 
 	"openholm.com/core/adminapi"
 	"openholm.com/core/module"
+	"openholm.com/core/site"
 	"openholm.com/core/texts"
 )
 
@@ -368,5 +369,42 @@ func TestStringsTableOneLocale(t *testing.T) {
 	}
 	if _, err := a.stringsTableFor(context.Background(), id, "de"); !errors.Is(err, errUnknownLocale) {
 		t.Errorf("de: err = %v, want errUnknownLocale", err)
+	}
+}
+
+func TestStringsOfATest(t *testing.T) {
+	one := testTheme(t, "a", map[string]string{"i18n/en.json": `{"shared.key": "A shared", "shared.n": "A count"}`})
+	two := testTheme(t, "b", map[string]string{"i18n/en.json": `{"b.only": "B only", "shared.key": "B shared",
+		"forms.send": "B send", "shared.n": {"one": "{{.Count}} b", "other": "{{.Count}} bs"},
+		"b.n": {"one": "{{.Count}} x", "other": "{{.Count}} xs"}}`})
+	a, _, _ := newApp(t, textMod(), one, two)
+	s := createSite(t, a, "t.localhost", "a")
+	ctx := context.Background()
+	save := str("en", "b.only", `"Mine"`)
+	if err := a.putStrings(ctx, s.ID, []adminapi.StringIn{save}, 0); err == nil {
+		t.Fatal("saved a key of a theme the site does not use")
+	}
+	if err := a.SaveThemeTest(ctx, s.ID, "x", []site.Arm{{Theme: "b", Share: 10}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	out := table(t, a, s.ID)
+	for _, c := range []struct {
+		key, source, def string
+		plural           bool
+	}{
+		{"b.only", "theme", `"B only"`, false},
+		{"b.n", "theme", `{"one":"{{.Count}} x","other":"{{.Count}} xs"}`, true},
+		{"shared.key", "theme", `"A shared"`, false},
+		{"shared.n", "theme", `"A count"`, false},
+		{"forms.send", "module", `"Send"`, false},
+	} {
+		k := tableKey(t, out, c.key)
+		if l := k.Langs["en"]; k.Source != c.source || k.Plural != c.plural || string(l.Default) != c.def || l.Missing {
+			t.Errorf("%s = %s, plural %v, default %s, missing %v", c.key, k.Source, k.Plural, l.Default, l.Missing)
+		}
+	}
+	mustPut(t, a, s.ID, save)
+	if got := string(tableKey(t, table(t, a, s.ID), "b.only").Langs["en"].Override); got != `"Mine"` {
+		t.Errorf("override = %s", got)
 	}
 }

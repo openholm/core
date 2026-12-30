@@ -102,12 +102,21 @@ type putEntryMenuIn struct {
 	}
 }
 
-// menuSlots are the slots the site's theme declares.
+// menuSlots are the slots the site's themes (s.Themes) declare, the current theme's first; a slot several of them
+// declare has the label of the first.
 func (d Deps) menuSlots(s site.Site) []theme.MenuSlot {
 	if d.MenuSlots == nil {
 		return nil
 	}
-	return d.MenuSlots(s.Theme)
+	var out []theme.MenuSlot
+	for _, id := range s.Themes() {
+		for _, m := range d.MenuSlots(id) {
+			if _, ok := declared(out, m.Slot); !ok {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
 }
 
 func declared(slots []theme.MenuSlot, slot string) (theme.MenuSlot, bool) {

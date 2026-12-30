@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/uptrace/bun"
 	"openholm.com/core/auth"
@@ -853,5 +854,169 @@ func TestManifestExtensions(t *testing.T) {
 	rec = c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
 	if !strings.Contains(rec.Body.String(), `"extensions":{}`) {
 		t.Errorf("manifest without extensions: %s", rec.Body)
+	}
+}
+
+// abManifestEnv is the API with the themes "default" (named A), "b" and "c": A supports the module block hero with its
+// title; B hero with title and lead, quote, the field intro, and has the block card of its own; neither supports video
+// or uses hero's sub or the field summary. c's block gone is of no tested theme.
+func abManifestEnv(t *testing.T) *collEnv {
+	t.Helper()
+	list := func(names ...string) theme.FieldList { return theme.FieldList{Names: names} }
+	a := &theme.Supports{Blocks: map[string]theme.FieldList{"hero": list("title")},
+		Types: map[string]theme.FieldList{"pages.page": list()}}
+	b := &theme.Supports{Blocks: map[string]theme.FieldList{"hero": list("title", "lead"), "quote": list("text")},
+		Types: map[string]theme.FieldList{"pages.page": list("intro")}}
+	object := func(props ...string) json.RawMessage {
+		for i, p := range props {
+			props[i] = `"` + p + `":{"type":"string"}`
+		}
+		return json.RawMessage(`{"type":"object","properties":{` + strings.Join(props, ",") + `}}`)
+	}
+	return newCollEnvFull(t, collPerms, func(def *module.CollectionDef) {
+		def.Fields = object("title", "intro", "summary")
+		def.Blocks = func(th string) map[string]module.BlockSchema {
+			out := map[string]module.BlockSchema{
+				"hero":  {Label: "Hero", Schema: object("title", "lead", "sub")},
+				"quote": {Label: "Quote", Schema: object("text")},
+				"video": {Label: "Video"},
+			}
+			switch th {
+			case "b":
+				out["card"] = module.BlockSchema{Label: "Card", Schema: object("text")}
+			case "c":
+				out["gone"] = module.BlockSchema{Label: "Gone"}
+			}
+			return out
+		}
+	}, func(_ *bun.DB, d *Deps) {
+		d.Themes = func() []theme.Manifest {
+			return []theme.Manifest{{ID: "b", Name: "B", Supports: b}, {ID: "c"},
+				{ID: "default", Name: "A", Supports: a}}
+		}
+		d.MenuSlots = func(id string) []theme.MenuSlot {
+			switch id {
+			case "default":
+				return []theme.MenuSlot{{Slot: "header", Label: "Header"}}
+			case "b":
+				return []theme.MenuSlot{{Slot: "header", Label: "Top"}, {Slot: "promo", Label: "Promo"}}
+			}
+			return nil
+		}
+	})
+}
+
+// abTest saves (and with running also starts) a test of site one with the theme b.
+func (c *collEnv) abTest(running bool) {
+	c.t.Helper()
+	ctx := context.Background()
+	if err := c.sites.SaveTest(ctx, c.s1.ID, "x", []site.Arm{{Theme: "b", Share: 10}}, 0); err != nil {
+		c.t.Fatal(err)
+	}
+	if running {
+		if err := c.sites.StartTest(ctx, c.s1.ID, time.Now(), 0); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+}
+
+func (c *collEnv) rawManifest() (string, Manifest) {
+	c.t.Helper()
+	rec := c.do("GET", fmt.Sprintf("/sites/%d/manifest", c.s1.ID), nil, withCookie(c.cookies["editor"]))
+	if rec.Code != 200 {
+		c.t.Fatalf("manifest = %d %s", rec.Code, rec.Body)
+	}
+	var m Manifest
+	decode(c.t, rec, &m)
+	return rec.Body.String(), m
+}
+
+func TestManifestOfATest(t *testing.T) {
+	c := abManifestEnv(t)
+	before, m := c.rawManifest()
+	if want := []ManifestTheme{{ID: "default", Name: "A"}}; !slices.Equal(m.Site.Themes, want) {
+		t.Errorf("themes without a test = %+v", m.Site.Themes)
+	}
+	if strings.Contains(before, "onlyIn") {
+		t.Errorf("onlyIn without a test: %s", before)
+	}
+	unused := func(schema json.RawMessage) string {
+		var s struct {
+			Properties map[string]map[string]any `json:"properties"`
+		}
+		if err := json.Unmarshal(schema, &s); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for name, p := range s.Properties {
+			if p[module.UnusedMark] == true {
+				out = append(out, name)
+			}
+		}
+		slices.Sort(out)
+		return strings.Join(out, ",")
+	}
+
+	for _, running := range []bool{false, true} {
+		c.abTest(running)
+		_, m := c.rawManifest()
+		if want := []ManifestTheme{{ID: "default", Name: "A"}, {ID: "b", Name: "B"}}; !slices.Equal(m.Site.Themes, want) {
+			t.Errorf("running %v: themes = %+v", running, m.Site.Themes)
+		}
+		pg := m.Collections["pages.page"]
+		if got := slices.Sorted(maps.Keys(pg.Blocks)); !slices.Equal(got, []string{"card", "hero", "quote"}) {
+			t.Fatalf("running %v: blocks = %v", running, got)
+		}
+		for typ, want := range map[string]string{"hero": "", "quote": "B", "card": "B"} {
+			if got := strings.Join(pg.Blocks[typ].OnlyIn, ","); got != want {
+				t.Errorf("running %v: %s onlyIn = %q, want %q", running, typ, got, want)
+			}
+		}
+		if got := unused(pg.Blocks["hero"].Schema); got != "sub" {
+			t.Errorf("running %v: unused hero props = %q, want sub", running, got)
+		}
+		if got := unused(pg.Fields); got != "summary" {
+			t.Errorf("running %v: unused fields = %q, want summary", running, got)
+		}
+		if got := slices.Sorted(maps.Keys(pg.UnsupportedBlocks)); !slices.Equal(got, []string{"video"}) {
+			t.Errorf("running %v: unsupported = %v", running, got)
+		}
+		if got := slices.Sorted(maps.Keys(pg.UnavailableBlocks)); !slices.Equal(got, []string{"gone"}) {
+			t.Errorf("running %v: unavailable = %v", running, got)
+		}
+		if len(pg.Starters) != 1 {
+			t.Errorf("running %v: starters = %+v, want the first theme's", running, pg.Starters)
+		}
+	}
+
+	if err := c.sites.DeleteTest(context.Background(), c.s1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := c.rawManifest(); after != before {
+		t.Errorf("manifest after the test =\n%s\nbefore\n%s", after, before)
+	}
+}
+
+func TestMenuSlotsOfATest(t *testing.T) {
+	c := abManifestEnv(t)
+	editor := withCookie(c.cookies["editor"])
+	put := func() int {
+		return c.do("PUT", fmt.Sprintf("/sites/%d/menus/promo", c.s1.ID), map[string]any{"items": []any{
+			map[string]any{"id": -1, "kind": "link", "url": "/x", "labels": map[string]string{"en": "X"}}}}, editor).Code
+	}
+	if code := put(); code != 404 {
+		t.Errorf("promo without a test = %d, want 404", code)
+	}
+	c.abTest(false)
+	_, m := c.rawManifest()
+	want := []ManifestMenuSlot{{Slot: "header", Label: "Header"}, {Slot: "promo", Label: "Promo"}}
+	if !slices.Equal(m.MenuSlots, want) {
+		t.Errorf("menu slots = %+v, want %+v", m.MenuSlots, want)
+	}
+	if code := put(); code != 200 {
+		t.Errorf("promo in a test = %d", code)
+	}
+	if _, m := c.rawManifest(); len(m.OrphanedMenus) != 0 {
+		t.Errorf("orphaned = %v", m.OrphanedMenus)
 	}
 }

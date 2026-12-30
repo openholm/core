@@ -253,13 +253,14 @@ func shownBy(view ManifestCollection, blocksJSON json.RawMessage, pointer string
 	return false
 }
 
-// hiddenErrors names, each once, the fields and blocks of e with a schema error among the warnings in a value the
-// theme of view shows (shownBy); advice about a valid value is none.
-func (c collCall) hiddenErrors(view ManifestCollection, e module.Entry) []string {
+// hiddenErrors names, each once, the fields and blocks of e with a schema error in a value the theme of view shows and
+// the current one (cur) does not (shownBy). The errors are warnings while no theme of the site shows the value, issues
+// once a tested one does; advice about a valid value is none.
+func (c collCall) hiddenErrors(view, cur ManifestCollection, e module.Entry) []string {
 	var out []string
 	where := c.whereIn(e)
-	for _, w := range e.Warnings {
-		if w.Advice || !shownBy(view, e.Blocks, w.Pointer) {
+	for _, w := range slices.Concat(e.Issues, e.Warnings) {
+		if w.Advice || !shownBy(view, e.Blocks, w.Pointer) || shownBy(cur, e.Blocks, w.Pointer) {
 			continue
 		}
 		name := cmp.Or(where(w.Pointer), fieldLabel(c.def, nil, e.Fields, e.Blocks, w.Pointer))
@@ -320,6 +321,7 @@ func (d Deps) themeImpact(ctx context.Context, u auth.User, s site.Site, to them
 		c := collCall{ctx: ctx, d: d, def: def, user: u, site: s}
 		types := d.unavailableIn(def, to.ID)
 		view := manifestCollection(def, to.ID, to.Supports, nil) // what theme to offers and uses
+		cur := manifestCollection(def, s.Theme, d.themeManifests()[s.Theme].Supports, nil)
 		// The module block types theme to does not support stop showing too.
 		for typ, b := range view.UnsupportedBlocks {
 			types[typ] = ManifestUnavailableBlock{Label: b.Label}
@@ -351,7 +353,7 @@ func (d Deps) themeImpact(ctx context.Context, u auth.User, s site.Site, to them
 					live := slices.DeleteFunc(blocksOf(e.Live.Blocks, types), func(b string) bool { return slices.Contains(draft, b) })
 					gone.add(c, e, r.DocID, live, true)
 				}
-				hidden.add(c, e, r.DocID, c.hiddenErrors(view, e), false)
+				hidden.add(c, e, r.DocID, c.hiddenErrors(view, cur, e), false)
 			}
 		}
 		mayView := c.canView()

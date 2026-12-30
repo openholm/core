@@ -17,6 +17,7 @@ import (
 	"openholm.com/core/menus"
 	"openholm.com/core/module"
 	"openholm.com/core/settings"
+	"openholm.com/core/site"
 	"openholm.com/core/theme"
 )
 
@@ -125,6 +126,14 @@ type ManifestSite struct {
 	EditorListItems int      `json:"editorListItems" doc:"How many list items the editor shows under a closed block card (setting general.editorListItems); 0: all, 5 when unset"`
 	URLMode         string   `json:"urlMode" enum:"unprefixed,prefixed" doc:"Whether every language has a prefix in addresses (prefixed) or only the other languages (unprefixed)"`
 	EditLocales     []string `json:"editLocales" nullable:"false" doc:"The languages this user may change on the site; empty: all of them (an owner always)"`
+	// Themes are Site.Themes with their names.
+	Themes []ManifestTheme `json:"themes" nullable:"false" doc:"The current theme first, then those of a theme test"`
+}
+
+// ManifestTheme names a compiled theme.
+type ManifestTheme struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // ManifestItem is a menu entry.
@@ -178,6 +187,8 @@ type ManifestBlock struct {
 	Icon   string          `json:"icon,omitempty" enum:"pilcrow,heading,list,quote,code,minus,image,images,video,panel-top,square,layout-grid,chart-column,clock,info,mouse-pointer-click,list-ordered,text-cursor-input,download,puzzle,key-round,newspaper,star,link,list-checks,terminal,table,circle-help,rows-3,building,monitor,tag,footprints,sparkles,briefcase,box" doc:"The block's icon on its card and in the slash menu; absent: the generic one"`
 	Group  string          `json:"group,omitempty" enum:"text,media,sections" doc:"The slash menu group; absent: sections"`
 	Kind   string          `json:"kind,omitempty" enum:"global" doc:"global: the block places a global block (data {doc}); not in the slash menu's Blocks list. Absent: an ordinary block"`
+	// OnlyIn is set while the site has a theme test and only some of its themes show the block.
+	OnlyIn []string `json:"onlyIn,omitempty" doc:"The tested themes that show it, when not all do"`
 }
 
 // ManifestPerms says what the user may do with a collection on the site.
@@ -267,7 +278,7 @@ type ManifestMenuSlot struct {
 // Manifest is what the admin renders its generic screens from.
 type Manifest struct {
 	Site      ManifestSite       `json:"site"`
-	MenuSlots []ManifestMenuSlot `json:"menuSlots" nullable:"false" doc:"The menu slots of the site's theme, in its order"`
+	MenuSlots []ManifestMenuSlot `json:"menuSlots" nullable:"false" doc:"Slots of the site.themes, the current's first"`
 	// OrphanedMenus lets the Menus screen reach stored menus when the theme declares no slot at all.
 	OrphanedMenus []string                      `json:"orphanedMenus" nullable:"false" doc:"Slots with stored items the theme does not declare; empty without menus.edit"`
 	Permissions   []string                      `json:"permissions" nullable:"false" doc:"What the user may do on the site, in registration order"`
@@ -379,7 +390,11 @@ func registerManifestOps(api huma.API, d Deps) {
 			return nil, fail(ctx, "site hosts", err)
 		}
 		m.Site = ManifestSite{ID: st.ID, Name: st.Name, DefaultLocale: st.DefaultLocale, Hosts: hosts, TimeZone: "UTC", URLMode: string(st.URLMode),
-			EditLocales: []string{}}
+			EditLocales: []string{}, Themes: []ManifestTheme{}}
+		all := d.themeManifests()
+		for _, id := range st.Themes() {
+			m.Site.Themes = append(m.Site.Themes, ManifestTheme{ID: id, Name: cmp.Or(all[id].Name, id)})
+		}
 		if !u.IsOwner {
 			scope, err := d.Auth.SiteLocales(ctx, u.ID, st.ID)
 			if err != nil {
@@ -420,11 +435,7 @@ func registerManifestOps(api huma.API, d Deps) {
 			} else if !on {
 				continue
 			}
-			c := manifestCollection(def, st.Theme, d.themeManifests()[st.Theme].Supports, allowed)
-			c.UnavailableBlocks = d.unavailableIn(def, st.Theme)
-			c.Starters = d.startersFor(st.Theme, def.Type)
-			c.Patterns = d.patternsFor(st.Theme, c.Blocks)
-			m.Collections[def.Type] = c
+			m.Collections[def.Type] = d.siteCollection(def, d.testedThemes(st), allowed)
 			route := def.Route
 			if route == "" {
 				route = "/c/" + def.Type
@@ -459,6 +470,91 @@ func registerManifestOps(api huma.API, d Deps) {
 		d.addModuleBadges(ctx, st.ID, u.ID, m.Sections)
 		return &manifestResp{Body: m}, nil
 	})
+}
+
+// testedThemes are s.Themes without those of the test that the build lacks: they show nothing. The first stays.
+func (d Deps) testedThemes(s site.Site) []string {
+	all := d.themeManifests()
+	themes := s.Themes()
+	out := themes[:1:1]
+	for _, id := range themes[1:] {
+		if _, ok := all[id]; ok {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// siteCollection is def for the admin on a site prepared for themes (the current one first, at least one): a block
+// type is offered when any of them shows it, a field or block property is marked unused when none that could show it
+// uses it. Starters and patterns are the current theme's. With one theme it is that theme's manifestCollection.
+func (d Deps) siteCollection(def module.CollectionDef, themes []string, allowed map[string]bool) ManifestCollection {
+	all := d.themeManifests()
+	views := make([]ManifestCollection, len(themes))
+	for i, id := range themes {
+		views[i] = manifestCollection(def, id, all[id].Supports, allowed)
+	}
+	c := views[0]
+	c.UnavailableBlocks = d.unavailableIn(def, themes[0])
+	c.Starters = d.startersFor(themes[0], def.Type)
+	c.Patterns = d.patternsFor(themes[0], c.Blocks)
+	if len(themes) == 1 {
+		return c
+	}
+	var fields []string
+	for i, id := range themes {
+		unused := module.UnusedTypeFields(all[id].Supports, def.Type, def.Fields, def.TitleField)
+		if i == 0 {
+			fields = unused
+		} else {
+			fields = both(fields, unused)
+		}
+	}
+	if len(def.Fields) > 0 {
+		c.Fields = module.MarkUnused(def.Fields, fields)
+	}
+	if def.Blocks == nil {
+		return c
+	}
+
+	blocks, unsupported := map[string]ManifestBlock{}, map[string]ManifestUnsupportedBlock{}
+	shownIn, unused := map[string][]string{}, map[string][]string{}
+	for i, id := range themes {
+		schemas := def.Blocks(id)
+		for typ := range schemas {
+			delete(c.UnavailableBlocks, typ)
+		}
+		maps.Copy(unsupported, views[i].UnsupportedBlocks)
+		for typ, b := range views[i].Blocks {
+			// The theme's own blocks have no supports list, so this marks nothing on them.
+			names := module.UnusedBlockFields(all[id].Supports, typ, schemas[typ].Schema)
+			if _, seen := blocks[typ]; seen {
+				names = both(unused[typ], names)
+			} else {
+				if len(schemas[typ].Schema) > 0 {
+					b.Schema = schemas[typ].Schema
+				}
+				blocks[typ] = b
+			}
+			unused[typ] = names
+			shownIn[typ] = append(shownIn[typ], cmp.Or(all[id].Name, id))
+		}
+	}
+	for typ, b := range blocks {
+		b.Schema = module.MarkUnused(b.Schema, unused[typ])
+		if len(shownIn[typ]) < len(themes) {
+			b.OnlyIn = shownIn[typ]
+		}
+		blocks[typ] = b
+		delete(unsupported, typ)
+	}
+	c.Blocks, c.UnsupportedBlocks = blocks, unsupported
+	return c
+}
+
+// both are the names of a that b holds too.
+func both(a, b []string) []string {
+	return slices.DeleteFunc(slices.Clone(a), func(n string) bool { return !slices.Contains(b, n) })
 }
 
 // patternsFor lists the patterns of the theme whose every block type is one of blocks (a collection's offered ones).

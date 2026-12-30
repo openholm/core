@@ -137,3 +137,68 @@ func TestMCPThemeImpactNamesPages(t *testing.T) {
 		t.Errorf("theme_impact = %+v", got)
 	}
 }
+
+// A value the current theme hides and another shows stays listed for that theme once a test makes its schema error an
+// issue of the page; an error the current theme shows as well is not one the switch brings.
+func TestImpactKeepsHiddenErrors(t *testing.T) {
+	bad := func(pointers ...string) (out []module.FieldError) {
+		for _, p := range pointers {
+			out = append(out, module.FieldError{Pointer: p, Message: "bad"})
+		}
+		return out
+	}
+	paragraph, hero := json.RawMessage(`[{"type":"paragraph","data":{}}]`), json.RawMessage(`[{"type":"hero","data":{}}]`)
+	entry := func(id, doc string, blocks json.RawMessage) module.Entry {
+		return module.Entry{ID: id, DocID: doc, SiteID: 2, Locale: "en", Status: "draft", Blocks: blocks}
+	}
+	entries := []module.Entry{entry("e1", "d1", paragraph), entry("e2", "d2", paragraph), entry("e3", "d3", hero),
+		entry("e4", "d4", paragraph)}
+	hidden := [][]module.FieldError{bad("/fields/summary"), bad("/blocks/0/data/note"), bad("/blocks/0/data/title"), nil}
+	for i := range entries {
+		entries[i].Warnings = hidden[i]
+	}
+	entries[3].Issues = bad("/fields/intro", "/blocks/0/data/text") // the current theme shows both
+	parts := supportsParts(t)
+	def := pagesDef(module.CollectionPerms{Edit: "pages.edit"})
+	def.Impl, def.TitleField = themedColl{entries: entries}, "title"
+	def.Fields = json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"},"summary":{"type":"string"},"intro":{"type":"string"}}}`)
+	def.Blocks = func(string) map[string]module.BlockSchema {
+		return map[string]module.BlockSchema{
+			"paragraph": {Label: "Paragraph", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"},"note":{"type":"string"}}}`)},
+			"hero":      {Label: "Hero", Schema: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string"}}}`)},
+		}
+	}
+	parts[1] = siteMod{name: "pages", requires: map[string]string{"content": ">=0.1.0"}, fn: func(r module.Registrar) {
+		r.Permission(module.Permission{ID: "pages.edit", Label: "Edit pages", Group: "Pages", Defaults: []string{"editor"}})
+		r.Collection(def)
+	}}
+	e := newAdminEnv(t, parts...)
+	s := createSite(t, e.a, "s.localhost", "sample")
+	ctx := context.Background()
+	page := func(doc, id string, items ...string) adminapi.ImpactPage {
+		return adminapi.ImpactPage{Type: "pages.page", Doc: doc, Entry: id, Locale: "en", Items: items}
+	}
+	want := []adminapi.ImpactPage{page("d1", "e1", "summary"), page("d2", "e2", "Paragraph (block 1)"),
+		page("d3", "e3", "Hero (block 1)")}
+	check := func(what string) {
+		t.Helper()
+		got := themeImpactOf(t, e, "owner", s, "default")
+		wantPages(t, what+": hiddenErrorPages", got.HiddenErrorPages, want)
+		if got.PagesWithHiddenErrors != 3 {
+			t.Errorf("%s: count = %d, want 3", what, got.PagesWithHiddenErrors)
+		}
+	}
+	check("without a test")
+	if err := e.a.SaveThemeTest(ctx, s.ID, "x", []site.Arm{{Theme: "default", Share: 10}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	// A tested theme shows the values: their errors are issues of the page now.
+	for i := range hidden {
+		entries[i].Issues, entries[i].Warnings = append(entries[i].Issues, hidden[i]...), nil
+	}
+	check("draft")
+	if err := e.a.StartThemeTest(ctx, s.ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	check("running")
+}

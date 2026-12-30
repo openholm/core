@@ -92,7 +92,7 @@ type IssueOut struct {
 var blockAt = regexp.MustCompile(`^/blocks/([0-9]+)(/|$)`)
 
 // whereIn names where pointer points in e, as the editor does (admin content/UnshownErrors whereOf): "<block label>
-// (block N)" for a block, by the label of its type on the site's theme, another compiled theme's or the type itself;
+// (block N)" for a block, by the label of its type on the site's themes, another compiled theme's or the type itself;
 // "" for anything else.
 func (c collCall) whereIn(e module.Entry) func(pointer string) string {
 	var blocks []struct {
@@ -110,8 +110,8 @@ func (c collCall) whereIn(e module.Entry) func(pointer string) string {
 			return ""
 		}
 		typ := blocks[i].Type
-		if labels == nil && c.def.Blocks != nil {
-			labels = c.def.Blocks(c.site.Theme)
+		if labels == nil {
+			labels = BlockSchemas(c.def, c.site.Themes())
 		}
 		label := labels[typ].Label
 		if label == "" {
