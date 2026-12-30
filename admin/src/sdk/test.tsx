@@ -48,8 +48,10 @@ export interface FakeApi {
 }
 
 const baseManifest = {
-  site: { id: 1, name: "site.test", hosts: ["site.test"], defaultLocale: "en", urlMode: "unprefixed", timeZone: "UTC", editLocales: [], editorListItems: [],
-    themes: [{ id: "default", name: "Default" }] },
+  site: {
+    id: 1, name: "site.test", hosts: ["site.test"], defaultLocale: "en", urlMode: "unprefixed", timeZone: "UTC",
+    editLocales: [], editorListItems: [], themes: [{ id: "default", name: "Default" }],
+  },
   menuSlots: [],
   orphanedMenus: [],
   permissions: [],

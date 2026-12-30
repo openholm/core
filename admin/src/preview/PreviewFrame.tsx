@@ -69,7 +69,8 @@ type Phase = "loading" | "updating" | "ready";
 
 // The entry's draft on the site host, framed.
 export function PreviewFrame({
-  type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare, phone = false, theme, onTheme,
+  type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare,
+  phone = false, theme, onTheme,
 }: PreviewFrameProps) {
   const { site, manifest } = useShell();
   const { link, failed, retry, renewIfDue } = usePanelLink(site.id, type, entryId);

@@ -90,6 +90,9 @@ function ShareBody({ type, entryId, theme }: { type: string; entryId: string; th
     else if (!ok) toast.push({ message: t("link.copyFailed"), tone: "error" });
   }
 
+  // The token holds no theme: the address of an active link takes the chosen one too.
+  const themed = (url: string) => (theme === null ? url : withTheme(url, theme));
+
   async function revoke(id: string) {
     setRevoking(id);
     try {
@@ -148,10 +151,10 @@ function ShareBody({ type, entryId, theme }: { type: string; entryId: string; th
                 <span className={styles.itemActions}>
                   {l.url && (
                     <>
-                      <Button size="sm" onClick={() => void copy(l.id, l.url!)}>
+                      <Button size="sm" onClick={() => void copy(l.id, themed(l.url!))}>
                         {copied === l.id ? t("share.copied") : t("share.copy")}
                       </Button>
-                      <Button size="sm" onClick={() => window.open(l.url, "_blank", "noopener")}>
+                      <Button size="sm" onClick={() => window.open(themed(l.url!), "_blank", "noopener")}>
                         {t("share.open")}
                       </Button>
                     </>

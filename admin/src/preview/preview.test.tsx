@@ -840,8 +840,10 @@ describe("preview in a tested theme", () => {
 
   it("carries the theme into the share link and the new window", async () => {
     const shared = { url: `${SITE}/_preview/share2`, expiresAt: "2026-11-19T10:00:00Z" };
+    const row = { id: "s1", expiresAt: shared.expiresAt, showContact: true, url: `${SITE}/_preview/one` };
     signedIn({
       ...testing,
+      ["GET " + ONE + "/previews"]: () => json([row]),
       ["POST " + ONE + "/preview"]: async (req) =>
         ((await req.clone().json()) as { kind: string }).kind === "panel" ? panel() : json(shared, 201),
     });
@@ -861,8 +863,15 @@ describe("preview in a tested theme", () => {
     const link = (await within(dialog).findByLabelText("Link")) as HTMLInputElement;
     expect(link.value).toBe(`${SITE}/_preview/share2?theme=kit`);
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    // The new link's Copy comes before those of the active links.
+    await user.click(within(dialog).getAllByRole("button", { name: "Copy" })[0]!);
     expect(write).toHaveBeenCalledWith(`${SITE}/_preview/share2?theme=kit`);
+    // An active link takes it too: its token holds no theme.
+    const active = within(dialog).getByRole("listitem");
+    await user.click(within(active).getByRole("button", { name: "Copy" }));
+    expect(write).toHaveBeenLastCalledWith(`${SITE}/_preview/one?theme=kit`);
+    await user.click(within(active).getByRole("button", { name: "Open" }));
+    expect(window.open).toHaveBeenLastCalledWith(`${SITE}/_preview/one?theme=kit`, "_blank", "noopener");
     await user.click(within(dialog).getByRole("button", { name: "Close" }));
 
     // The header's own "open in new window" of Edit takes it too.
