@@ -141,6 +141,8 @@ function ExistingEntry({ type, id }: { type: string; id: string }) {
   const query = useEntry(site.id, type, id);
   // Bumped after a reload so the editor starts again from the fresh entry.
   const [generation, setGeneration] = useState(0);
+  // The theme looked at in the preview of a theme test: kept while the editor is open, also over a reload.
+  const [theme, setTheme] = useState<string | null>(null);
   // The palette lists the documents opened lately (empty query).
   const loadedTitle = query.data ? query.data.title || t("list.untitled") : undefined;
   const collection = manifest.collections[type];
@@ -182,7 +184,19 @@ function ExistingEntry({ type, id }: { type: string; id: string }) {
   async function reload() {
     if (await latest()) setGeneration((g) => g + 1);
   }
-  return <EditorBody key={`${id}:${generation}`} type={type} entry={query.data} reload={reload} latest={latest} />;
+  // A choice that left the test counts for nothing.
+  const previewTheme = manifest.site.themes.some((th) => th.id === theme) ? theme : null;
+  return (
+    <EditorBody
+      key={`${id}:${generation}`}
+      type={type}
+      entry={query.data}
+      reload={reload}
+      latest={latest}
+      previewTheme={previewTheme}
+      onPreviewTheme={setTheme}
+    />
+  );
 }
 
 const freshFields = (e: Entry) => (isObject(e.fields) ? e.fields : {});
@@ -203,6 +217,9 @@ interface EditorBodyProps {
   reload?: () => Promise<void>;
   // Refetches the entry without touching what is being edited.
   latest?: () => Promise<Entry | null>;
+  // Of the preview in a theme test; missing for a new page, which has no preview.
+  previewTheme?: string | null;
+  onPreviewTheme?: (theme: string) => void;
 }
 
 // A manifest without unavailable block types (one from before M6, a test fixture).
@@ -211,7 +228,7 @@ const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
 const NO_STARTERS: StarterDef[] = [];
 const NO_PATTERNS: PatternDef[] = [];
 
-function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
+function EditorBody({ type, entry, reload, latest, previewTheme = null, onPreviewTheme }: EditorBodyProps) {
   const { me, site, manifest, lang } = useShell();
   const collection = manifest.collections[type]!;
   const { perms } = collection;
@@ -376,7 +393,7 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
   const panelRef = useRef(panel);
   panelRef.current = panel;
   const onBlockAction = useBlockActions(canvas, view.inCanvas, confirm);
-  const openInTab = useOpenInTab(type, entry?.id ?? "");
+  const openInTab = useOpenInTab(type, entry?.id ?? "", previewTheme);
   const root = useRef<HTMLDivElement>(null);
   const listed = useRef<HTMLDivElement>(null);
   // The publish, unpublish or discard in flight: a save waits for it, then reads the version it returned.
@@ -1007,6 +1024,8 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
         full={view.mode === "preview"}
         onBack={() => view.setMode("edit")}
         phone={phone}
+        theme={previewTheme}
+        onTheme={(theme) => onPreviewTheme?.(theme)}
         onShare={canEdit ? () => setSharing(true) : undefined}
       />
     );
@@ -1237,7 +1256,10 @@ function EditorBody({ type, entry, reload, latest }: EditorBodyProps) {
           {langs.review}
         </LayerScreen>
       )}
-      {!isNew && hasPreview && <ShareDialog open={sharing} onClose={() => setSharing(false)} type={type} entryId={entry.id} title={crumbTitle} />}
+      {!isNew && hasPreview && (
+        <ShareDialog open={sharing} onClose={() => setSharing(false)} type={type} entryId={entry.id} title={crumbTitle}
+          theme={previewTheme} />
+      )}
       {scheduling && entry && (
         <ScheduleSheet
           title={crumbTitle}

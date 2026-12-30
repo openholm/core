@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
 import { Button, IconButton, InlineAlert } from "../ui";
+import control from "../ui/control.module.css";
+import { withTheme } from "./api";
 import type { BlockAction } from "./bridge";
 import { listen, send } from "./bridge";
 import type { Device } from "./DeviceToggle";
@@ -58,15 +60,20 @@ export interface PreviewFrameProps {
   onShare?: () => void;
   // On a phone: the page at the screen's own width, without the toolbar.
   phone?: boolean;
+  // The theme of a theme test chosen to look at; null: the current one.
+  theme: string | null;
+  onTheme: (theme: string) => void;
 }
 
 type Phase = "loading" | "updating" | "ready";
 
 // The entry's draft on the site host, framed.
-export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare, phone = false }: PreviewFrameProps) {
-  const { site } = useShell();
+export function PreviewFrame({
+  type, entryId, address, savedAt, highlight, onSelect, onField, onAction, full, onBack, onShare, phone = false, theme, onTheme,
+}: PreviewFrameProps) {
+  const { site, manifest } = useShell();
   const { link, failed, retry, renewIfDue } = usePanelLink(site.id, type, entryId);
-  const openInTab = useOpenInTab(type, entryId);
+  const openInTab = useOpenInTab(type, entryId, theme);
   const [device, setDevice] = useState<Device>("desktop");
   const [phase, setPhase] = useState<Phase>("loading");
   // Blocks the page marked; null until it reports.
@@ -147,7 +154,7 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
 
   // A renewed token loads the page again.
   const shownUrl = useRef<string | null>(null);
-  const url = link?.url ?? null;
+  const url = link ? (theme === null ? link.url : withTheme(link.url, theme)) : null;
   useEffect(() => {
     if (url === null) return;
     if (shownUrl.current !== null && shownUrl.current !== url) setPhase("updating");
@@ -175,11 +182,29 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
   // The site's host and the address, as the canvas meta line shows them; the token stays in the frame's src.
   const shown = `${site.host}${address}`;
 
+  // Only a site with a theme test has more than one theme; the current one comes first.
+  const themes = manifest.site.themes;
+  const themeSelect = themes.length > 1 && (
+    <select
+      aria-label={t("preview.theme")}
+      value={theme ?? themes[0]?.id}
+      onChange={(e) => onTheme(e.target.value)}
+      className={`${control.control} ${styles.theme}`}
+    >
+      {themes.map((th) => (
+        <option key={th.id} value={th.id}>
+          {th.name}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <div className={styles.preview}>
       {!phone && (
         <div className={styles.bar}>
           <DeviceToggle value={device} onChange={setDevice} />
+          {themeSelect}
           <span className={styles.url}>{shown}</span>
           <span className={styles.caption}>{t("preview.draft")}</span>
           {full && marks !== 0 && <span className={styles.caption}>{t("preview.clickHint")}</span>}
@@ -196,6 +221,7 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
           )}
         </div>
       )}
+      {phone && themeSelect && <div className={styles.themeRow}>{themeSelect}</div>}
       <div className={`${styles.area} ${phone ? styles.areaPhone : ""}`}>
         {marks === 0 && (
           <p role="note" className={styles.note}>
@@ -214,14 +240,14 @@ export function PreviewFrame({ type, entryId, address, savedAt, highlight, onSel
           </InlineAlert>
         )}
         <div ref={box.ref} className={styles.viewport}>
-          {link && origin && (
+          {url !== null && origin && (
             <div className={styles.device} style={{ width: width * scale, height: box.height || undefined }}>
               {/* The page runs at the site origin, never the admin's, so scripts plus its own origin cannot reach the admin;
                   no top navigation, popups or forms. */}
               <iframe
                 ref={frame}
                 title={t("preview.frame")}
-                src={link.url}
+                src={url}
                 sandbox="allow-scripts allow-same-origin"
                 referrerPolicy="no-referrer"
                 className={styles.frame}

@@ -38,6 +38,8 @@ func abTheme(t *testing.T, id string) module.Theme {
 		"templates/page.html": tpl("page", "THEME"),
 		"templates/404.html":  tpl("404", "NOTFOUND"),
 		"templates/500.html":  tpl("500", "BROKEN"),
+		"templates/note.html": `{{define "note"}}<!doctype html><html><head></head><body>NOTE=` + id +
+			` {{ .T "x" }} <p>{{.Data}}</p></body></html>{{end}}`,
 		"i18n/en.json":        `{"x":"x-` + id + `"}`,
 		"i18n/uk.json":        `{"x":"x-` + id + `"}`,
 	})

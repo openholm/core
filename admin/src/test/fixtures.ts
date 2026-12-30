@@ -45,7 +45,8 @@ export function manifestOf(siteId = 1, withSettings = false, perms: Partial<type
     );
   }
   return {
-    site: { id: siteId, name: siteId === 1 ? "site.test" : "studio", hosts: [], defaultLocale: "en", urlMode: "unprefixed" },
+    site: { id: siteId, name: siteId === 1 ? "site.test" : "studio", hosts: [], defaultLocale: "en", urlMode: "unprefixed",
+      themes: [{ id: "default", name: "Default" }] },
     permissions: ["pages.create"],
     sections,
     collections: {

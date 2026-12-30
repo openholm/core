@@ -589,6 +589,7 @@
   "preview.device.desktop": "Desktop",
   "preview.device.tablet": "Tablet",
   "preview.device.mobile": "Mobile",
+  "preview.theme": "Theme",
   "preview.frame": "Website preview",
   "preview.resize": "Resize preview",
   "preview.draft": "Draft preview",

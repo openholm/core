@@ -4,13 +4,13 @@ import { t } from "../i18n/t";
 import { useShell } from "../shell/context";
 import { Button, Checkbox, copyText, InlineAlert, Modal, Segmented, Skeleton, TextField, useToast } from "../ui";
 import type { PreviewLink, ShareTtl } from "./api";
-import { useShareCalls, useShareLinks } from "./api";
+import { useShareCalls, useShareLinks, withTheme } from "./api";
 import styles from "./preview.module.css";
 
 const TTLS: ShareTtl[] = ["24h", "72h", "168h"];
 
 // "Open in new tab": a fresh 24 h share link in a new tab.
-export function useOpenInTab(type: string, entryId: string) {
+export function useOpenInTab(type: string, entryId: string, theme: string | null) {
   const { site } = useShell();
   const calls = useShareCalls(site.id, type, entryId);
   const toast = useToast();
@@ -21,7 +21,7 @@ export function useOpenInTab(type: string, entryId: string) {
       const link = await calls.create("24h", true);
       if (tab) {
         tab.opener = null;
-        tab.location.href = link.url;
+        tab.location.href = withTheme(link.url, theme);
       }
     } catch {
       tab?.close();
@@ -36,6 +36,8 @@ export interface ShareDialogProps {
   type: string;
   entryId: string;
   title: string;
+  // The theme chosen in the preview, for the link being made; null: the current one.
+  theme: string | null;
 }
 
 // Share links of the draft: expiry, copy, the active links with Revoke.
@@ -47,7 +49,7 @@ export function ShareDialog({ open, onClose, title, ...rest }: ShareDialogProps)
   );
 }
 
-function ShareBody({ type, entryId }: { type: string; entryId: string }) {
+function ShareBody({ type, entryId, theme }: { type: string; entryId: string; theme: string | null }) {
   const { site } = useShell();
   const toast = useToast();
   const links = useShareLinks(site.id, type, entryId, true);
@@ -101,6 +103,7 @@ function ShareBody({ type, entryId }: { type: string; entryId: string }) {
   }
 
   const rows = links.data ?? [];
+  const createdUrl = created ? withTheme(created.url, theme) : "";
   return (
     <div className={styles.share}>
       <div className={styles.shareRow}>
@@ -117,8 +120,10 @@ function ShareBody({ type, entryId }: { type: string; entryId: string }) {
       {created && (
         <div className={styles.created}>
           <div className={`${styles.shareRow} ${styles.linkRow}`}>
-            <TextField label={t("share.link")} value={created.url} readOnly onFocus={(e) => e.currentTarget.select()} />
-            <Button onClick={() => void copy("new", created.url)}>{copied === "new" ? t("share.copied") : t("share.copy")}</Button>
+            <TextField label={t("share.link")} value={createdUrl} readOnly onFocus={(e) => e.currentTarget.select()} />
+            <Button onClick={() => void copy("new", createdUrl)}>
+              {copied === "new" ? t("share.copied") : t("share.copy")}
+            </Button>
           </div>
           {copyFailed && <InlineAlert tone="error">{t("link.copyFailed")}</InlineAlert>}
           <p className={styles.caption}>{t("share.until", { date: formatDateTime(created.expiresAt) })}</p>

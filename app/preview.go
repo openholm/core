@@ -65,6 +65,7 @@ func (a *App) collection(typ string) (module.CollectionDef, bool) {
 
 // servePreview renders the draft a token names, on the token's own site only. Anything that
 // does not lead to a live token for an existing entry of this site answers 410.
+// ?theme=<id> renders it in another theme of the site's test; the cookie of the test counts for nothing here.
 func (a *App) servePreview(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
@@ -78,6 +79,11 @@ func (a *App) servePreview(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	s, _ := site.FromContext(ctx)
+	if theme := r.URL.Query().Get("theme"); slices.Contains(s.Themes(), theme) && a.themes()[theme] != nil {
+		s.Theme = theme
+		ctx = site.WithSite(ctx, s)
+		r = r.WithContext(ctx)
+	}
 	tok, err := a.previews.Resolve(ctx, chi.URLParam(r, "token"), a.now())
 	if errors.Is(err, preview.ErrExpired) {
 		a.previewExpired(w, r)

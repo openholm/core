@@ -132,6 +132,25 @@
   padding: 0 var(--openholm-space-8);
 }
 
+/* The theme of a theme test: compact in the toolbar (two classes outrank the shared control). */
+.bar .theme {
+  flex: none;
+  width: auto;
+  max-width: 160px;
+  min-height: var(--openholm-size-control-sm);
+  height: var(--openholm-size-control-sm);
+  padding: 0 var(--openholm-space-6);
+  font-size: var(--openholm-type-small-size);
+}
+
+/* On a phone it has its own row above the page. */
+.themeRow {
+  flex: none;
+  padding: var(--openholm-space-8) var(--openholm-space-16);
+  border-bottom: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  background: var(--openholm-color-surface);
+}
+
 .area {
   flex: 1;
   display: flex;

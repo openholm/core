@@ -797,6 +797,82 @@ describe("share links", () => {
   });
 });
 
+describe("preview in a tested theme", () => {
+  const THEMES = [
+    { id: "docs", name: "Docs" },
+    { id: "kit", name: "Console kit" },
+  ];
+  const testing: Routes = {
+    "GET /sites/1/manifest": () => {
+      const m = manifestOf(1);
+      return json({ ...m, site: { ...m.site, themes: THEMES } });
+    },
+    ["GET " + ONE]: () => json(entryOf()),
+    ["GET " + ONE + "/previews"]: () => json([]),
+    ["POST " + ONE + "/preview"]: () => panel(),
+  };
+  const select = () => screen.getByRole("combobox", { name: "Theme" }) as HTMLSelectElement;
+  const src = () => frame().getAttribute("src");
+
+  it("reloads the frame in the chosen theme and keeps the choice", async () => {
+    const api = signedIn(testing);
+    renderApp("/c/pages/e1");
+    await openSplit();
+    expect(Array.from(select().options, (o) => o.textContent)).toEqual(["Docs", "Console kit"]);
+    expect(select().value).toBe("docs");
+    fireEvent.change(select(), { target: { value: "kit" } });
+    await framed("tok1?theme=kit");
+    fireEvent.click(screen.getByRole("radio", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await framed("tok1?theme=kit");
+    expect(select().value).toBe("kit");
+    // The same token: a theme is only a parameter of the address.
+    expect(api.count("POST " + ONE + "/preview")).toBe(1);
+  });
+
+  it("has no select with one theme", async () => {
+    signedIn({ ["GET " + ONE]: () => json(entryOf()), ["POST " + ONE + "/preview"]: () => panel() });
+    renderApp("/c/pages/e1");
+    await openSplit();
+    expect(screen.queryByRole("combobox", { name: "Theme" })).toBeNull();
+    expect(src()).toBe(`${SITE}/_preview/tok1`);
+  });
+
+  it("carries the theme into the share link and the new window", async () => {
+    const shared = { url: `${SITE}/_preview/share2`, expiresAt: "2026-11-19T10:00:00Z" };
+    signedIn({
+      ...testing,
+      ["POST " + ONE + "/preview"]: async (req) =>
+        ((await req.clone().json()) as { kind: string }).kind === "panel" ? panel() : json(shared, 201),
+    });
+    const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    renderApp("/c/pages/e1");
+    const user = userEvent.setup();
+    await openSplit();
+    fireEvent.change(select(), { target: { value: "kit" } });
+
+    await user.click(screen.getByRole("button", { name: "Open in new window" }));
+    await waitFor(() => expect(tab.location.href).toBe(`${SITE}/_preview/share2?theme=kit`));
+
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share a preview of “About”" });
+    await user.click(within(dialog).getByRole("button", { name: "Create link" }));
+    const link = (await within(dialog).findByLabelText("Link")) as HTMLInputElement;
+    expect(link.value).toBe(`${SITE}/_preview/share2?theme=kit`);
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await user.click(within(dialog).getByRole("button", { name: "Copy" }));
+    expect(write).toHaveBeenCalledWith(`${SITE}/_preview/share2?theme=kit`);
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    // The header's own "open in new window" of Edit takes it too.
+    fireEvent.click(screen.getByRole("radio", { name: "Edit" }));
+    tab.location.href = "";
+    await user.click(screen.getByRole("button", { name: "Open preview in new window" }));
+    await waitFor(() => expect(tab.location.href).toBe(`${SITE}/_preview/share2?theme=kit`));
+  });
+});
+
 // A click on a marked field of the page puts the focus in that field of the editor.
 describe("field clicks", () => {
   const spansSchema = (paragraphSchema["properties"] as Record<string, unknown>)["spans"];

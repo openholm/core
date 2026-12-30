@@ -9,6 +9,14 @@ export type ShareTtl = "24h" | "72h" | "168h";
 
 const sharesKey = (site: number, type: string, id: string) => ["previews", site, type, id] as const;
 
+// The preview address in the theme of a theme test; null leaves the parameter out, which shows the current theme.
+export function withTheme(url: string, theme: string | null): string {
+  const u = new URL(url);
+  if (theme === null) u.searchParams.delete("theme");
+  else u.searchParams.set("theme", theme);
+  return u.toString();
+}
+
 // A preview link of the entry's draft: `panel` for the editor's own frame (1 h), `share` to pass around.
 // showContact (share only): the guest sees the author's name and email.
 export async function createPreview(site: number, type: string, id: string, kind: "panel" | "share", ttl: "1h" | ShareTtl, showContact?: boolean): Promise<PreviewLink> {

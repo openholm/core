@@ -273,6 +273,55 @@ func TestPreviewEntryGone(t *testing.T) {
 	wantExpired(t, e, "one.localhost", other, expiredCopy)
 }
 
+// A preview shows the current theme unless its address names another theme of the site's test.
+func TestPreviewTheme(t *testing.T) {
+	quietLogs(t)
+	e := newABEnv(t)
+	now := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+	e.a.now = func() time.Time { return now }
+	e.coll.entries["n1"] = module.Entry{ID: "n1", SiteID: e.s.ID, Fields: json.RawMessage(`{"text":"draft words"}`)}
+	raw, err := e.a.previews.Create(context.Background(), e.s.ID, "notes.note", "n1", preview.KindPanel,
+		time.Hour, 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/_preview/" + raw
+	check := func(state string, want map[string]string, hdr ...string) {
+		t.Helper()
+		for query, id := range want {
+			rec := e.get(path+query, hdr...)
+			what := state + " " + query
+			wantTheme(t, rec, what, http.StatusOK, "NOTE", id)
+			wantNoCookie(t, rec, what)
+			if v := rec.Header().Values("Vary"); len(v) != 0 {
+				t.Errorf("%s: Vary = %q, want none", what, v)
+			}
+			if strings.Contains(rec.Body.String(), "openholmThemeTest") {
+				t.Errorf("%s: the page has the test script: %s", what, rec.Body)
+			}
+		}
+	}
+	check("no test", map[string]string{"": "a", "?theme=b": "a"})
+
+	arms := []site.Arm{{Theme: "b", Share: 50}}
+	if err := e.a.SaveThemeTest(context.Background(), e.s.ID, "t1", arms, 0); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"": "a", "?theme=b": "b", "?theme=a": "a", "?theme=c": "a", "?theme=nope": "a",
+		"?theme=": "a"}
+	check("draft", want)
+	e.start(t, arms...)
+	check("running", want)
+	// The visitor's cookie of the test counts for nothing in a preview.
+	check("running with a cookie", want, "Cookie", cookie("t1.b"))
+
+	now = now.Add(2 * time.Hour)
+	rec := e.get(path + "?theme=b")
+	if rec.Code != http.StatusGone || !strings.Contains(rec.Body.String(), "This preview link has expired") {
+		t.Errorf("expired = %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestAdminCSPFrameSrc(t *testing.T) {
 	e := newPreviewEnv(t, false)
 	if _, err := e.a.db.Exec("INSERT INTO core_site_hosts (host, site_id) VALUES ('example.com', ?)", e.s2.ID); err != nil {

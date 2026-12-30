@@ -235,4 +235,29 @@ describe("document on a phone: preview", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(editor().state.selection.$from.node(1).attrs["id"]).toBe("p000000001");
   });
+
+  it("has the theme of a theme test at the top of the preview, and keeps it over closing it", async () => {
+    const themes = [{ id: "docs", name: "Docs" }, { id: "kit", name: "Console kit" }];
+    const manifest = manifestOf(1);
+    serve(live, {
+      "GET /sites/1/manifest": () => json({ ...manifest, site: { ...manifest.site, themes } }),
+      [`POST ${ONE}/preview`]: () => json({ url: `${SITE}/_preview/tok1`, expiresAt: expiresAt() }, 201),
+    });
+    renderApp("/c/pages/e1");
+    await text();
+    const user = userEvent.setup();
+    await pick(user, "Preview");
+    let layer = await screen.findByRole("dialog", { name: "Preview" });
+    const frame = await within(layer).findByTitle("Website preview");
+    const select = within(layer).getByRole("combobox", { name: "Theme" });
+    expect(select.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.selectOptions(select, "kit");
+    expect(frame.getAttribute("src")).toBe(`${SITE}/_preview/tok1?theme=kit`);
+    await user.click(within(layer).getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await pick(user, "Preview");
+    layer = await screen.findByRole("dialog", { name: "Preview" });
+    const again = await within(layer).findByTitle("Website preview");
+    expect(again.getAttribute("src")).toBe(`${SITE}/_preview/tok1?theme=kit`);
+  });
 });
