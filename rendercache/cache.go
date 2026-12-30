@@ -17,11 +17,14 @@ const entryOverhead = 128
 // pageKey identifies a stored response: the site, the request host, the request language, the
 // escaped path (without its language prefix) and whether the request came without a language segment on a
 // prefixed site (site.Unprefixed): "/about" there is sent to "/en/about", whose page shares the rest of the key.
+// variant is the theme of a visitor in a theme test (site.VariantFrom), "" outside one: a page of one theme is never
+// served to a visitor of another, and the pages of a visitor in the test carry a script the others do not.
 // A query string never makes it here.
 type pageKey struct {
 	site               int64
 	host, locale, path string
 	unprefixed         bool
+	variant            string
 }
 
 // fragKey identifies a stored fragment: the site, the theme, the template name and the caller's keys.
@@ -175,7 +178,7 @@ func sizeOf(e *entry) int64 {
 	n := entryOverhead + len(e.body)
 	switch k := e.key.(type) {
 	case pageKey:
-		n += len(k.host) + len(k.locale) + len(k.path)
+		n += len(k.host) + len(k.locale) + len(k.path) + len(k.variant)
 	case fragKey:
 		n += len(k.theme) + len(k.name) + len(k.keys)
 	}

@@ -87,9 +87,17 @@ func (rd renderer) RenderFirst(w http.ResponseWriter, r *http.Request, status in
 		page = markPreview(page, rd.app.adminOrigin(), rd.guestBarHTML(r.Context(), h, t))
 	} else if status >= 200 && status < 300 {
 		page = rd.app.preconnect(page) // before the snippet, which may hold a "</head" of its own
-		// Analytics go on public pages only: never in a preview, a 404, a 500 or any other error page.
+		// Analytics go on public pages only: never in a preview, a 404, a 500 or any other error page. The theme of a
+		// theme test goes directly before the snippet, which reads it, and is there without one too.
+		head := themeTestScript(site.VariantFrom(r.Context()))
 		if snippet, _ := h.Setting("analytics.snippet").(string); strings.TrimSpace(snippet) != "" {
-			page = injectHead(page, snippet)
+			if head != "" {
+				head += "\n"
+			}
+			head += snippet
+		}
+		if head != "" {
+			page = injectHead(page, head)
 		}
 	}
 	if rd.app.dev != nil {

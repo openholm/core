@@ -120,6 +120,8 @@ type App struct {
 	coreKeys  map[string]bool
 	badges    []regBadge   // module menu badges, in module order
 	rerenderH http.Handler // the public routes without the render cache (Registrar.Rerender)
+	// drawShare draws 0 to 99 for a new visitor of a theme test; tests in this package replace it.
+	drawShare func() int
 	// pages resolves the page items of the menus; registered by one module (pagesBy).
 	pages   module.PageResolver
 	pagesBy string
@@ -249,6 +251,7 @@ func NewWith(ctx context.Context, cfg config.Config, opts Options, parts ...modu
 	}
 	a.newS3 = func(c config.S3Config) (storage.Driver, error) { return storage.NewS3(c) }
 	a.mediaBase = publicBase(cfg)
+	a.drawShare = drawShare
 	a.deletesWake, a.deletesDelay, a.hideTimeout = make(chan struct{}, 1), deletesDelay, hideTimeout
 	if cfg.Dev {
 		a.dev = newDevState()
@@ -538,9 +541,11 @@ func (a *App) buildHandler() (h http.Handler, err error) {
 	r.MethodNotAllowed(methodNotAllowed)
 	// The render cache sits after the site middleware: its key needs the site and the language. The theme's 500
 	// page comes right after it too (it needs the site and the language), outside the cache, which never sees it.
+	// The visitor's theme of a theme test is chosen before both: the cache keys by it, the error pages show it.
 	errs := errorPages(a)
-	sites := site.Middleware(a.sites, errs(http.HandlerFunc(renderer{a}.notFoundPage)))(errs(a.cache.Middleware(r)))
-	a.rerenderH = site.Middleware(a.sites, http.NotFoundHandler())(r)
+	sites := site.Middleware(a.sites, a.chooseTheme(errs(http.HandlerFunc(renderer{a}.notFoundPage))))(
+		a.chooseTheme(errs(a.cache.Middleware(r))))
+	a.rerenderH = site.Middleware(a.sites, http.NotFoundHandler())(a.keepTheme(r))
 
 	var adm http.Handler
 	if a.cfg.AdminHost != "" {

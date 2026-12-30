@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,7 +98,7 @@ func TestNotFoundKeepsToItsShare(t *testing.T) {
 	for i := 0; i < 200; i++ {
 		do(h, siteA, "GET", "/missing-"+strings.Repeat("m", i%7)+string(rune('a'+i%26))+string(rune('a'+i/26)))
 	}
-	if !c.has(pageKey{siteA.ID, siteA.Host, "en", "/real", false}) {
+	if !c.has(pageKey{siteA.ID, siteA.Host, "en", "/real", false, ""}) {
 		t.Error("404s evicted a real page")
 	}
 	if c.notFound > 10_000 {
@@ -118,7 +119,7 @@ func TestDropSemantics(t *testing.T) {
 			do(h, siteB, "GET", p)
 		}
 	}
-	key := func(s site.Site, p string) pageKey { return pageKey{s.ID, s.Host, "en", p, false} }
+	key := func(s site.Site, p string) pageKey { return pageKey{s.ID, s.Host, "en", p, false, ""} }
 	want := func(step string, s site.Site, present ...string) {
 		t.Helper()
 		for p := range routes {
@@ -232,11 +233,11 @@ func TestOversizedNotFoundEvictsNothing(t *testing.T) {
 	do(h, siteA, "GET", "/b")
 	do(h, siteA, "GET", "/huge")
 	for _, p := range []string{"/a", "/b"} {
-		if !c.has(pageKey{siteA.ID, siteA.Host, "en", p, false}) {
+		if !c.has(pageKey{siteA.ID, siteA.Host, "en", p, false, ""}) {
 			t.Errorf("%s evicted by a 404 too large to store", p)
 		}
 	}
-	if c.has(pageKey{siteA.ID, siteA.Host, "en", "/huge", false}) {
+	if c.has(pageKey{siteA.ID, siteA.Host, "en", "/huge", false, ""}) {
 		t.Error("oversized 404 stored")
 	}
 }
@@ -330,8 +331,8 @@ func TestUnprefixedKeyOfItsOwn(t *testing.T) {
 		ctx := site.WithUnprefixed(site.WithLocale(site.WithSite(req.Context(), prefixed), "en"))
 		h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
 	}
-	prefixedKey := pageKey{prefixed.ID, prefixed.Host, "en", "/about", false}
-	unprefixedKey := pageKey{prefixed.ID, prefixed.Host, "en", "/about", true}
+	prefixedKey := pageKey{prefixed.ID, prefixed.Host, "en", "/about", false, ""}
+	unprefixedKey := pageKey{prefixed.ID, prefixed.Host, "en", "/about", true, ""}
 
 	do(h, prefixed, "GET", "/about") // "/en/about", stripped
 	unprefixed("/about")
@@ -354,5 +355,48 @@ func TestUnprefixedKeyOfItsOwn(t *testing.T) {
 	c.DropSite(prefixed.ID)
 	if c.has(prefixedKey) || c.has(unprefixedKey) {
 		t.Error("DropSite left an entry")
+	}
+}
+
+// Each theme of a theme test keeps entries of its own, apart from the requests outside the test.
+func TestVariantKeyOfItsOwn(t *testing.T) {
+	c := New(1 << 20)
+	inner := &counting{h: page(200, "ok")}
+	h := c.Middleware(inner)
+	visit := func(theme string) {
+		req := httptest.NewRequest("GET", "/p", nil)
+		req.Host = siteA.Host
+		ctx := site.WithLocale(site.WithSite(req.Context(), siteA), "en")
+		if theme != "" {
+			ctx = site.WithVariant(ctx, site.Variant{Test: "t1", Theme: theme})
+		}
+		h.ServeHTTP(httptest.NewRecorder(), req.WithContext(ctx))
+	}
+	for range 2 {
+		for _, theme := range []string{"", "a", "b"} {
+			visit(theme)
+		}
+	}
+	if inner.n != 3 || c.Len() != 3 {
+		t.Errorf("renders = %d, entries = %d, want 3 and 3", inner.n, c.Len())
+	}
+}
+
+// A cookie and a Vary set on the outer response stay beside those of the page.
+func TestOuterHeadersKept(t *testing.T) {
+	c := New(1 << 20)
+	h := c.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Set-Cookie", "inner=1")
+		w.Header().Set("Vary", "Accept")
+	}))
+	rec := httptest.NewRecorder()
+	rec.Header().Set("Set-Cookie", "outer=1")
+	rec.Header().Set("Vary", "Cookie")
+	req := httptest.NewRequest("GET", "/p", nil)
+	h.ServeHTTP(rec, req.WithContext(site.WithSite(req.Context(), siteA)))
+	for name, want := range map[string][]string{"Set-Cookie": {"outer=1", "inner=1"}, "Vary": {"Cookie", "Accept"}} {
+		if got := rec.Header().Values(name); !slices.Equal(got, want) {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
 	}
 }

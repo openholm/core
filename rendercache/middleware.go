@@ -109,8 +109,9 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 		storable := r.URL.RawQuery == "" && !r.URL.ForceQuery // a bare "?" counts as a query too
 		// The host as the site was found by (case, port and a trailing dot do not count), so spellings of
 		// one host share entries. The path stays escaped as sent: the router tells "/%61bout" from "/about".
+		variant, _ := site.VariantFrom(r.Context())
 		key := pageKey{s.ID, site.NormalizeHost(r.Host), site.LocaleFrom(r.Context()), r.URL.EscapedPath(),
-			site.Unprefixed(r.Context())}
+			site.Unprefixed(r.Context()), variant.Theme}
 		if storable {
 			if e := c.get(key); e != nil {
 				respond(w, r, e.status, e.header, e.body)
@@ -163,11 +164,16 @@ func (c *Cache) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// respond writes a response, answering 304 when the request's If-None-Match matches its ETag.
+// respond writes a response, answering 304 when the request's If-None-Match matches its ETag. A cookie or a Vary
+// already on w (of a theme test) stays beside the response's own: neither is part of what is stored.
 func respond(w http.ResponseWriter, r *http.Request, status int, h http.Header, body []byte) {
 	dst := w.Header()
 	for k, vs := range h {
-		dst[k] = slices.Clone(vs)
+		if k == "Set-Cookie" || k == "Vary" {
+			dst[k] = append(dst[k], vs...)
+		} else {
+			dst[k] = slices.Clone(vs)
+		}
 	}
 	if status == http.StatusOK && matches(r.Header.Get("If-None-Match"), h.Get("ETag")) {
 		dst.Del("Content-Type")
