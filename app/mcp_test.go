@@ -307,7 +307,7 @@ func TestMCPNoToken(t *testing.T) {
 func TestMCPToolsList(t *testing.T) {
 	e := newAdminEnv(t, mcpParts()...)
 	drafts := toolNames(t, mcpSession(t, e, e.pat("editor", auth.NewAccessToken{AllSites: true})))
-	for _, want := range []string{"list_sites", "list_content_types", "get_schema", "list_blocks", "search", "get_entry",
+	for _, want := range []string{"list_sites", "list_content_types", "get_schema", "list_blocks", "search", "audit_site", "get_entry",
 		"create_draft", "update_draft", "translate", "preview_link", "list_media", "upload_media_from_url",
 		"upload_media_command", "update_media"} {
 		if !slices.Contains(drafts, want) {

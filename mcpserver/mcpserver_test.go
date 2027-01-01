@@ -59,6 +59,8 @@ func TestDispatchMapsArgs(t *testing.T) {
 		// A GET takes the rest as its query.
 		{"entries-list", `{"site": 3, "type": "pages.page", "locale": "uk", "q": "abo"}`,
 			"GET", "/api/v1/sites/3/collections/pages.page/entries", "locale=uk&q=abo", ""},
+		{"site-audit", `{"site": 3, "scope": "both", "kind": "seo", "limit": 20, "offset": 40}`,
+			"GET", "/api/v1/sites/3/audit", "kind=seo&limit=20&offset=40&scope=both", ""},
 		// Another method: query parameters of the operation to the query, the rest to the JSON body.
 		{"entries-create", `{"site": 3, "type": "pages.page", "locale": "en", "slug": "about", "fields": {"title": "About"}}`,
 			"POST", "/api/v1/sites/3/collections/pages.page/entries", "locale=en", `{"fields":{"title":"About"},"slug":"about"}`},

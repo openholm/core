@@ -48,7 +48,8 @@ const (
 const instructions = "Openholm is the content management system of the user's websites. Start with list_sites, then " +
 	"search or list_content_types and get_schema. Content you create or change is a draft that readers never see " +
 	"until it is published; always pass the version you read. Use translate for another language of an entry, " +
-	"upload_media_from_url for images on the web and upload_media_command for local files."
+	"upload_media_from_url for images on the web, upload_media_command for local files and audit_site to check a site " +
+	"for SEO warnings, missing alt text, broken internal links and outdated translations before publishing."
 
 // settingsInstructions is added for a token with the settings grant: its tools skip the draft step.
 const settingsInstructions = " The settings, menu, theme, module, host, language, redirect and form tools act on the live site at once, " +
@@ -129,6 +130,25 @@ var coreTools = []tool{
 			`"type": {"type": "string", "description": "Only this content type; all when left out"}`,
 			`"locale": {"type": "string", "description": "Only this language, like en; all of the site's when left out"}`),
 		run: search,
+	},
+	{
+		name: "audit_site",
+		desc: "Read-only audit of a site before launch or after a migration: finds SEO warnings (missing description, long " +
+			"title, missing social image), missing alt text, deleted media files (including inline mediaref links), broken " +
+			"internal links (docref spans, reference fields, global blocks and menu page items pointing to missing or " +
+			"unpublished targets), schema errors, theme warnings and outdated translations. Reuses the publish checklist " +
+			"rules and changes nothing. scope picks draft (default, use after a transfer import), live (published copies " +
+			"only) or both (draft plus live when they differ). Respects your token's site, collection and language limits. " +
+			"Returns site-wide summary counts and a paged list of findings (default limit 50, max 200); pass offset while " +
+			"hasMore is true, and filter with type, locale or kind.",
+		input: object([]string{"site"}, siteArg,
+			`"scope": {"type": "string", "enum": ["draft", "live", "both"], "description": "Which copy to audit: draft (default), live, or both"}`,
+			`"type": {"type": "string", "description": "Only audit this content type (e.g. pages.page); skips menu checks"}`,
+			`"locale": {"type": "string", "description": "Only audit this language of the site (e.g. uk); all allowed languages when left out"}`,
+			`"kind": {"type": "string", "enum": ["seo", "missing_alt", "deleted_file", "broken_link", "outdated_translation", "schema", "theme", "warning"], "description": "Only return findings of this kind; summary still counts all kinds"}`,
+			`"offset": {"type": "integer", "minimum": 0, "description": "Skip this many matching findings (default 0)"}`,
+			`"limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "Findings per page (default 50, max 200)"}`),
+		run: passthrough("site-audit"),
 	},
 	{
 		name: "get_entry",

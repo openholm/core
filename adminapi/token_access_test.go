@@ -23,6 +23,7 @@ import (
 var tokenClasses = map[string]TokenUse{
 	// Read
 	"sites-list":       TokenAllowed,
+	"site-audit":       TokenAllowed,
 	"manifest-get":     TokenAllowed,
 	"locales-list":     TokenAllowed,
 	"entries-list":     TokenAllowed,

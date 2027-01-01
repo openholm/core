@@ -20,6 +20,12 @@ var (
 	ErrSourceChanged = errors.New("the source changed since it was reviewed")
 )
 
+// FieldError.Kind values used by modules to classify warnings for site audits without coupling the core to modules.
+const (
+	KindSEO        = "seo"
+	KindBrokenLink = "broken_link"
+)
+
 // FieldError is one invalid input. Pointer is a JSON pointer into the request body,
 // e.g. "/slug", "/fields/title", "/blocks/2/data/title".
 type FieldError struct {
@@ -27,6 +33,8 @@ type FieldError struct {
 	// Advice marks a suggestion about a valid value (a long page title), not a schema error. Only Entry.Warnings holds
 	// such ones.
 	Advice bool
+	// Kind classifies a warning for site audits (KindSEO, KindBrokenLink); empty uses the audit's default.
+	Kind string
 }
 
 // ValidationError is the answer for input a collection refuses.
@@ -235,6 +243,15 @@ type Addresser interface {
 	// AddressBase is the path of a new entry within its language up to its slug: "/blog/" ("/" for pages); "" when
 	// the type's entries have no address.
 	AddressBase() string
+}
+
+// LiveChecker is implemented by a Collection that can run its schema, theme and advice checks on the published copy of
+// an entry (content's collections do): an audit of live copies reuses the same rules Get runs on the draft.
+type LiveChecker interface {
+	// CheckLive checks the published copy of entry id on site siteID, returning the same issues and warnings Get
+	// returns for a draft (with the default language's live shared fields overlaid). ok is false when the entry is
+	// not published; ErrEntryNotFound when it does not exist.
+	CheckLive(ctx context.Context, siteID int64, id string) (issues, warnings []FieldError, ok bool, err error)
 }
 
 // CollectionPerms are the permission ids guarding a type. An empty id grants nobody.

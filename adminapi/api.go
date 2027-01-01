@@ -228,6 +228,7 @@ func New(d Deps) (http.Handler, huma.API) {
 	registerLiveOps(api, d)
 	registerViewsOps(api, d)
 	registerSitesOps(api, d)
+	registerAuditOps(api, d)
 	registerHostsOps(api, d)
 	registerMediaOps(api, d)
 	registerModulesOps(api, d)

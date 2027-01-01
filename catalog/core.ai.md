@@ -39,7 +39,8 @@ user accounts with roles and daily backups. Pages, forms, a blog and other conte
 - Background jobs with a screen in the admin: image sizes, media and content trash purging, scheduled publishes, daily database backup.
 - Backups: a daily database backup, a backup before every migration and before deleting a site, `backup` and
   `restore` commands, a tar of media files for off-site copies.
-- MCP server on the admin host: an AI assistant with an access token can list sites, read and write drafts,
+- MCP server on the admin host: an AI assistant with an access token can list sites, audit a site (`audit_site` for
+  SEO warnings, missing alt text, broken internal links and outdated translations), read and write drafts,
   publish, schedule a publish or unpublish, translate, upload media, and change settings, menus, theme, theme texts, modules, hosts and languages.
 - Mail (SMTP) and Telegram sending, configured once per installation, for modules that notify people.
 - Public pages served from a render cache; custom 404 and 500 pages from the theme.
