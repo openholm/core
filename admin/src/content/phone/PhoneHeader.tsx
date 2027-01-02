@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { t } from "../../i18n/t";
 import { Button, IconButton, Menu, Modal } from "../../ui";
 import type { MenuItem } from "../../ui";
-import type { PageActions } from "../EditorHeader";
+import type { PageActions, ReadyNoticeProps } from "../EditorHeader";
 import type { PublishMenuProps } from "../PublishMenu";
 import { PublishNote, publishItems } from "../PublishMenu";
 import styles from "./phone.module.css";
@@ -39,6 +39,7 @@ export interface PhoneHeaderProps {
   // The page details have an SEO section.
   seo: boolean;
   publish?: PublishMenuProps;
+  ready?: ReadyNoticeProps;
   // Something may hold publishing back (known problems, a photo still uploading): it is told, or go runs.
   onHold?: (go: () => void) => void;
   save?: { loading: boolean; onSave: () => void };
@@ -46,7 +47,7 @@ export interface PhoneHeaderProps {
 }
 
 // The document's header on a phone: back, the save state, Publish; everything else is in ⋯.
-export function PhoneHeader({ back, indicator, format, plus, undo, languages, onPreview, onDetails, seo, publish, onHold, save, actions }: PhoneHeaderProps) {
+export function PhoneHeader({ back, indicator, format, plus, undo, languages, onPreview, onDetails, seo, publish, ready, onHold, save, actions }: PhoneHeaderProps) {
   const [inner, setInner] = useState(false);
   const noting = publish?.noting ?? inner;
   const setNoting = (open: boolean) => {
@@ -88,6 +89,11 @@ export function PhoneHeader({ back, indicator, format, plus, undo, languages, on
             {t("editor.publish")}
           </Button>
         ))}
+      {ready && (
+        <Button variant="primary" loading={ready.loading} disabled={ready.disabled} onClick={ready.onSend}>
+          {ready.label}
+        </Button>
+      )}
       {save && (
         <Button variant="primary" loading={save.loading} onClick={save.onSave}>
           {t("editor.save")}

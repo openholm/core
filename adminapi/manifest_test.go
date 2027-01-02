@@ -31,6 +31,7 @@ type manifestOut struct {
 		EditorListItems int      `json:"editorListItems"`
 		URLMode         string   `json:"urlMode"`
 		EditLocales     []string `json:"editLocales"`
+		ReadyNotice     bool     `json:"readyNotice"`
 	} `json:"site"`
 	Brand *struct {
 		Logo, LogoDark *struct{ ID, Version string }
@@ -536,6 +537,33 @@ func TestManifestURLMode(t *testing.T) {
 	}
 	if got := c.manifest("editor").Site.URLMode; got != "prefixed" {
 		t.Errorf("urlMode = %q, want prefixed", got)
+	}
+}
+
+func TestManifestReadyNotice(t *testing.T) {
+	// Neither channel configured.
+	c := newCollEnv(t)
+	if c.manifest("author").Site.ReadyNotice {
+		t.Errorf("readyNotice = true with no channels, want false")
+	}
+
+	// Mail configured.
+	cm := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) { d.Mailer = &fakeMailer{} })
+	if !cm.manifest("author").Site.ReadyNotice {
+		t.Errorf("readyNotice = false with mail configured, want true")
+	}
+
+	// Telegram bot configured, but no site chat id yet -> false; once set -> true.
+	ct := newCollEnvFull(t, collPerms, nil, func(_ *bun.DB, d *Deps) { d.Telegram = &fakeTelegram{} })
+	if ct.manifest("author").Site.ReadyNotice {
+		t.Errorf("readyNotice = true with telegram bot but no chat id, want false")
+	}
+	general := fmt.Sprintf(`{"name":%q,"telegramChatId":"-100123"}`, ct.s1.Name)
+	if err := ct.settings.Put(context.Background(), ct.s1.ID, "general", json.RawMessage(general), 0); err != nil {
+		t.Fatal(err)
+	}
+	if !ct.manifest("author").Site.ReadyNotice {
+		t.Errorf("readyNotice = false with telegram bot and chat id, want true")
 	}
 }
 

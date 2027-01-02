@@ -2110,3 +2110,80 @@ describe("save indicator", () => {
     expect(status.querySelector("svg[aria-hidden='true']")).not.toBeNull();
   });
 });
+
+describe("ready to publish notice", () => {
+  function editorManifest(readyNotice: boolean, perms: Partial<typeof allPerms> = { publish: false }) {
+    const m = manifestOf(1, false, perms);
+    return { ...m, site: { ...m.site, readyNotice } };
+  }
+
+  it("is hidden for publishers and when no channel is configured", async () => {
+    signedIn({
+      "GET /sites/1/manifest": () => json(editorManifest(true, { publish: true })),
+      [`GET ${ONE}`]: () => json(entryOf()),
+    });
+    const pub = renderApp("/c/pages/e1");
+    await screen.findByRole("button", { name: "Publish" });
+    expect(screen.queryByRole("button", { name: "Ready to publish" })).toBeNull();
+    pub.unmount();
+
+    signedIn({
+      "GET /sites/1/manifest": () => json(editorManifest(false, { publish: false })),
+      [`GET ${ONE}`]: () => json(entryOf()),
+    });
+    renderApp("/c/pages/e1");
+    await titleField();
+    expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ready to publish" })).toBeNull();
+  });
+
+  it("sends the notice and disables repeated clicks", async () => {
+    let calls = 0;
+    signedIn({
+      "GET /sites/1/manifest": () => json(editorManifest(true, { publish: false })),
+      [`GET ${ONE}`]: () => json(entryOf()),
+      [`POST ${ONE}/ready-to-publish`]: () => {
+        calls++;
+        return json({ email: 2, telegram: false });
+      },
+    });
+    const user = userEvent.setup();
+    renderApp("/c/pages/e1");
+    const btn = await screen.findByRole("button", { name: "Ready to publish" });
+    await user.click(btn);
+
+    expect(await screen.findByText("Publishers notified.")).toBeTruthy();
+    expect(calls).toBe(1);
+    const sent = screen.getByRole("button", { name: "Notice sent" }) as HTMLButtonElement;
+    expect(sent.disabled).toBe(true);
+  });
+
+  it("is disabled on a published page without changes", async () => {
+    signedIn({
+      "GET /sites/1/manifest": () => json(editorManifest(true, { publish: false })),
+      [`GET ${ONE}`]: () => json(entryOf({ status: "published", changed: false, live: { slug: "about", fields: { title: "About" }, blocks: [] } })),
+    });
+    renderApp("/c/pages/e1");
+    const btn = (await screen.findByRole("button", { name: "Ready to publish" })) as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+  });
+
+  it("handles 429 cooldown from the server", async () => {
+    signedIn({
+      "GET /sites/1/manifest": () => json(editorManifest(true, { publish: false })),
+      [`GET ${ONE}`]: () => json(entryOf()),
+      [`POST ${ONE}/ready-to-publish`]: () =>
+        new Response(JSON.stringify({ status: 429, code: "throttled", detail: "wait" }), {
+          status: 429,
+          headers: { "Content-Type": "application/problem+json", "Retry-After": "180" },
+        }),
+    });
+    const user = userEvent.setup();
+    renderApp("/c/pages/e1");
+    await user.click(await screen.findByRole("button", { name: "Ready to publish" }));
+
+    expect(await screen.findByText("A notice was just sent. Try again in 3 min.")).toBeTruthy();
+    const sent = screen.getByRole("button", { name: "Notice sent" }) as HTMLButtonElement;
+    expect(sent.disabled).toBe(true);
+  });
+});

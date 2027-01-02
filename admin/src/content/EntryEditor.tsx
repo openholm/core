@@ -207,7 +207,7 @@ class InvalidDraft extends Error {}
 // The draft is to blame, not the connection or the server.
 const isRefusal = (err: unknown) => err instanceof InvalidDraft || (err instanceof ApiError && err.status === 422);
 
-type Busy = "publish" | "unpublish" | "schedule" | "discard" | "delete" | "languages" | null;
+type Busy = "publish" | "unpublish" | "schedule" | "discard" | "delete" | "languages" | "ready" | null;
 
 interface EditorBodyProps {
   type: string;
@@ -284,6 +284,15 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
+  // Timestamp (ms) until which "Ready to publish" stays disabled after a send or 429; 0 when ready to click.
+  const [readyUntil, setReadyUntil] = useState(0);
+  const readyLocked = readyUntil > 0;
+  useEffect(() => {
+    if (readyUntil === 0) return;
+    const ms = Math.max(0, readyUntil - Date.now());
+    const timer = setTimeout(() => setReadyUntil(0), ms);
+    return () => clearTimeout(timer);
+  }, [readyUntil]);
   const conflicts = useConflict(reload, latest, (fresh) => {
     // My draft stays; the version, the state and the saved draft to compare with are theirs, so the save
     // sends mine whenever it differs from what the server has now.
@@ -689,6 +698,43 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
       toast.push({ message: t("editor.unpublished", itemVars(collection)), tone: "success" });
     });
 
+  async function notifyReady() {
+    if (photoOnItsWay) return tellPhoto();
+    await run("ready", async () => {
+      try {
+        await calls.readyToPublish(entry!.id);
+        setReadyUntil(Date.now() + 5 * 60_000);
+        toast.push({ message: t("editor.readyDone"), tone: "success" });
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 429) {
+            const secs = err.retryAfter ?? 60;
+            setReadyUntil(Date.now() + secs * 1000);
+            const minutes = Math.ceil(secs / 60);
+            toast.push({
+              message: minutes > 1 ? t("editor.readyThrottled", { minutes }) : t("editor.readyThrottledSoon"),
+              tone: "info",
+            });
+            return;
+          }
+          if (err.code === "notify_off") {
+            toast.push({ message: t("editor.readyNoChannel"), tone: "error" });
+            return;
+          }
+          if (err.code === "no_recipients") {
+            toast.push({ message: t("editor.readyNoRecipients"), tone: "error" });
+            return;
+          }
+          if (err.code === "notify_failed") {
+            toast.push({ message: t("editor.readyFailed"), tone: "error" });
+            return;
+          }
+        }
+        throw err;
+      }
+    });
+  }
+
   // The sheet's times, after the pending edits are saved (the server checks the saved draft). The sheet closes once
   // the schedule is set, and on a 422 about the draft: its problems then show on the fields, as a publish's do. A 422
   // about the times themselves goes back to the sheet, which shows it on those fields and keeps them.
@@ -1081,6 +1127,17 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
           noting,
           onNotingChange: setNoting,
         };
+  const readyNoticeOn = (manifest.site as { readyNotice?: boolean }).readyNotice === true;
+  const nothingToPublish = live && !base.differs && !dirty;
+  const readyProps: EditorHeaderProps["ready"] =
+    isNew || perms.publish || !canEdit || outside.gone || !readyNoticeOn
+      ? undefined
+      : {
+          label: readyLocked ? t("editor.readySent") : t("editor.readyToPublish"),
+          disabled: readyLocked || (busy !== null && busy !== "ready") || conflicts.conflict !== null || outside.changed || (nothingToPublish && !photoOnItsWay),
+          loading: busy === "ready",
+          onSend: () => void notifyReady(),
+        };
   const actions: EditorHeaderProps["actions"] =
     isNew || outside.gone
       ? {}
@@ -1146,6 +1203,7 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
             }}
             seo={doc.seo !== null}
             publish={publishProps}
+            ready={readyProps}
             onHold={(go) => void holdPublish(go)}
             save={saveProps}
             actions={actions}
@@ -1163,6 +1221,7 @@ function EditorBody({ type, entry, reload, latest, previewTheme = null, onPrevie
             media={readOnly || !manifest.permissions.includes("media.upload") ? undefined : { open: drawer.open, onToggle: drawer.toggle }}
             onOpenWindow={may(!isNew && canEdit && hasPreview, () => void openInTab())}
             publish={publishProps}
+            ready={readyProps}
             save={saveProps}
             actions={actions}
           />

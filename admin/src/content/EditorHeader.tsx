@@ -18,6 +18,14 @@ export interface PageActions {
   onDelete?: () => void;
 }
 
+// The "Ready to publish" button for an editor who cannot publish.
+export interface ReadyNoticeProps {
+  label: string;
+  disabled: boolean;
+  loading: boolean;
+  onSend: () => void;
+}
+
 export interface EditorHeaderProps {
   // "Pages", linking to the list.
   collection: { label: string; to: string };
@@ -36,14 +44,15 @@ export interface EditorHeaderProps {
   onOpenWindow?: () => void;
   // The media drawer's toggle; undefined without one.
   media?: { open: boolean; onToggle: () => void };
-  // The Publish split button, or Save for a new page.
+  // The Publish split button, Ready to publish notice, or Save for a new page.
   publish?: PublishMenuProps;
+  ready?: ReadyNoticeProps;
   save?: { loading: boolean; onSave: () => void };
   actions: PageActions;
 }
 
 // The editor's header row: breadcrumbs, status, save state, languages, mode, publish and ⋯.
-export function EditorHeader({ collection, title, status, badge, indicator, languages, sideBySide, mode, onOpenWindow, media, publish, save, actions }: EditorHeaderProps) {
+export function EditorHeader({ collection, title, status, badge, indicator, languages, sideBySide, mode, onOpenWindow, media, publish, ready, save, actions }: EditorHeaderProps) {
   const menu: MenuItem[] = [];
   const add = (id: string, label: string, onSelect: (() => void) | undefined, danger = false) => onSelect && menu.push({ id, label, onSelect, danger });
   add("share", t("editor.sharePreview"), actions.onShare);
@@ -76,6 +85,11 @@ export function EditorHeader({ collection, title, status, badge, indicator, lang
       {mode && <ModeSwitch value={mode.value} onChange={mode.onChange} />}
       {mode?.value === "edit" && onOpenWindow && <IconButton label={t("editor.openWindow")} icon={<ExternalLink size={16} />} onClick={onOpenWindow} />}
       {publish && <PublishMenu {...publish} />}
+      {ready && (
+        <Button variant="primary" loading={ready.loading} disabled={ready.disabled} onClick={ready.onSend}>
+          {ready.label}
+        </Button>
+      )}
       {save && (
         <Button variant="primary" loading={save.loading} onClick={save.onSave}>
           {t("editor.save")}

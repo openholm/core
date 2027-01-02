@@ -104,6 +104,10 @@ export function useEntryCalls(site: number, type: string) {
       void client.invalidateQueries({ queryKey: ["schedules", site] }); // a pending or failed unpublish is dropped
       return changed(unwrap(res));
     },
+    // Notifies members who can publish that this draft is ready; only for members who can edit without publish rights.
+    async readyToPublish(id: string): Promise<{ email: number; telegram: boolean }> {
+      return unwrap(await api.POST("/sites/{site}/collections/{type}/entries/{id}/ready-to-publish", { params: { path: path(id) } }));
+    },
     // Sets when the draft goes live and/or when the entry leaves the site (languages "all": every language of its
     // document that has something to do). The answer names the entry first, then the other languages it changed,
     // and the languages it left alone. 422 while the draft has issues.

@@ -455,3 +455,54 @@ func (t *Throttle) Success(email, ip string) {
 		return err
 	}))
 }
+
+// Cooldown enforces a minimum wait between actions on key across restarts and copies. When key was used within
+// window, it returns the remaining wait and records nothing; otherwise it records the use and returns 0.
+// window should not exceed throttleWindow so Prune never drops an active cooldown.
+func (t *Throttle) Cooldown(ctx context.Context, key string, window time.Duration) (time.Duration, error) {
+	k, err := t.hash(ctx, "c", key)
+	if err != nil {
+		return 0, err
+	}
+	var wait time.Duration
+	err = t.locked([]string{k}, func(ctx context.Context, tx bun.Tx) error {
+		now := t.now()
+		var last sql.NullString
+		cutoff := now.Add(-window).UTC().Format(throttleStamp)
+		if err := tx.QueryRowContext(ctx, `SELECT MAX(at) FROM core_throttle WHERE key = ? AND at > ?`, k, cutoff).Scan(&last); err != nil {
+			return err
+		}
+		if last.Valid {
+			at, err := time.Parse(throttleStamp, last.String)
+			if err != nil {
+				return fmt.Errorf("auth: throttle time %q: %w", last.String, err)
+			}
+			if rem := window - now.Sub(at); rem > 0 {
+				wait = rem
+				return nil
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM core_throttle WHERE key = ?`, k); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO core_throttle (key, at) VALUES (?, ?)`, k, now.UTC().Format(throttleStamp))
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return wait, nil
+}
+
+// ClearCooldown forgets any active cooldown for key (for example when the guarded send failed).
+func (t *Throttle) ClearCooldown(ctx context.Context, key string) {
+	k, err := t.hash(ctx, "c", key)
+	if err != nil {
+		t.logWrite(err)
+		return
+	}
+	t.logWrite(t.locked([]string{k}, func(ctx context.Context, tx bun.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM core_throttle WHERE key = ?`, k)
+		return err
+	}))
+}

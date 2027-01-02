@@ -418,6 +418,7 @@ func issueText(issues []module.FieldError, where func(pointer string) string) st
 type generalView struct {
 	TimeZone        string `json:"timeZone"`
 	EditorListItems *int   `json:"editorListItems"`
+	TelegramChatID  string `json:"telegramChatId"`
 }
 
 // siteGeneral reads the site's General settings; empty without a settings store or when the stored value is not an
@@ -455,6 +456,9 @@ func (g generalView) listItems() int {
 	}
 	return *g.EditorListItems
 }
+
+// telegramChatID is general.telegramChatId, trimmed.
+func (g generalView) telegramChatID() string { return strings.TrimSpace(g.TelegramChatID) }
 
 // zoneStamp shows t as the admin does: "2026-12-08 09:00 · Kyiv · UTC+2", the offset that of the instant; a zone
 // whose city is its offset ("UTC") is named once.

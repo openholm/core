@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -10,6 +11,9 @@ import (
 	"openholm.com/core/module"
 	"openholm.com/core/site"
 )
+
+// telegramChatRe matches a numeric Telegram chat id (negative for groups) or a channel's @name.
+var telegramChatRe = regexp.MustCompile(`^(-?[0-9]{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$`)
 
 // PermSettings is the permission that guards the core's site settings.
 const PermSettings = "site.settings"
@@ -60,7 +64,10 @@ func coreGroups() []module.SettingsGroup {
 					"icon": ` + siteImageField("Site icon") + `,
 					"editorListItems": {"type": "integer", "title": "List items under a block card",
 						"description": "How many items of a list the editor shows under a closed block card in Edit mode; the rest are counted (+ 7 more). 0 shows them all. Visitors never see this.",
-						"minimum": 0, "maximum": 50, "default": 5}
+						"minimum": 0, "maximum": 50, "default": 5},
+					"telegramChatId": {"type": "string", "title": "Editorial Telegram chat",
+						"description": "Telegram chat id or @channel for ready-to-publish notices. Needs the installation's Telegram bot.",
+						"default": "", "maxLength": 64, "x-openholm-widget": "line"}
 				}
 			}`),
 		},
@@ -219,6 +226,14 @@ func checkGeneral(v map[string]any) []module.FieldError {
 	for code := range tags {
 		if err := site.CheckLocale(code); err != nil {
 			errs = append(errs, module.FieldError{Pointer: "/tagline/" + code, Message: "not a language code"})
+		}
+	}
+	if id, ok := v["telegramChatId"].(string); ok {
+		if id = strings.TrimSpace(id); id != "" && !telegramChatRe.MatchString(id) {
+			errs = append(errs, module.FieldError{
+				Pointer: "/telegramChatId",
+				Message: "Enter a chat id (a number) or a channel name starting with @",
+			})
 		}
 	}
 	return errs

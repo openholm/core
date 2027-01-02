@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -412,4 +413,79 @@ func (s *Store) SitePermissions(ctx context.Context, u User, siteID int64) ([]st
 		}
 	}
 	return out, rows.Err()
+}
+
+// SitePublishers returns the enabled users who hold perm on the site (including enabled installation owners)
+// and are allowed to act in locale (empty locale skips the language filter), ordered by user id.
+func (s *Store) SitePublishers(ctx context.Context, siteID int64, perm, locale string) ([]User, error) {
+	if perm == "" {
+		return nil, nil
+	}
+	seen := map[int64]bool{}
+	var out []User
+
+	ownerRows, err := s.db.QueryContext(ctx,
+		"SELECT "+userCols+" FROM core_users WHERE is_owner = TRUE AND disabled_at IS NULL ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("auth: site publishers: %w", err)
+	}
+	for ownerRows.Next() {
+		u, err := scanUser(ownerRows)
+		if err != nil {
+			ownerRows.Close()
+			return nil, fmt.Errorf("auth: site publishers: %w", err)
+		}
+		seen[u.ID] = true
+		out = append(out, u)
+	}
+	if err := ownerRows.Err(); err != nil {
+		ownerRows.Close()
+		return nil, fmt.Errorf("auth: site publishers: %w", err)
+	}
+	ownerRows.Close() // one connection: finish this query before the next
+
+	rows, err := s.db.QueryContext(ctx, `SELECT u.id, u.email, u.name, u.is_owner, u.disabled_at, u.created_at, u.last_active_at, r.locales
+		FROM core_user_site_roles r
+		JOIN core_users u ON u.id = r.user_id
+		JOIN core_role_permissions rp ON rp.role_id = r.role_id
+		WHERE r.site_id = ? AND rp.permission = ? AND u.disabled_at IS NULL
+		ORDER BY u.id`, siteID, perm)
+	if err != nil {
+		return nil, fmt.Errorf("auth: site publishers: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u User
+		var disabled, created, active sql.NullString
+		var locales string
+		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.IsOwner, &disabled, &created, &active, &locales); err != nil {
+			return nil, fmt.Errorf("auth: site publishers: %w", err)
+		}
+		if seen[u.ID] {
+			continue
+		}
+		locs, err := decodeLocales(locales)
+		if err != nil {
+			return nil, fmt.Errorf("auth: site publishers: %w", err)
+		}
+		if locale != "" && len(locs) > 0 && !slices.Contains(locs, locale) {
+			continue
+		}
+		u.CreatedAt = parseTime(created.String)
+		if disabled.Valid {
+			t := parseTime(disabled.String)
+			u.DisabledAt = &t
+		}
+		if active.Valid {
+			t := parseTime(active.String)
+			u.LastActiveAt = &t
+		}
+		seen[u.ID] = true
+		out = append(out, u)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("auth: site publishers: %w", err)
+	}
+	slices.SortFunc(out, func(a, b User) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
 }

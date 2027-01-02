@@ -965,6 +965,7 @@ func registerCollectionOps(api huma.API, d Deps) {
 
 	registerHistoryOps(api, d, base)
 	registerPreviewOps(api, d, base)
+	registerReadyOps(api, d, base)
 
 	Register(api, acc, huma.Operation{
 		OperationID: "entries-delete", Method: http.MethodDelete, Path: base + "/{id}", Tags: tags,

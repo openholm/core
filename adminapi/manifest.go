@@ -126,6 +126,7 @@ type ManifestSite struct {
 	EditorListItems int      `json:"editorListItems" doc:"How many list items the editor shows under a closed block card (setting general.editorListItems); 0: all, 5 when unset"`
 	URLMode         string   `json:"urlMode" enum:"unprefixed,prefixed" doc:"Whether every language has a prefix in addresses (prefixed) or only the other languages (unprefixed)"`
 	EditLocales     []string `json:"editLocales" nullable:"false" doc:"The languages this user may change on the site; empty: all of them (an owner always)"`
+	ReadyNotice     bool     `json:"readyNotice" doc:"At least one channel (mail or the site's Telegram chat) can deliver a ready-to-publish notice"`
 	// Themes are testedThemes with their names.
 	Themes []ManifestTheme `json:"themes" nullable:"false" doc:"The current theme first, then those of a theme test the build holds"`
 }
@@ -417,6 +418,7 @@ func registerManifestOps(api huma.API, d Deps) {
 		}
 		m.Site.TimeZone = theme.Location(general.TimeZone).String()
 		m.Site.EditorListItems = general.listItems()
+		m.Site.ReadyNotice = d.mailOn() || (d.telegramOn() && general.telegramChatID() != "")
 
 		items, err := d.menu(ctx, st.ID)
 		if err != nil {

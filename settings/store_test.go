@@ -327,6 +327,28 @@ func TestGeneralEditorListItems(t *testing.T) {
 	}
 }
 
+func TestGeneralTelegramChatID(t *testing.T) {
+	s, st, _ := newStore(t)
+	ctx := context.Background()
+	if g := getMap(t, s, st.ID, "general"); g["telegramChatId"] != "" {
+		t.Errorf("default telegramChatId = %v, want empty", g["telegramChatId"])
+	}
+	for _, bad := range []string{"not-a-chat", "@ab", "123 abc"} {
+		body := fmt.Sprintf(`{"telegramChatId":%q}`, bad)
+		err := s.Put(ctx, st.ID, "general", json.RawMessage(body), 0)
+		var vv module.ValidationError
+		if !errors.As(err, &vv) || len(vv.Errors) == 0 || vv.Errors[0].Pointer != "/telegramChatId" {
+			t.Errorf("%q: err = %v, want ValidationError at /telegramChatId", bad, err)
+		}
+	}
+	for _, good := range []string{"", "42", "-1001234567890", "@editorial_chat", " @editorial_chat "} {
+		body := fmt.Sprintf(`{"telegramChatId":%q}`, good)
+		if err := s.Put(ctx, st.ID, "general", json.RawMessage(body), 0); err != nil {
+			t.Errorf("%q: unexpected err = %v", good, err)
+		}
+	}
+}
+
 // A field hidden by its condition does not refuse a value, and what it holds is kept.
 func TestSettingsPutHiddenField(t *testing.T) {
 	s, st, _ := newStore(t)

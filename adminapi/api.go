@@ -49,8 +49,10 @@ type Deps struct {
 	// ForgotThrottle limits reset mail per IP and per email; apart from Throttle, so failed sign-ins never block
 	// a reset mail and reset requests never slow anyone's sign-in (nil: a throttle named "forgot" on the database of Auth).
 	ForgotThrottle *auth.Throttle
-	AdminHost      string
-	Perms          func() []module.Permission
+	// ReadyThrottle limits repeated "Ready to publish" notices per entry (nil: a throttle named "ready" on the database of Auth).
+	ReadyThrottle *auth.Throttle
+	AdminHost     string
+	Perms         func() []module.Permission
 	// Collections and Menu list what modules registered; nil means none.
 	Collections func() []module.CollectionDef
 	Menu        func() []module.MenuItem
@@ -140,8 +142,10 @@ type Deps struct {
 	// transaction that writes it (nil: no scheduling; entries show no schedule).
 	Schedules *schedule.Store
 	Scheduler Scheduler
-	// Mailer sends reset and invite links; nil or unconfigured means the links are only shown.
+	// Mailer sends reset, invite and editorial notices; nil or unconfigured means mail is off.
 	Mailer notify.Mailer
+	// Telegram sends editorial notices to a site's Telegram chat; nil or unconfigured means Telegram is off.
+	Telegram notify.Telegram
 	// forgotJobs, when set, counts the detached reset-mail sends so tests can wait for them.
 	forgotJobs *sync.WaitGroup
 }
@@ -174,6 +178,9 @@ func New(d Deps) (http.Handler, huma.API) {
 	}
 	if d.ForgotThrottle == nil {
 		d.ForgotThrottle = auth.NewThrottle(d.Auth.DB(), d.Now).Named("forgot")
+	}
+	if d.ReadyThrottle == nil {
+		d.ReadyThrottle = auth.NewThrottle(d.Auth.DB(), d.Now).Named("ready")
 	}
 
 	inner := chi.NewRouter()

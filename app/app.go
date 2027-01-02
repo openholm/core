@@ -655,6 +655,7 @@ func (a *App) adminDeps() adminapi.Deps {
 		Schedules:    a.schedules,
 		Scheduler:    a.jobs,
 		Mailer:       a.mailer,
+		Telegram:     a.telegram,
 
 		SaveThemeTest:   a.SaveThemeTest,
 		StartThemeTest:  a.StartThemeTest,

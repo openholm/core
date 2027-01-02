@@ -369,3 +369,90 @@ func TestSiteLocalesBadJSONFailsClosed(t *testing.T) {
 		t.Error("SiteMembers: want an error")
 	}
 }
+
+func TestSitePublishers(t *testing.T) {
+	s, _, _ := testStore(t)
+	ctx := context.Background()
+	if err := s.SyncPermissions(ctx, []module.Permission{
+		{ID: "pages.edit", Label: "Edit", Group: "Pages", Defaults: []string{"editor"}},
+		{ID: "pages.publish", Label: "Publish", Group: "Pages", Defaults: []string{"editor"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sid := mustSite(t, s, "one")
+	otherSite := mustSite(t, s, "two")
+	editorRole := roleByKey(t, s, "editor")
+	authorRole := roleByKey(t, s, "author")
+
+	owner, err := s.CreateUser(ctx, "owner@x.test", "Owner", goodPw, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Owner also has a site role: must not be duplicated.
+	if err := s.SetSiteRole(ctx, owner.ID, sid, &editorRole.ID); err != nil {
+		t.Fatal(err)
+	}
+	disabledOwner, err := s.CreateUser(ctx, "off-owner@x.test", "Off", goodPw, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDisabled(ctx, disabledOwner.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	pubAll, err := s.CreateUser(ctx, "pub@x.test", "Pub", goodPw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteRole(ctx, pubAll.ID, sid, &editorRole.ID); err != nil {
+		t.Fatal(err)
+	}
+	pubUK, err := s.CreateUser(ctx, "pub-uk@x.test", "Pub UK", goodPw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteMember(ctx, pubUK.ID, sid, editorRole.ID, []string{"uk"}); err != nil {
+		t.Fatal(err)
+	}
+	pubOtherSite, err := s.CreateUser(ctx, "other@x.test", "Other", goodPw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteRole(ctx, pubOtherSite.ID, otherSite, &editorRole.ID); err != nil {
+		t.Fatal(err)
+	}
+	author, err := s.CreateUser(ctx, "author@x.test", "Author", goodPw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSiteRole(ctx, author.ID, sid, &authorRole.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	gotEN, err := s.SitePublishers(ctx, sid, "pages.publish", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{owner.ID, pubAll.ID}; !reflect.DeepEqual(userIDs(gotEN), want) {
+		t.Errorf("en publishers = %v, want %v", userIDs(gotEN), want)
+	}
+
+	gotUK, err := s.SitePublishers(ctx, sid, "pages.publish", "uk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int64{owner.ID, pubAll.ID, pubUK.ID}; !reflect.DeepEqual(userIDs(gotUK), want) {
+		t.Errorf("uk publishers = %v, want %v", userIDs(gotUK), want)
+	}
+
+	if empty, err := s.SitePublishers(ctx, sid, "", "en"); err != nil || len(empty) != 0 {
+		t.Errorf("empty perm = %v, %v; want empty", empty, err)
+	}
+}
+
+func userIDs(us []User) []int64 {
+	out := make([]int64, len(us))
+	for i, u := range us {
+		out[i] = u.ID
+	}
+	return out
+}

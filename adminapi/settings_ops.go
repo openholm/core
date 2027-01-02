@@ -55,11 +55,21 @@ func tokenBarred(ctx context.Context, g module.SettingsGroup) bool {
 	return viaToken && ownerOnly(g)
 }
 
-// contactEmailGuard keeps a token from changing contact.email: a form a person adds later copies it into its
-// recipients, so whoever sets it reads those forms' messages. An omitted or equal (after trim) email keeps the stored
-// one; a different one is 403 token_forbidden. Session callers and other groups pass untouched.
-func contactEmailGuard(ctx context.Context, d Deps, siteID int64, g module.SettingsGroup, body json.RawMessage) (json.RawMessage, error) {
-	if _, viaToken := TokenFrom(ctx); !viaToken || g.ID != settings.ContactID {
+// tokenSettingsGuard keeps a token from changing notification destinations in settings: contact.email (copied into
+// new forms' recipients) and general.telegramChatId (where ready-to-publish notices go). An omitted or equal (after
+// trim) value keeps the stored one; a different one is 403 token_forbidden. Session callers and other groups pass
+// untouched.
+func tokenSettingsGuard(ctx context.Context, d Deps, siteID int64, g module.SettingsGroup, body json.RawMessage) (json.RawMessage, error) {
+	if _, viaToken := TokenFrom(ctx); !viaToken {
+		return body, nil
+	}
+	var field, label string
+	switch g.ID {
+	case settings.ContactID:
+		field, label = "email", "contact.email"
+	case settings.GeneralGroup:
+		field, label = "telegramChatId", "general.telegramChatId"
+	default:
 		return body, nil
 	}
 	var in map[string]json.RawMessage
@@ -70,26 +80,30 @@ func contactEmailGuard(ctx context.Context, d Deps, siteID int64, g module.Setti
 	if err != nil {
 		return nil, fail(ctx, "get settings", err)
 	}
-	var cur struct {
-		Email string `json:"email"`
-	}
-	if err := json.Unmarshal(stored, &cur); err != nil {
+	var curMap map[string]json.RawMessage
+	if err := json.Unmarshal(stored, &curMap); err != nil {
 		return nil, fail(ctx, "get settings", err)
 	}
-	if raw, ok := in["email"]; ok {
+	var curVal string
+	if raw, ok := curMap[field]; ok {
+		if err := json.Unmarshal(raw, &curVal); err != nil {
+			return nil, fail(ctx, "get settings", err)
+		}
+	}
+	if raw, ok := in[field]; ok {
 		var next string
 		if json.Unmarshal(raw, &next) != nil {
 			return body, nil // not a string: the schema refuses it
 		}
-		if strings.TrimSpace(next) != strings.TrimSpace(cur.Email) {
-			return nil, problem(http.StatusForbidden, "token_forbidden", "contact.email can only be changed in the admin")
+		if strings.TrimSpace(next) != strings.TrimSpace(curVal) {
+			return nil, problem(http.StatusForbidden, "token_forbidden", label+" can only be changed in the admin")
 		}
 	}
-	keep, err := json.Marshal(cur.Email)
+	keep, err := json.Marshal(curVal)
 	if err != nil {
 		return nil, fail(ctx, "get settings", err)
 	}
-	in["email"] = keep
+	in[field] = keep
 	out, err := json.Marshal(in)
 	if err != nil {
 		return nil, fail(ctx, "get settings", err)
@@ -177,7 +191,7 @@ func registerSettingsOps(api huma.API, d Deps) {
 		} else if !on {
 			return nil, moduleOff()
 		}
-		body, err := contactEmailGuard(ctx, d, st.ID, g, in.Body)
+		body, err := tokenSettingsGuard(ctx, d, st.ID, g, in.Body)
 		if err != nil {
 			return nil, err
 		}

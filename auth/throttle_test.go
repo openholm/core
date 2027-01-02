@@ -387,3 +387,33 @@ func TestThrottleKeyCached(t *testing.T) {
 		t.Errorf("key reads = %d, want 2 (one failed, one cached)", n)
 	}
 }
+
+func TestThrottleCooldown(t *testing.T) {
+	now := t0
+	th := newTestThrottle(t, func() time.Time { return now }).Named("ready")
+	ctx := context.Background()
+	const window = 5 * time.Minute
+
+	if w, err := th.Cooldown(ctx, "1:pages:e1", window); err != nil || w != 0 {
+		t.Fatalf("first Cooldown = %v, %v; want 0, nil", w, err)
+	}
+	// Another key is unaffected.
+	if w, err := th.Cooldown(ctx, "1:pages:e2", window); err != nil || w != 0 {
+		t.Fatalf("other key Cooldown = %v, %v; want 0, nil", w, err)
+	}
+	// Repeat after 1 minute waits 4 minutes.
+	now = now.Add(time.Minute)
+	if w, err := th.Cooldown(ctx, "1:pages:e1", window); err != nil || w != 4*time.Minute {
+		t.Fatalf("repeat Cooldown = %v, %v; want 4m, nil", w, err)
+	}
+	// ClearCooldown allows immediate retry.
+	th.ClearCooldown(ctx, "1:pages:e1")
+	if w, err := th.Cooldown(ctx, "1:pages:e1", window); err != nil || w != 0 {
+		t.Fatalf("after ClearCooldown = %v, %v; want 0, nil", w, err)
+	}
+	// After window expires, allowed again.
+	now = now.Add(window + time.Second)
+	if w, err := th.Cooldown(ctx, "1:pages:e1", window); err != nil || w != 0 {
+		t.Fatalf("after expiry Cooldown = %v, %v; want 0, nil", w, err)
+	}
+}

@@ -327,3 +327,52 @@ func TestContactEmailNotForTokens(t *testing.T) {
 		t.Errorf("session change email = %q", got)
 	}
 }
+
+func TestGeneralTelegramChatIDNotForTokens(t *testing.T) {
+	s := newSettingsEnv(t)
+	owner, _ := s.auth.UserByEmail(context.Background(), "owner@site.test")
+	tok := s.bearerOf(owner, true)
+	chatID := func() string {
+		v, err := s.store.Get(context.Background(), s.s1.ID, "general")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var g struct {
+			TelegramChatID string `json:"telegramChatId"`
+		}
+		if err := json.Unmarshal(v, &g); err != nil {
+			t.Fatal(err)
+		}
+		return g.TelegramChatID
+	}
+	url := s.siteURL + "/general"
+
+	if rec := s.do("PUT", url, `{"name":"One","telegramChatId":"-100123"}`, withCookie(s.owner)); rec.Code != 200 {
+		t.Fatalf("session set = %d %s", rec.Code, rec.Body)
+	}
+	rec := s.do("PUT", url, `{"name":"One","telegramChatId":"@attacker"}`, tok)
+	wantProblem(t, rec, 403, "token_forbidden")
+	if !strings.Contains(rec.Body.String(), "general.telegramChatId can only be changed in the admin") {
+		t.Errorf("message: %s", rec.Body)
+	}
+	if got := chatID(); got != "-100123" {
+		t.Errorf("after refused change telegramChatId = %q", got)
+	}
+
+	if rec := s.do("PUT", url, `{"name":"Renamed"}`, tok); rec.Code != 200 {
+		t.Fatalf("token omitting telegramChatId = %d %s", rec.Code, rec.Body)
+	}
+	if got := chatID(); got != "-100123" {
+		t.Errorf("omitted telegramChatId not kept: %q", got)
+	}
+	if rec := s.do("PUT", url, `{"name":"Renamed","telegramChatId":" -100123 "}`, tok); rec.Code != 200 {
+		t.Errorf("token with same telegramChatId = %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := s.do("PUT", url, `{"name":"Renamed","telegramChatId":"@newsdesk"}`, withCookie(s.owner)); rec.Code != 200 {
+		t.Fatalf("session change = %d %s", rec.Code, rec.Body)
+	}
+	if got := chatID(); got != "@newsdesk" {
+		t.Errorf("session change telegramChatId = %q", got)
+	}
+}
