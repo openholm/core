@@ -254,6 +254,16 @@ type LiveChecker interface {
 	CheckLive(ctx context.Context, siteID int64, id string) (issues, warnings []FieldError, ok bool, err error)
 }
 
+// BlockRestorer is implemented by a Collection that can copy one block from a past revision into the current draft
+// without touching the slug, fields or other blocks (content's collections do).
+type BlockRestorer interface {
+	// RestoreBlock copies the block identified by blockID (or 0-based blockIndex when blockID is empty; pass -1
+	// when no index is given) from revision rev into the current draft at version, keeping the replaced draft as
+	// a checkpoint. If a block with the same id exists in the draft it is replaced in place; otherwise it is
+	// inserted right after the nearest preceding block from rev that still exists in the draft, or at index 0.
+	RestoreBlock(ctx context.Context, siteID int64, id string, rev int64, blockID string, blockIndex int, version string, by int64) (Entry, error)
+}
+
 // CollectionPerms are the permission ids guarding a type. An empty id grants nobody.
 type CollectionPerms struct{ Create, Edit, EditOwn, Publish, Delete string }
 

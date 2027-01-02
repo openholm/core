@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { formatDateTime } from "../content/format";
-import type { BlockDef } from "../content/draft";
+import { blockId } from "../content/draft";
+import type { BlockDef, UnavailableDef, UnsupportedDef } from "../content/draft";
 import type { Entry } from "../content/useEntry";
 import { t } from "../i18n/t";
 import { Button, Checkbox, InlineAlert, Segmented, Select, Skeleton } from "../ui";
-import { count, liveVersion, sortRevisions, useRevision } from "./api";
-import type { Revision } from "./api";
+import { blockAvailability, count, liveVersion, sortRevisions, useRevision } from "./api";
+import type { BlockRestoreTarget, Revision } from "./api";
 import { changedCount, compareEntries, titleCase } from "./diff";
 import type { BlockChange, Comparable, PropChange, WordPart } from "./diff";
 import styles from "./history.module.css";
@@ -19,18 +20,46 @@ export interface CompareProps {
   entry: Entry;
   revisions: Revision[];
   defs: Record<string, BlockDef>;
+  unavailable?: Record<string, UnavailableDef>;
+  unsupported?: Record<string, UnsupportedDef>;
   // Each is a revision id as text, or DRAFT.
   a: string;
   b: string;
   onPick: (a: string, b: string) => void;
   // Missing when the user cannot edit the entry.
   onRestore?: (revision: Revision) => void;
+  onRestoreBlock?: (target: BlockRestoreTarget) => void;
+  restoringBlockKey?: string | null;
 }
 
 export type Layout = "side" | "inline";
 
+interface RestoreFrom {
+  revision: number;
+  label: string;
+  // When comparing against the current draft, unchanged/moved-only blocks are already identical in the draft.
+  skipSame: boolean;
+  sourceBlocks: unknown[];
+  onRestore: (target: BlockRestoreTarget) => void;
+  busyKey: string | null;
+}
+
 // A/B comparison of two versions, checkpoints or the current draft, done here from the two fetched revisions.
-export function Compare({ site, type, entry, revisions, defs, a, b, onPick, onRestore }: CompareProps) {
+export function Compare({
+  site,
+  type,
+  entry,
+  revisions,
+  defs,
+  unavailable,
+  unsupported,
+  a,
+  b,
+  onPick,
+  onRestore,
+  onRestoreBlock,
+  restoringBlockKey = null,
+}: CompareProps) {
   const [layout, setLayout] = useState<Layout>("side");
   const [hideSame, setHideSame] = useState(true);
   const live = liveVersion(entry);
@@ -53,6 +82,20 @@ export function Compare({ site, type, entry, revisions, defs, a, b, onPick, onRe
   };
   const options = [{ value: DRAFT, label: t("history.compare.draft") }, ...sorted.map((r) => ({ value: String(r.id), label: labelOf(String(r.id)) }))];
   const restorable = a === DRAFT ? undefined : revisions.find((r) => String(r.id) === a);
+  const restoreFrom: RestoreFrom | undefined =
+    restorable && onRestoreBlock && left
+      ? {
+          revision: restorable.id,
+          label:
+            restorable.kind === "version"
+              ? t("history.restoreBlock.fromVersion", { n: restorable.n })
+              : t("history.restoreBlock.fromCheckpoint"),
+          skipSame: b === DRAFT,
+          sourceBlocks: Array.isArray(left.blocks) ? left.blocks : [],
+          onRestore: onRestoreBlock,
+          busyKey: restoringBlockKey,
+        }
+      : undefined;
 
   return (
     <div className={styles.compare}>
@@ -83,7 +126,17 @@ export function Compare({ site, type, entry, revisions, defs, a, b, onPick, onRe
         </div>
       )}
       {result && (
-        <Result result={result} layout={layout} hideSame={hideSame} nameA={labelOf(a)} nameB={labelOf(b)} />
+        <Result
+          result={result}
+          layout={layout}
+          hideSame={hideSame}
+          nameA={labelOf(a)}
+          nameB={labelOf(b)}
+          defs={defs}
+          unavailable={unavailable}
+          unsupported={unsupported}
+          restoreFrom={restoreFrom}
+        />
       )}
     </div>
   );
@@ -93,8 +146,28 @@ function fieldLabel(key: string): string {
   return key === "slug" ? t("history.field.slug") : titleCase(key);
 }
 
-// The changes of a comparison; Review changes of a translation shows them too.
-export function Result({ result, layout, hideSame, nameA, nameB }: { result: ReturnType<typeof compareEntries>; layout: Layout; hideSame: boolean; nameA: string; nameB: string }) {
+// The changes of a comparison; Review changes of a translation shows them too (without restoreFrom).
+export function Result({
+  result,
+  layout,
+  hideSame,
+  nameA,
+  nameB,
+  defs,
+  unavailable,
+  unsupported,
+  restoreFrom,
+}: {
+  result: ReturnType<typeof compareEntries>;
+  layout: Layout;
+  hideSame: boolean;
+  nameA: string;
+  nameB: string;
+  defs?: Record<string, BlockDef>;
+  unavailable?: Record<string, UnavailableDef>;
+  unsupported?: Record<string, UnsupportedDef>;
+  restoreFrom?: RestoreFrom;
+}) {
   const { fields, blocks } = result;
   const fieldsChanged = changedCount(fields);
   const blocksChanged = changedCount(blocks);
@@ -128,7 +201,16 @@ export function Result({ result, layout, hideSame, nameA, nameB }: { result: Ret
       <section className={styles.stack} aria-label={t("history.view.blocks")}>
         <h3 className={styles.sectionTitle}>{t("history.compare.blocks", { k: blocksChanged })}</h3>
         {shownBlocks.map((c) => (
-          <BlockDiff key={c.id} change={c} layout={layout} hideSame={hideSame} />
+          <BlockDiff
+            key={c.id}
+            change={c}
+            layout={layout}
+            hideSame={hideSame}
+            defs={defs}
+            unavailable={unavailable}
+            unsupported={unsupported}
+            restoreFrom={restoreFrom}
+          />
         ))}
         {hiddenBlocks.length > 0 && <p className={styles.meta}>{count("history.compare.blocksSame", hiddenBlocks.length, { names: [...new Set(hiddenBlocks.map((c) => c.label))].join(", ") })}</p>}
       </section>
@@ -141,16 +223,39 @@ function Badge({ kind }: { kind: PropChange["kind"] | BlockChange["kind"] }) {
   return <span className={`${styles.badge} ${styles[`badge_${kind}`]}`}>{t(kind === "same" ? "history.compare.same" : `history.kind.${kind}`)}</span>;
 }
 
-function BlockDiff({ change, layout, hideSame }: { change: BlockChange; layout: Layout; hideSame: boolean }) {
+function BlockDiff({
+  change,
+  layout,
+  hideSame,
+  defs,
+  unavailable,
+  unsupported,
+  restoreFrom,
+}: {
+  change: BlockChange;
+  layout: Layout;
+  hideSame: boolean;
+  defs?: Record<string, BlockDef>;
+  unavailable?: Record<string, UnavailableDef>;
+  unsupported?: Record<string, UnsupportedDef>;
+  restoreFrom?: RestoreFrom;
+}) {
   const themeName = useThemeName();
   const props = hideSame && change.kind === "edited" ? change.props.filter((p) => p.kind !== "same") : change.props;
-  return (
-    <article className={styles.change}>
-      <header className={styles.changeHead}>
-        <span className={styles.changeName}>{change.label}</span>
-        <Badge kind={change.kind} />
-        {change.moved && change.kind === "edited" && <Badge kind="moved" />}
-      </header>
+  const avail = defs ? blockAvailability(change.type, defs, unavailable, unsupported) : { supported: true, label: change.label };
+  const label = avail.label || change.label;
+  const canRestore = Boolean(restoreFrom) && change.from >= 0 && !(restoreFrom!.skipSame && (change.kind === "same" || change.kind === "moved"));
+  const locked = canRestore && !avail.supported;
+  const key = restoreFrom ? `cmp:${restoreFrom.revision}:${change.id}:${change.from}` : "";
+  const reasonId = `cmp-reason-${change.id}`;
+
+  const body = (
+    <>
+      {locked && avail.reason && (
+        <p id={reasonId} className={styles.reason}>
+          {avail.reason}
+        </p>
+      )}
       {change.moved && <p className={styles.meta}>{t("history.compare.movedTo", { from: change.from + 1, to: change.to + 1 })}</p>}
       {change.kind !== "moved" &&
         props.map((p) => (
@@ -163,6 +268,51 @@ function BlockDiff({ change, layout, hideSame }: { change: BlockChange; layout: 
             <PropDiff prop={p} layout={layout} />
           </div>
         ))}
+    </>
+  );
+
+  if (!canRestore || !restoreFrom) {
+    return (
+      <article className={styles.change}>
+        <header className={styles.changeHead}>
+          <span className={styles.changeName}>{label}</span>
+          <Badge kind={change.kind} />
+          {change.moved && change.kind === "edited" && <Badge kind="moved" />}
+        </header>
+        {body}
+      </article>
+    );
+  }
+
+  const realId = blockId(restoreFrom.sourceBlocks[change.from]);
+  return (
+    <article className={locked ? `${styles.blockCard} ${styles.blockCard_locked}` : styles.blockCard}>
+      <header className={styles.blockHead}>
+        <span className={styles.changeName}>{label}</span>
+        <Badge kind={change.kind} />
+        {change.moved && change.kind === "edited" && <Badge kind="moved" />}
+        {locked && <span className={`${styles.badge} ${styles.badge_locked}`}>{t("history.restoreBlock.unavailable")}</span>}
+      </header>
+      <div className={styles.blockAction}>
+        <Button
+          size="sm"
+          loading={restoreFrom.busyKey === key}
+          disabled={!avail.supported || (restoreFrom.busyKey !== null && restoreFrom.busyKey !== key)}
+          aria-describedby={locked && avail.reason ? reasonId : undefined}
+          onClick={() =>
+            restoreFrom.onRestore({
+              revision: restoreFrom.revision,
+              blockId: realId,
+              blockIndex: change.from,
+              label,
+              key,
+            })
+          }
+        >
+          {restoreFrom.label}
+        </Button>
+      </div>
+      <div className={styles.blockBody}>{body}</div>
     </article>
   );
 }

@@ -130,6 +130,23 @@ export function useEntryCalls(site: number, type: string) {
       const res = await api.POST("/sites/{site}/collections/{type}/entries/{id}/restore", { params: { path: path(id) }, body: { revision, version } });
       return changed(unwrap(res));
     },
+    // Copies one block from a version or checkpoint into the draft; other blocks, fields and slug stay as they are,
+    // and the replaced draft stays as a checkpoint.
+    async restoreBlock(
+      id: string,
+      revision: number,
+      target: { blockId?: string; blockIndex?: number },
+      version: string,
+    ): Promise<Entry> {
+      const body: { revision: number; blockId?: string; blockIndex?: number; version: string } = { revision, version };
+      if (target.blockId) body.blockId = target.blockId;
+      if (target.blockIndex !== undefined) body.blockIndex = target.blockIndex;
+      const res = await api.POST("/sites/{site}/collections/{type}/entries/{id}/restore-block", { params: { path: path(id) }, body });
+      const entry = changed(unwrap(res));
+      void client.invalidateQueries({ queryKey: ["history", site, type, id] });
+      void refreshLibrary(client, site);
+      return entry;
+    },
     // A draft of the same document in another language: a copy of this entry's live copy (its draft when never
     // published), or empty.
     async translate(id: string, locale: string, mode: "copy" | "empty"): Promise<Entry> {

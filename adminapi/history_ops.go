@@ -49,6 +49,44 @@ type restoreEntryIn struct {
 	}
 }
 
+type restoreBlockIn struct {
+	Site int64  `path:"site"`
+	Type string `path:"type"`
+	ID   string `path:"id"`
+	Body struct {
+		Revision   int64  `json:"revision" doc:"Id of a version or checkpoint of this entry"`
+		BlockID    string `json:"blockId,omitempty" maxLength:"100" doc:"Id of the block in that revision; required unless blockIndex is set"`
+		BlockIndex *int   `json:"blockIndex,omitempty" minimum:"0" doc:"0-based position in that revision when the block has no id"`
+		Version    string `json:"version" maxLength:"100"`
+	}
+}
+
+// revisionBlockAt locates the block named by blockID (or blockIndex when blockID is empty) in raw blocks JSON.
+func revisionBlockAt(raw json.RawMessage, blockID string, blockIndex int) (blockType string, ok bool) {
+	var blocks []struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &blocks) != nil {
+		return "", false
+	}
+	if blockID != "" {
+		if blockIndex >= 0 && blockIndex < len(blocks) && blocks[blockIndex].ID == blockID {
+			return blocks[blockIndex].Type, true
+		}
+		for _, b := range blocks {
+			if b.ID == blockID {
+				return b.Type, true
+			}
+		}
+		return "", false
+	}
+	if blockIndex >= 0 && blockIndex < len(blocks) {
+		return blocks[blockIndex].Type, true
+	}
+	return "", false
+}
+
 // revisions renders revisions with the names of the people behind them, in one query.
 func (c collCall) revisions(rs ...module.Revision) ([]RevisionOut, error) {
 	var ids []int64
@@ -198,6 +236,60 @@ func registerHistoryOps(api huma.API, d Deps, base string) {
 				fieldErr("/slug", "this address cannot be changed"))
 		}
 		e, err := c.def.Impl.Restore(ctx, c.site.ID, in.ID, in.Body.Revision, in.Body.Version, c.user.ID)
+		if err != nil {
+			return nil, c.entryErr(err)
+		}
+		c.emit(events.ContentSaved, e)
+		return c.one(e)
+	})
+
+	Register(api, publish, huma.Operation{
+		OperationID: "entries-restore-block", Method: http.MethodPost, Path: base + "/{id}/restore-block", Tags: tags,
+		Summary: "Copy one block from a version or checkpoint into the draft; the other blocks, fields and slug stay as they are, and the replaced draft is kept as a checkpoint",
+	}, func(ctx context.Context, in *restoreBlockIn) (*entryResp, error) {
+		c, err := newCollCall(ctx, d, in.Type)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.needView(); err != nil {
+			return nil, err
+		}
+		br, ok := c.def.Impl.(module.BlockRestorer)
+		if !ok {
+			return nil, problem(http.StatusUnprocessableEntity, "unsupported_block", "this collection does not support restoring a single block")
+		}
+		if in.Body.BlockID == "" && in.Body.BlockIndex == nil {
+			return nil, problem(http.StatusUnprocessableEntity, "validation", "blockId or blockIndex is required",
+				fieldErr("/blockId", "required"))
+		}
+		cur, err := c.def.Impl.Get(ctx, c.site.ID, in.ID)
+		if err != nil {
+			return nil, c.entryErr(err)
+		}
+		if err := c.needEdit(cur); err != nil {
+			return nil, err
+		}
+		if err := c.needLocale(cur.Locale); err != nil {
+			return nil, err
+		}
+		r, err := c.def.Impl.Revision(ctx, c.site.ID, in.ID, in.Body.Revision)
+		if err != nil {
+			return nil, c.entryErr(err)
+		}
+		idx := -1
+		if in.Body.BlockIndex != nil {
+			idx = *in.Body.BlockIndex
+		}
+		typ, found := revisionBlockAt(r.Blocks, in.Body.BlockID, idx)
+		if !found {
+			return nil, problem(http.StatusNotFound, "not_found", "no such block in revision")
+		}
+		offered := c.d.siteCollection(c.def, c.d.testedThemes(c.site), nil).Blocks
+		if _, supported := offered[typ]; !supported {
+			return nil, problem(http.StatusUnprocessableEntity, "unsupported_block", "this block type is not supported by the current theme",
+				fieldErr("/blockId", "this block type is not supported by the current theme"))
+		}
+		e, err := br.RestoreBlock(ctx, c.site.ID, in.ID, in.Body.Revision, in.Body.BlockID, idx, in.Body.Version, c.user.ID)
 		if err != nil {
 			return nil, c.entryErr(err)
 		}

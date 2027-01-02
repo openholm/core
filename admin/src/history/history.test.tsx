@@ -280,4 +280,110 @@ describe("history", () => {
     expect(await screen.findByText("Own title")).toBeTruthy();
     expect(screen.getByText("Title · only in gone")).toBeTruthy();
   });
+
+  it("restores one block from version view, stays in history, and offers Open editor", async () => {
+    const api = signedIn({
+      [`GET ${BASE}`]: () => json(entryOf({ version: "v9", blocks: [para("a", "New text"), para("b", "Keep me")] })),
+      [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { slug: "about", blocks: [para("a", "Old text")] })),
+      [`POST ${BASE}/restore-block`]: () => json(entryOf({ version: "v10", blocks: [para("a", "Old text"), para("b", "Keep me")] })),
+    });
+    renderApp("/c/pages/e1/history");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "v1" }));
+    expect(await screen.findByText("Old text")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Restore block" }));
+
+    expect(api.bodies[`POST ${BASE}/restore-block`]).toEqual([{ revision: 10, blockId: "a", blockIndex: 0, version: "v9" }]);
+    // Stays on History with a toast offering Open editor.
+    expect(await screen.findByText("Paragraph restored to your draft.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Open editor" }));
+    expect(await screen.findByRole("complementary", { name: "Page details" })).toBeTruthy();
+  });
+
+  it("restores one block from side A in Compare and hides the button on Added blocks", async () => {
+    const api = signedIn({
+      [`GET ${BASE}`]: () => json(entryOf({ version: "v4", blocks: [para("a", "Current"), para("added1", "New block")] })),
+      [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { blocks: [para("a", "Old"), para("gone", "Deleted")] })),
+      [`POST ${BASE}/restore-block`]: () => json(entryOf({ version: "v5", blocks: [para("a", "Current"), para("gone", "Deleted"), para("added1", "New block")] })),
+    });
+    renderApp("/c/pages/e1/history?a=10&b=draft");
+    const user = userEvent.setup();
+
+    // Edited and Removed exist in v1; Added does not.
+    const buttons = await screen.findAllByRole("button", { name: "Restore from v1" });
+    expect(buttons).toHaveLength(2);
+
+    await user.click(buttons[1]!);
+    expect(api.bodies[`POST ${BASE}/restore-block`]).toEqual([{ revision: 10, blockId: "gone", blockIndex: 1, version: "v4" }]);
+    expect(await screen.findByText("Paragraph restored to your draft.")).toBeTruthy();
+  });
+
+  it("disables restore and explains blocks unsupported by the current theme", async () => {
+    const m = manifestOf(1);
+    (m.collections.pages as Record<string, unknown>)["unavailableBlocks"] = { pricing: { theme: "shop", themeName: "Shop", label: "Pricing" } };
+    (m.collections.pages as Record<string, unknown>)["unsupportedBlocks"] = { promo: { label: "Promo" } };
+    mockApi({
+      "GET /auth/state": () => json({ hasUsers: true, signedIn: true }),
+      "GET /me": () => json(meOf()),
+      "GET /sites/1/manifest": () => json(m),
+      [`GET ${BASE}`]: () => json(entryOf({ version: "v1" })),
+      [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () =>
+        json(
+          version(10, 1, {
+            blocks: [
+              { id: "p1", type: "pricing", data: { plan: "Pro" } },
+              { id: "p2", type: "promo", data: { text: "Sale" } },
+            ],
+          }),
+        ),
+    });
+    renderApp("/c/pages/e1/history");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "v1" }));
+
+    expect(await screen.findByText("Block from theme Shop — not available with the current theme")).toBeTruthy();
+    expect(screen.getByText("Not shown by the current theme")).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Restore block" });
+    expect(buttons).toHaveLength(2);
+    for (const btn of buttons) expect((btn as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows a reload banner on 409 conflict during single-block restore", async () => {
+    const api = signedIn({
+      [`GET ${BASE}`]: () => json(entryOf({ version: "v9" })),
+      [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+      [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { blocks: [para("a", "Old")] })),
+      [`POST ${BASE}/restore-block`]: () => problem(409, "conflict", { updatedByName: "Sam Rivera", updatedAt: "2026-11-02T11:30:00Z" }),
+    });
+    renderApp("/c/pages/e1/history");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "v1" }));
+    await user.click(await screen.findByRole("button", { name: "Restore block" }));
+
+    expect(await screen.findByText(/Sam Rivera changed this page at/)).toBeTruthy();
+    const before = api.count(`GET ${BASE}/history`);
+    await user.click(screen.getByRole("button", { name: "Reload history" }));
+    await waitFor(() => expect(api.count(`GET ${BASE}/history`)).toBe(before + 1));
+  });
+
+  it("hides single-block restore without edit rights", async () => {
+    signedIn(
+      {
+        [`GET ${BASE}`]: () => json(entryOf({ createdBy: 9 })),
+        [`GET ${BASE}/history`]: () => json([version(10, 1)]),
+        [`GET ${BASE}/revisions/10`]: () => json(version(10, 1, { blocks: [para("a", "Old")] })),
+      },
+      { edit: false, editOwn: true },
+    );
+    renderApp("/c/pages/e1/history");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "v1" }));
+    expect(await screen.findByText("Old")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Restore block" })).toBeNull();
+  });
 });

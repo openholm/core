@@ -1,21 +1,24 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError } from "../api/errors";
-import type { BlockDef } from "../content/draft";
-import { formatDateTime } from "../content/format";
+import type { BlockDef, UnavailableDef, UnsupportedDef } from "../content/draft";
+import { formatDateTime, formatTime } from "../content/format";
 import { listPathOf } from "../content/labels";
-import { useEntry } from "../content/useEntry";
+import { useEntry, useEntryCalls } from "../content/useEntry";
 import { t } from "../i18n/t";
 import { NotFound } from "../shell/Placeholders";
 import { useShell } from "../shell/context";
-import { Breadcrumbs, Button, EmptyState, InlineAlert, Skeleton } from "../ui";
+import { Breadcrumbs, Button, EmptyState, InlineAlert, Skeleton, useToast } from "../ui";
 import { authorName, count, hasDraft, liveVersion, sortRevisions, useHistory, viaToken } from "./api";
-import type { Revision } from "./api";
+import type { BlockRestoreTarget, Revision } from "./api";
 import { Compare, DRAFT } from "./Compare";
 import styles from "./history.module.css";
 import { RestoreDialog } from "./RestoreDialog";
 import { RevisionView } from "./RevisionView";
+
+const NO_UNAVAILABLE: Record<string, UnavailableDef> = {};
+const NO_UNSUPPORTED: Record<string, UnsupportedDef> = {};
 
 // Screen of /c/:type/:id/history: the versions and checkpoints of one entry, read-only, and the A/B compare (?a=&b=).
 export function History() {
@@ -51,10 +54,17 @@ function HistoryScreen({ type, id }: { type: string; id: string }) {
   const { me, site, manifest } = useShell();
   const collection = manifest.collections[type]!;
   const defs = collection.blocks as Record<string, BlockDef>;
+  const unavailable = (collection.unavailableBlocks ?? NO_UNAVAILABLE) as Record<string, UnavailableDef>;
+  const unsupported = (collection.unsupportedBlocks ?? NO_UNSUPPORTED) as Record<string, UnsupportedDef>;
   const entryQuery = useEntry(site.id, type, id);
+  const calls = useEntryCalls(site.id, type);
   const history = useHistory(site.id, type, id);
+  const navigate = useNavigate();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [restoring, setRestoring] = useState<Revision | null>(null);
+  const [restoringBlockKey, setRestoringBlockKey] = useState<string | null>(null);
+  const [blockConflict, setBlockConflict] = useState<{ name?: string; at?: string } | null>(null);
 
   const entry = entryQuery.data;
   if (entryQuery.isError && !entry) {
@@ -74,6 +84,40 @@ function HistoryScreen({ type, id }: { type: string; id: string }) {
   const compareA = params.get("a");
   const compareB = params.get("b");
   const comparing = compareA !== null && compareB !== null;
+
+  async function restoreBlock(target: BlockRestoreTarget) {
+    if (restoringBlockKey !== null || !entry) return;
+    setRestoringBlockKey(target.key);
+    setBlockConflict(null);
+    try {
+      await calls.restoreBlock(id, target.revision, { blockId: target.blockId, blockIndex: target.blockIndex }, entry.version);
+      toast.push({
+        message: t("history.restoreBlock.done", { block: target.label }),
+        tone: "success",
+        action: { label: t("history.restoreBlock.openEditor"), onClick: () => void navigate(`/c/${type}/${id}`) },
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.code === "conflict") {
+        setBlockConflict({ name: err.problem?.updatedByName, at: err.problem?.updatedAt });
+      } else if (err instanceof ApiError && err.status === 403) {
+        toast.push({ message: t("editor.forbidden"), tone: "error" });
+      } else if (err instanceof ApiError && err.status === 422 && err.code === "unsupported_block") {
+        toast.push({ message: t("history.restoreBlock.unsupported"), tone: "error" });
+      } else {
+        toast.push({ message: t("history.restoreBlock.failed"), tone: "error" });
+      }
+    } finally {
+      setRestoringBlockKey(null);
+    }
+  }
+
+  const conflictAt = blockConflict?.at ? new Date(blockConflict.at) : null;
+  const conflictTime = conflictAt && !Number.isNaN(conflictAt.getTime()) ? formatTime(conflictAt) : "";
+  const conflictText = !conflictTime
+    ? t("editor.conflict.unknown")
+    : blockConflict?.name
+      ? t("editor.conflict.by", { name: blockConflict.name, time: conflictTime })
+      : t("editor.conflict.byAnon", { time: conflictTime });
 
   return (
     <div className={styles.page}>
@@ -99,6 +143,25 @@ function HistoryScreen({ type, id }: { type: string; id: string }) {
         </div>
       </header>
       <h1 className={styles.heading}>{comparing ? t("history.compare.title") : t("history.title")}</h1>
+      {blockConflict && (
+        <InlineAlert
+          tone="warning"
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setBlockConflict(null);
+                void history.refetch();
+                void entryQuery.refetch();
+              }}
+            >
+              {t("history.restore.reload")}
+            </Button>
+          }
+        >
+          {conflictText}
+        </InlineAlert>
+      )}
       {history.isPending && <Loading />}
       {history.isError && <Failed onRetry={() => void history.refetch()} />}
       {history.data && comparing && (
@@ -108,10 +171,14 @@ function HistoryScreen({ type, id }: { type: string; id: string }) {
           entry={entry}
           revisions={revisions}
           defs={defs}
+          unavailable={unavailable}
+          unsupported={unsupported}
           a={compareA}
           b={compareB}
           onPick={(a, b) => setParams({ a, b })}
           onRestore={canEdit ? setRestoring : undefined}
+          onRestoreBlock={canEdit ? (target) => void restoreBlock(target) : undefined}
+          restoringBlockKey={restoringBlockKey}
         />
       )}
       {history.data && !comparing && (
@@ -122,10 +189,14 @@ function HistoryScreen({ type, id }: { type: string; id: string }) {
           entry={entry}
           revisions={revisions}
           defs={defs}
+          unavailable={unavailable}
+          unsupported={unsupported}
           open={params.get("v")}
           onOpen={(rev) => setParams(rev === null ? {} : { v: String(rev) })}
           onCompare={(a, b) => setParams({ a, b })}
           onRestore={canEdit ? setRestoring : undefined}
+          onRestoreBlock={canEdit ? (target) => void restoreBlock(target) : undefined}
+          restoringBlockKey={restoringBlockKey}
         />
       )}
       {restoring && (
@@ -175,14 +246,33 @@ interface ListProps {
   entry: NonNullable<ReturnType<typeof useEntry>["data"]>;
   revisions: Revision[];
   defs: Record<string, BlockDef>;
+  unavailable: Record<string, UnavailableDef>;
+  unsupported: Record<string, UnsupportedDef>;
   open: string | null;
   onOpen: (rev: number | null) => void;
   onCompare: (a: string, b: string) => void;
   onRestore?: (revision: Revision) => void;
+  onRestoreBlock?: (target: BlockRestoreTarget) => void;
+  restoringBlockKey?: string | null;
 }
 
 // H01: the list on the left, the opened revision on the right.
-function List({ site, type, entryId, entry, revisions, defs, open, onOpen, onCompare, onRestore }: ListProps) {
+function List({
+  site,
+  type,
+  entryId,
+  entry,
+  revisions,
+  defs,
+  unavailable,
+  unsupported,
+  open,
+  onOpen,
+  onCompare,
+  onRestore,
+  onRestoreBlock,
+  restoringBlockKey,
+}: ListProps) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const live = liveVersion(entry);
   const liveRevision = revisions.find((r) => r.kind === "version" && r.n === live);
@@ -286,10 +376,14 @@ function List({ site, type, entryId, entry, revisions, defs, open, onOpen, onCom
             entryId={entryId}
             summary={selected}
             defs={defs}
+            unavailable={unavailable}
+            unsupported={unsupported}
             live={selected.kind === "version" && selected.n === live}
             compareLabel={compare?.label}
             onCompare={compare ? () => onCompare(compare.a, compare.b) : undefined}
             onRestore={onRestore ? () => onRestore(selected) : undefined}
+            onRestoreBlock={onRestoreBlock}
+            restoringBlockKey={restoringBlockKey}
           />
         ) : (
           <InlineAlert tone="info">

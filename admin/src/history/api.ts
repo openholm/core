@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
+import type { BlockDef, UnavailableDef, UnsupportedDef } from "../content/draft";
 import { t } from "../i18n/t";
 import type { Entry } from "../content/useEntry";
 
@@ -65,4 +66,41 @@ export function authorName(r: Pick<Revision, "createdByName" | "createdByTokenNa
 export function viaToken(name: string, token: string): string {
   if (!token) return name;
   return name ? t("history.viaToken", { name, token }) : t("history.viaTokenOnly", { token });
+}
+
+export interface BlockRestoreTarget {
+  revision: number;
+  blockId?: string;
+  blockIndex: number;
+  label: string;
+  // Identifies which block button is busy while restoring.
+  key: string;
+}
+
+export interface BlockAvailability {
+  supported: boolean;
+  label: string;
+  // Set when supported is false: explains why the block cannot be restored on the current theme.
+  reason?: string;
+}
+
+// Whether a historical block type can be restored into the site's current theme(s), plus its display label.
+export function blockAvailability(
+  type: string,
+  defs: Record<string, BlockDef>,
+  unavailable: Record<string, UnavailableDef> = {},
+  unsupported: Record<string, UnsupportedDef> = {},
+): BlockAvailability {
+  if (type && Object.hasOwn(defs, type)) {
+    return { supported: true, label: defs[type]!.label || type };
+  }
+  if (type && Object.hasOwn(unavailable, type)) {
+    const info = unavailable[type]!;
+    return { supported: false, label: info.label || type, reason: t("editor.blockOtherTheme", { theme: info.themeName }) };
+  }
+  if (type && Object.hasOwn(unsupported, type)) {
+    const info = unsupported[type]!;
+    return { supported: false, label: info.label || type, reason: t("editor.blockUnsupported") };
+  }
+  return { supported: false, label: type || t("editor.block.unknown"), reason: t("editor.blockUnsupported") };
 }

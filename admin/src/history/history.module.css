@@ -207,6 +207,11 @@
   color: var(--openholm-color-info);
 }
 
+.badge_locked {
+  background: var(--openholm-color-draft-bg);
+  color: var(--openholm-color-draft);
+}
+
 /* The opened revision. */
 .viewer {
   display: flex;
@@ -317,6 +322,84 @@
   color: var(--openholm-color-text-2);
   font-size: var(--openholm-type-small-strong-size);
   font-weight: var(--openholm-type-small-strong-weight);
+}
+
+/* Unified block card in Version view and restorable block diff card in Compare:
+   desktop keeps header + action on the top row; phones move the action to a 44 px footer bar. */
+.blockCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head action"
+    "body body";
+  align-items: center;
+  gap: var(--openholm-space-8) var(--openholm-space-12);
+  padding: var(--openholm-space-12);
+  border: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  border-radius: var(--openholm-radius-md);
+  background: var(--openholm-color-surface);
+}
+
+.blockCard_locked {
+  border-style: dashed;
+  background: var(--openholm-color-bg);
+}
+
+.blockHead {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+}
+
+.blockName {
+  color: var(--openholm-color-text-2);
+  font-size: var(--openholm-type-small-strong-size);
+  line-height: var(--openholm-type-small-strong-lh);
+  font-weight: var(--openholm-type-small-strong-weight);
+}
+
+.blockAction {
+  grid-area: action;
+  justify-self: end;
+}
+
+.blockBody {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  gap: var(--openholm-space-8);
+  min-width: 0;
+}
+
+.reason {
+  margin: 0;
+  color: var(--openholm-color-text-3);
+  font-size: var(--openholm-type-meta-size);
+  line-height: var(--openholm-type-meta-lh);
+}
+
+@media (max-width: 720px) {
+  .blockCard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "body"
+      "action";
+  }
+
+  .blockAction {
+    justify-self: stretch;
+    padding-top: var(--openholm-space-8);
+    border-top: var(--openholm-border-hairline) solid var(--openholm-color-line);
+  }
+
+  .blockAction button {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 /* Compare: two revisions side by side or inline. */

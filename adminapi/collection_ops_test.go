@@ -277,6 +277,49 @@ func (f *fakeColl) Restore(_ context.Context, siteID int64, id string, rev int64
 	})
 }
 
+func (f *fakeColl) RestoreBlock(_ context.Context, siteID int64, id string, rev int64, blockID string, blockIndex int, version string, _ int64) (module.Entry, error) {
+	return f.rewrite(siteID, id, version, func(e module.Entry) (module.Entry, error) {
+		for _, r := range f.revs[id] {
+			if r.ID != rev {
+				continue
+			}
+			var revBlocks, draftBlocks []map[string]any
+			_ = json.Unmarshal(r.Blocks, &revBlocks)
+			_ = json.Unmarshal(e.Blocks, &draftBlocks)
+			idx := -1
+			if blockID != "" {
+				for i, b := range revBlocks {
+					if b["id"] == blockID {
+						idx = i
+						break
+					}
+				}
+			} else if blockIndex >= 0 && blockIndex < len(revBlocks) {
+				idx = blockIndex
+			}
+			if idx < 0 {
+				return e, module.ErrEntryNotFound
+			}
+			target := revBlocks[idx]
+			replaced := false
+			for i, b := range draftBlocks {
+				if target["id"] != nil && b["id"] == target["id"] {
+					draftBlocks[i] = target
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				draftBlocks = append([]map[string]any{target}, draftBlocks...)
+			}
+			e.Blocks, _ = json.Marshal(draftBlocks)
+			e.Changed = e.Live != nil
+			return e, nil
+		}
+		return e, module.ErrEntryNotFound
+	})
+}
+
 func (f *fakeColl) History(_ context.Context, siteID int64, id string) ([]module.Revision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -1250,6 +1293,45 @@ func TestDiscardAndRestore(t *testing.T) {
 	c.fc.revs["home"] = []module.Revision{{ID: 7, Kind: "version", N: 1, Slug: "start", Fields: json.RawMessage(`{}`)}}
 	p = wantProblem(t, c.do("POST", c.path("/home/restore"), map[string]any{"revision": 7, "version": "v1"}, ed), 422, "fixed_slug")
 	wantLocation(t, p, "/slug")
+}
+
+func TestRestoreBlock(t *testing.T) {
+	c := newCollEnv(t)
+	c.seed()
+	ed := withCookie(c.cookies["editor"])
+
+	// Seed draft-own with a current hero block and a revision holding an old hero plus an unsupported block type.
+	e := c.fc.entries["draft-own"]
+	e.Blocks = json.RawMessage(`[{"id":"h1","type":"hero","data":{"title":"New"}}]`)
+	c.fc.entries["draft-own"] = e
+	c.fc.revs["draft-own"] = append(c.fc.revs["draft-own"], module.Revision{
+		ID: 50, Kind: "version", N: 1, Slug: "old-slug",
+		Fields: json.RawMessage(`{"title":"Old title"}`),
+		Blocks: json.RawMessage(`[{"id":"h1","type":"hero","data":{"title":"Old"}},{"id":"u1","type":"gone","data":{}}]`),
+	})
+
+	// Restoring one supported block updates that block only; slug and fields stay untouched.
+	var got fullEntry
+	decode(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 50, "blockId": "h1", "version": e.Version}, ed), &got)
+	if got.Slug != "draft-own" || string(got.Fields) != `{"title":"T draft-own"}` {
+		t.Errorf("slug/fields changed: %+v", got)
+	}
+	if !strings.Contains(string(got.Blocks), `"Old"`) {
+		t.Errorf("blocks = %s, want restored Old hero", got.Blocks)
+	}
+
+	// Unsupported block type returns 422 unsupported_block at /blockId.
+	p := wantProblem(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 50, "blockId": "u1", "version": got.Version}, ed), 422, "unsupported_block")
+	wantLocation(t, p, "/blockId")
+
+	// Missing both blockId and blockIndex returns 422 validation at /blockId.
+	p = wantProblem(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 50, "version": got.Version}, ed), 422, "validation")
+	wantLocation(t, p, "/blockId")
+
+	// Unknown block or unknown revision returns 404; stale version returns 409.
+	wantProblem(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 50, "blockId": "nope", "version": got.Version}, ed), 404, "not_found")
+	wantProblem(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 999, "blockId": "h1", "version": got.Version}, ed), 404, "not_found")
+	wantProblem(t, c.do("POST", c.path("/draft-own/restore-block"), map[string]any{"revision": 50, "blockId": "h1", "version": "stale"}, ed), 409, "conflict")
 }
 
 func TestHistoryAndRevision(t *testing.T) {

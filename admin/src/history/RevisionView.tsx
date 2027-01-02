@@ -1,12 +1,11 @@
-import { Fragment } from "react";
 import { t } from "../i18n/t";
 import { formatDateTime } from "../content/format";
-import { blockData, blockThemes, blockType, defOf, isObject } from "../content/draft";
-import type { BlockDef } from "../content/draft";
+import { blockData, blockId, blockThemes, blockType, isObject } from "../content/draft";
+import type { BlockDef, UnavailableDef, UnsupportedDef } from "../content/draft";
 import { textKindOf } from "../content/canvas/convert";
 import { Button, InlineAlert, Skeleton } from "../ui";
-import { authorName, revisionName, useRevision } from "./api";
-import type { Revision } from "./api";
+import { authorName, blockAvailability, revisionName, useRevision } from "./api";
+import type { BlockRestoreTarget, Revision } from "./api";
 import { display, titleCase } from "./diff";
 import styles from "./history.module.css";
 import { useThemeName } from "./themeName";
@@ -17,16 +16,34 @@ export interface RevisionViewProps {
   entryId: string;
   summary: Revision;
   defs: Record<string, BlockDef>;
+  unavailable?: Record<string, UnavailableDef>;
+  unsupported?: Record<string, UnsupportedDef>;
   live: boolean;
   // What the open revision can be compared with, when there is something: the live version or the current draft.
   compareLabel?: string;
   onCompare?: () => void;
   // Missing when the user cannot edit the entry.
   onRestore?: () => void;
+  onRestoreBlock?: (target: BlockRestoreTarget) => void;
+  restoringBlockKey?: string | null;
 }
 
 // A version or checkpoint opened read-only.
-export function RevisionView({ site, type, entryId, summary, defs, live, compareLabel, onCompare, onRestore }: RevisionViewProps) {
+export function RevisionView({
+  site,
+  type,
+  entryId,
+  summary,
+  defs,
+  unavailable,
+  unsupported,
+  live,
+  compareLabel,
+  onCompare,
+  onRestore,
+  onRestoreBlock,
+  restoringBlockKey = null,
+}: RevisionViewProps) {
   const query = useRevision(site, type, entryId, summary.id);
   const isVersion = summary.kind === "version";
   const author = authorName(summary);
@@ -75,12 +92,42 @@ export function RevisionView({ site, type, entryId, summary, defs, live, compare
           <FieldList fields={data.fields} />
           <h3 className={styles.sectionTitle}>{t("history.view.blocks")}</h3>
           {Array.isArray(data.blocks) && data.blocks.length > 0 ? (
-            data.blocks.map((block, i) => (
-              <Fragment key={i}>
-                <BlockView block={block} defs={defs} />
-                <ThemeTexts block={block} />
-              </Fragment>
-            ))
+            data.blocks.map((block, i) => {
+              const id = blockId(block);
+              const avail = blockAvailability(blockType(block) ?? "", defs, unavailable, unsupported);
+              const key = `rev:${summary.id}:${id ?? `#${i}`}:${i}`;
+              const reasonId = `block-reason-${summary.id}-${i}`;
+              return (
+                <article key={key} className={avail.supported ? styles.blockCard : `${styles.blockCard} ${styles.blockCard_locked}`}>
+                  <header className={styles.blockHead}>
+                    <span className={styles.blockName}>{avail.label}</span>
+                    {!avail.supported && <span className={`${styles.badge} ${styles.badge_locked}`}>{t("history.restoreBlock.unavailable")}</span>}
+                  </header>
+                  {onRestoreBlock && (
+                    <div className={styles.blockAction}>
+                      <Button
+                        size="sm"
+                        loading={restoringBlockKey === key}
+                        disabled={!avail.supported || (restoringBlockKey !== null && restoringBlockKey !== key)}
+                        aria-describedby={!avail.supported && avail.reason ? reasonId : undefined}
+                        onClick={() => onRestoreBlock({ revision: summary.id, blockId: id, blockIndex: i, label: avail.label, key })}
+                      >
+                        {t("history.restoreBlock.action")}
+                      </Button>
+                    </div>
+                  )}
+                  <div className={styles.blockBody}>
+                    {!avail.supported && avail.reason && (
+                      <p id={reasonId} className={styles.reason}>
+                        {avail.reason}
+                      </p>
+                    )}
+                    <BlockContent block={block} defs={defs} />
+                    <ThemeTexts block={block} />
+                  </div>
+                </article>
+              );
+            })
           ) : (
             <p className={styles.meta}>{t("history.view.noBlocks")}</p>
           )}
@@ -122,7 +169,7 @@ function ThemeTexts({ block }: { block: unknown }) {
   );
 }
 
-function BlockView({ block, defs }: { block: unknown; defs: Record<string, BlockDef> }) {
+function BlockContent({ block, defs }: { block: unknown; defs: Record<string, BlockDef> }) {
   const type = blockType(block) ?? "";
   const data = blockData(block);
   const kind = textKindOf(type, defs);
@@ -144,21 +191,16 @@ function BlockView({ block, defs }: { block: unknown; defs: Record<string, Block
       </pre>
     );
   }
-  const label = defOf(defs, block)?.label ?? (type || t("editor.block.unknown"));
   const rows = Object.entries(props);
+  if (rows.length === 0) return null;
   return (
-    <div className={styles.card}>
-      <p className={styles.cardLabel}>{label}</p>
-      {rows.length > 0 && (
-        <dl className={styles.props}>
-          {rows.map(([key, value]) => (
-            <div key={key} className={styles.propRow}>
-              <dt>{titleCase(key)}</dt>
-              <dd>{display(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </div>
+    <dl className={styles.props}>
+      {rows.map(([key, value]) => (
+        <div key={key} className={styles.propRow}>
+          <dt>{titleCase(key)}</dt>
+          <dd>{display(value)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
