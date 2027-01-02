@@ -268,3 +268,9 @@ type Renderer interface {
 	// true wins; else the theme's "404" template, or a plain 404 when the theme has none.
 	NotFound(w http.ResponseWriter, r *http.Request)
 }
+
+// EverywhereSubscriber is an optional capability of Registrar: SubscribeEverywhere runs h in every copy of Openholm
+// sharing the database (replayed from the change log), for keeping in-process caches in step across instances.
+type EverywhereSubscriber interface {
+	SubscribeEverywhere(pattern string, priority int, h events.Handler)
+}

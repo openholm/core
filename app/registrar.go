@@ -294,6 +294,17 @@ func (r *registrar) Subscribe(pattern string, priority int, h events.Handler) {
 	}
 }
 
+func (r *registrar) SubscribeEverywhere(pattern string, priority int, h events.Handler) {
+	switch {
+	case !events.ValidPattern(pattern):
+		r.errs = append(r.errs, fmt.Errorf("SubscribeEverywhere: invalid event pattern %q (use a name, a prefix like \"content.*\" or \"*\")", pattern))
+	case h == nil:
+		r.errs = append(r.errs, errors.New("SubscribeEverywhere called with a nil handler"))
+	default:
+		r.app.events.SubscribeEverywhere(pattern, priority, h)
+	}
+}
+
 func (r *registrar) Preset(name, spec string) {
 	switch {
 	case !theme.PresetName.MatchString(name):
