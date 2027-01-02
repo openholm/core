@@ -1130,7 +1130,7 @@ type liveBody struct {
 
 type fullEntry struct {
 	ID, DocID, Slug, Status, Version string
-	Fields                           json.RawMessage
+	Fields, Blocks                   json.RawMessage
 	Live                             *liveBody
 	Changed                          bool
 	PublishedVersion                 int

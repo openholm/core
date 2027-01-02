@@ -52,9 +52,10 @@ var tokenClasses = map[string]TokenUse{
 	// Publish
 	"entries-publish":    TokenPublish,
 	"entries-unpublish":  TokenPublish,
-	"entries-discard":    TokenPublish,
-	"entries-restore":    TokenPublish,
-	"entries-schedule":   TokenPublish,
+	"entries-discard":       TokenPublish,
+	"entries-restore":       TokenPublish,
+	"entries-restore-block": TokenPublish,
+	"entries-schedule":      TokenPublish,
 	"entries-unschedule": TokenPublish,
 	"entries-bulk":       TokenPublish,
 	// Never
